@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34793,6 +34793,7 @@ Object.assign(UI.prototype, {
     if (i === 19) { body.innerHTML = this.guideV19(); body.scrollTop = 0; return; }
     if (i === 20) { body.innerHTML = this.guideV20(); body.scrollTop = 0; return; }
     if (i === 21) { body.innerHTML = this.guideV21(); body.scrollTop = 0; return; }
+    if (i === 22) { body.innerHTML = this.guideV22(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -47502,6 +47503,23 @@ Macro.prototype.yearly = function () { _yrObit.call(this); this.yearObituary(); 
 ACHS.push(
   { id: 'obit', g: '天地', n: '名修列传', d: '一位名修陨落，生平事迹被记入列传', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.obitN || 0) > 0) }
 );
+
+
+Object.assign(UI.prototype, {
+  guideV22() {
+    return `<h3 class="sec">百态续编</h3><p class="gp">往来、师徒、天象、寿宴与列传——以及两处能帮你找东西的搜索框。</p>
+      <div class="flowlist">
+        <div><b>邦交往来</b>未交战的势力会互遣使节、献礼修好，关系双向提升；王朝约二十年一遇新君改元，年号入编年史。</div>
+        <div><b>师徒</b>高人收同宗后辈为徒（每人至多六徒），弟子修为悟性俱进，双方事迹与编年史各有记录。</div>
+        <div><b>百年纪</b>每逢百年，编年史记一条此界大势：势力数、名修数、灵脉数、飞升数、最强势力与天下第一人。</div>
+        <div><b>兽潮与庙会</b>村外妖兽偶尔结群下山（小世界）；村中有祠庙者会办庙会，孩童悟性渐长。</div>
+        <div><b>天象新添</b>月食、白虹贯日、黑风蔽日、飓风过境、流火坠野，且各有应之的道途（鬼修、剑修刀修枪修、影修、妖修、坠宝）。</div>
+        <div><b>寿宴</b>修士每至整百岁办一场寿宴：四方来贺，心性与修为俱进。</div>
+        <div><b>名修列传</b>境界高者陨落时，编年史记其陨落地、门派致哀与生平三事。</div>
+        <div><b>搜索</b>编年史面板右上多了「搜编年史…」，天榜／地榜／名器谱面板多了「搜名字…」，输入关键字即时筛选。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
