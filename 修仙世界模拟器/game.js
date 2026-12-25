@@ -27447,6 +27447,7 @@ Object.assign(Macro.prototype, {
     return 0.8;
   },
   declareWar(A, B) {
+    if (this.pactOn && this.pactOn(A, B)) return false;                   // 会盟盟约未满：同席之宗不得互相宣战
     A.wars.add(B.id); B.wars.add(A.id); A.warT[B.id] = B.warT[A.id] = this.tick;
     // 正魔交兵，四成结下世仇
     if ((A.align === 2) !== (B.align === 2) && this.rng.chance(0.4)) this.addFeud(A, B);
@@ -30001,6 +30002,8 @@ const _yr2 = Macro.prototype.yearEvents; Macro.prototype.yearEvents = function (
 // ---- 43k5_macro_grandmeet.js ----
 // ===== 万宗大会：全界各派每隔百年上下的巅峰盛会——正魔同台、共竞魁首，魁首名扬万界；
 // 会盟大比：同域诸宗每隔些年头开一场友谊赛，以武会友——不打不相识，旧怨可解、兵戈可息 =====
+const MEET_ART = { dan: '丹会', qi: '器会', zhen: '阵擂', fu: '符会', yan: '偃会', zhi: '植会', bu: '卜会', yi: '医会', yue: '乐会', hua: '画会' };
+const MEET_PACT = TPY * 10;            // 会盟盟约：十年之内，同席诸宗不得互相宣战
 Object.assign(Macro.prototype, {
   // ---------- 万宗大会：每百年一届，擂台固定筑在界心 ----------
   grandHost() {
@@ -30024,18 +30027,63 @@ Object.assign(Macro.prototype, {
     }
     return own && od <= bd + 400 ? own : (bare || own);
   },
+  // 凶兽盘踞或天怨沸腾之年，万宗大会兼为「讨恶誓师」
+  grandEvil() { return !!(this.xiongHex && this.xiongHex()) || (this.grud || 0) >= this.ttThresh() * 0.6; },
   planGrand() {
     const hh = this.grandVenue(); if (!hh) { this.nextGrand = this.tick + TPY * 20; return; }
     const own = hh.owner ? this.fById.get(hh.owner) : null;
     const HF = own && own.alive && own.cap >= 0 ? own : this.grandHost(); if (!HF) { this.nextGrand = this.tick + TPY * 20; return; }
-    const n = (this.grandN || 0) + 1, yrs = Math.max(1, Math.round((this.nextGrand - this.tick) / TPY));
-    this.grandPlan = { n, hf: HF.id, hex: hh.i, t: this.nextGrand };
-    this.log(`万宗大会昭告天下：第${cnNum(n)}届定于${cnNum(yrs)}年后召开——${own && own.alive ? '东道主' + HF.name + '奉天昭告' : '盟主' + HF.name + '奉天昭告'}，于界心${hh.name}筑起万法擂台，正魔同台、不分正邪只论高下；届时降临界心，可在台下观战`, 3, hh.i, null, HF.id);
-    if (this.cosmos && this.cosmos.pushNews) this.cosmos.pushNews(this.key, `第${cnNum(n)}届万宗大会将于${cnNum(yrs)}年后在界心${hh.name}召开`, 2, hh.x, hh.z);
+    const n = (this.grandN || 0) + 1, yrs = Math.max(1, Math.round((this.nextGrand - this.tick) / TPY)), evil = this.grandEvil();
+    this.grandPlan = { n, hf: HF.id, hex: hh.i, t: this.nextGrand, evil: evil ? 1 : 0 };
+    this.log(`万宗大会昭告天下：第${cnNum(n)}届定于${cnNum(yrs)}年后召开——${own && own.alive ? '东道主' + HF.name + '奉天昭告' : '盟主' + HF.name + '奉天昭告'}，于界心${hh.name}筑起万法擂台，正魔同台、不分正邪只论高下；届时降临界心，可在台下观战${evil ? '。值此凶兽肆虐、天怨沸腾之际，本届大会兼为讨恶誓师' : ''}`, 3, hh.i, null, HF.id);
+    if (this.cosmos && this.cosmos.pushNews) this.cosmos.pushNews(this.key, `第${cnNum(n)}届万宗大会将于${cnNum(yrs)}年后在界心${hh.name}召开${evil ? '，兼为讨恶誓师' : ''}`, 2, hh.x, hh.z);
   },
   grandEligible(c) {
     const rb = RB[this.key];
     return c.alive && !c.inLocal && !c.trib && !c.portal && c.race !== 1 && c.realm >= rb.lo + 1 && !(c.secl && this.tick < c.secl);
+  },
+  // 种子：每宗战力前二、会盟魁首之宗可多保送一人，外加界心左近散修三人，共取十六席
+  grandSeeds(hh) {
+    const cands = [];
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'rift' || F.cap < 0) continue;
+      const ticket = !!(F.grandTicket && this.tick < F.grandTicket);
+      const top = this.charsOf(F).filter(c => this.grandEligible(c)).sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, ticket ? 3 : 2);
+      for (const c of top) cands.push(c);
+    }
+    if (hh) {
+      const loners = this.chars.filter(c => !c.fid && this.grandEligible(c) && hexDist(this.G, c.loc, hh.i) <= 20).sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, 3);
+      cands.push(...loners);
+    }
+    return cands.sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, 16);
+  },
+  // 单场胜负：被天道赐福之人气运加身（战力 ×1.18）
+  grandFight(a, b, r) {
+    const ka = this.grandBless === a.id ? 1.18 : 1, kb = this.grandBless === b.id ? 1.18 : 1;
+    const pa = this.cpow(a) * ka * r.range(0.62, 1.38), pb = this.cpow(b) * kb * r.range(0.62, 1.38);
+    return pa >= pb ? [a, b] : [b, a];
+  },
+  // 正魔团战：十六强种子中正魔各取战力前四，以宗门/道途之外的阵营论高下
+  grandTeam(seeds) {
+    const zw = seeds.filter(c => c.align !== 2).slice().sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, 4);
+    const mo = seeds.filter(c => c.align === 2).slice().sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, 4);
+    if (zw.length < 2 || mo.length < 2) return null;
+    const r = this.rng, T = list => list.reduce((s, c) => s + this.cpow(c) * (this.grandBless === c.id ? 1.18 : 1), 0) * r.range(0.8, 1.2);
+    const pw = T(zw), pm = T(mo);
+    return { zw: zw.map(c => c.id), mo: mo.map(c => c.id), win: pw >= pm ? 'zw' : 'mo' };
+  },
+  // 败者复活赛：十六强首轮落败者再战一轮单败淘汰，争一个「复活魁首」
+  grandRevival(losers) {
+    let round = losers.filter(c => c && c.alive).slice();
+    if (round.length < 2) return null;
+    const r = this.rng;
+    while (round.length > 1) {
+      const next = [];
+      for (let i = 0; i + 1 < round.length; i += 2) next.push(this.grandFight(round[i], round[i + 1], r)[0]);
+      if (round.length % 2) next.push(round[round.length - 1]);
+      round = next;
+    }
+    return round[0] || null;
   },
   runGrand() {
     const r = this.rng, plan = this.grandPlan; this.grandPlan = null;
@@ -30044,38 +30092,50 @@ Object.assign(Macro.prototype, {
     if (!hh) { HF = this.grandHost(); hh = this.grandVenue() || (HF && HF.cap >= 0 ? this.hexes[HF.cap] : null); }
     if (!hh) { this.nextGrand = this.tick + TPY * 20; return; }
     const L = this.cosmos && this.cosmos.local, here = !!(L && L.M === this && L.hex === hh.i);
-    const cands = [];
-    for (const F of this.factions) if (F.alive && F.kind !== 'rift' && F.cap >= 0) { const top = this.charsOf(F).filter(c => this.grandEligible(c)).sort((a, b) => this.cpow(b) - this.cpow(a))[0]; if (top) cands.push(top); }
-    const loners = this.chars.filter(c => !c.fid && this.grandEligible(c) && hexDist(this.G, c.loc, hh.i) <= 12).sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, 3);
-    const seeds = cands.concat(loners).sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, 16);
+    const seeds = this.grandSeeds(hh);
     if (seeds.length < 8) { this.nextGrand = this.tick + TPY * 30; return; }
     const n = (this.grandN = (this.grandN || 0) + 1);
+    const team = this.grandTeam(seeds);
     // 十六强先作首轮抽签，胜者八强；天道亲临则八强登台真打，否则推演到底
     const order = [0, 15, 7, 8, 3, 12, 4, 11, 1, 14, 6, 9, 2, 13, 5, 10].slice(0, seeds.length);
     let round = order.map(i => seeds[i]).filter(Boolean);
-    if (round.length >= 16) { const fight = (a, b) => (this.cpow(a) * r.range(0.62, 1.38) >= this.cpow(b) * r.range(0.62, 1.38)) ? a : b, next = []; for (let i = 0; i + 1 < round.length; i += 2) next.push(fight(round[i], round[i + 1])); round = next; }
+    const losers = [], rounds = [];
+    if (round.length >= 16) {
+      const next = [];
+      for (let i = 0; i + 1 < round.length; i += 2) { const [w, l] = this.grandFight(round[i], round[i + 1], r); next.push(w); losers.push(l); }
+      round = next;
+      rounds.push(round.map(c => this.dn(c)));
+    }
     round = round.slice(0, 8);
+    const revival = losers.length >= 4 ? this.grandRevival(losers) : null;
+    this.grandCtx = { seeds, losers, rounds, team, revival, evil: !!(plan && plan.evil) };
     if (here && this.cosmos.tourLive && this.cosmos.tourLive(this, HF, hh, round, n, true)) return;
     this.grandResolve(HF, hh, round, n);
   },
   grandResolve(HF, hh, seeds, n) {
     seeds = seeds.filter(c => c && c.alive); if (seeds.length < 2) return;
-    const r = this.rng, order = seeds.length >= 8 ? [0, 7, 3, 4, 1, 6, 2, 5] : seeds.length >= 4 ? [0, 3, 1, 2] : [0, 1];
+    const r = this.rng, ctx = this.grandCtx || { seeds, rounds: [] };
+    const order = seeds.length >= 8 ? [0, 7, 3, 4, 1, 6, 2, 5] : seeds.length >= 4 ? [0, 3, 1, 2] : [0, 1];
     let round = order.map(i => seeds[i]).filter(Boolean);
-    const fight = (a, b) => (this.cpow(a) * r.range(0.62, 1.38) >= this.cpow(b) * r.range(0.62, 1.38)) ? [a, b] : [b, a];
     const four = []; let second = null;
     while (round.length > 1) {
       const next = [];
-      for (let i = 0; i + 1 < round.length; i += 2) { const [w, l] = fight(round[i], round[i + 1]); next.push(w); if (round.length === 4) four.push(l); if (round.length === 2) second = l; }
+      for (let i = 0; i + 1 < round.length; i += 2) {
+        const [w, l] = this.grandFight(round[i], round[i + 1], r);
+        next.push(w); if (round.length === 4) four.push(l); if (round.length === 2) second = l;
+      }
       if (round.length % 2) next.push(round[round.length - 1]);
       round = next;
+      ctx.rounds && ctx.rounds.push(next.map(c => this.dn(c)));
     }
     this.grandApply(HF, hh, seeds, round[0], second, four, n, false);
   },
   // 论功行赏、记入万宗史册。live：小世界里真打过，修为与法宝已落在各人身上，这里只记名次、扬名
   grandApply(HF, hh, seeds, champ, second, four, n, live) {
     if (!champ || !HF || !hh) return;
-    const r = this.rng, tag = `第${cnNum(n)}届万宗大会`, upset = seeds.indexOf(champ) >= Math.ceil(seeds.length / 2);
+    const r = this.rng, ctx = this.grandCtx || { seeds, rounds: [] }; this.grandCtx = null;
+    const seedsAll = ctx.seeds && ctx.seeds.length ? ctx.seeds : seeds;
+    const tag = `第${cnNum(n)}届万宗大会`, upset = seedsAll.indexOf(champ) >= Math.ceil(seedsAll.length / 2);
     if (!live) {
       (champ.honor || (champ.honor = [])).push(tag + '魁首'); if (champ.honor.length > 6) champ.honor.shift();
       champ.cult = Math.min(1, champ.cult + 0.5); champ.zlB = Math.min(0.36, (champ.zlB || 0) + 0.06);
@@ -30084,17 +30144,58 @@ Object.assign(Macro.prototype, {
       else this.deed(champ, `夺得${tag}魁首`);
       if (second) this.deed(second, `于${tag}屈居第二`);
       for (const c of four) this.deed(c, `于${tag}位列四强`);
-      for (const c of seeds) if (c !== champ && c !== second && !four.includes(c)) this.deed(c, `赴${tag}，与万宗豪强同台论剑`);
     }
     const CF = champ.fid ? this.fById.get(champ.fid) : null;
+    // 八强、十六强各有名分
+    const eight = seeds.filter(c => c && c !== champ && c !== second && !four.includes(c));
+    let sixteen = ctx.losers || [];
+    if (!live) {
+      for (const c of eight) if (c && c.alive) { c.cult = Math.min(1, c.cult + 0.08); this.deed(c, `于${tag}跻身八强`); }
+      for (const c of sixteen) if (c && c.alive) { c.cult = Math.min(1, c.cult + 0.03); this.deed(c, `于${tag}跻身十六强`); }
+    }
     if (CF) CF.fame = (CF.fame || 0) + 50;
     if (second && second.fid) { const SF = this.fById.get(second.fid); if (SF) SF.fame = (SF.fame || 0) + 20; }
     for (const c of seeds) if (c.fid && (!CF || c.fid !== CF.id) && (!second || c.fid !== second.fid)) { const F = this.fById.get(c.fid); if (F) F.fame = Math.min(999, (F.fame || 0) + 6); }
     if (second && !champ.rival && !second.rival && !this.isKin(champ, second)) { champ.rival = second.id; second.rival = champ.id; this.deed(champ, '与' + this.short(second) + '结为宿敌'); this.deed(second, '与' + this.short(champ) + '结为宿敌'); }
+    // 败者复活赛魁首
+    if (ctx.revival && ctx.revival.alive) {
+      const rv = ctx.revival; rv.cult = Math.min(1, rv.cult + 0.1);
+      (rv.honor || (rv.honor = [])).push(tag + '败者复活赛魁首'); if (rv.honor.length > 6) rv.honor.shift();
+      this.deed(rv, `于${tag}败者复活赛夺魁，聊慰失意`);
+      this.log(`${tag}败者复活赛：${this.dn(rv)}${rv.fid && this.fById.get(rv.fid) ? '（' + this.fById.get(rv.fid).name + '）' : ''}于败者之中杀出重围，夺得复活魁首`, 2, hh.i, rv, rv.fid);
+    }
+    // 正魔团战
+    if (ctx.team) {
+      const tm = ctx.team, side = tm.win === 'zw' ? tm.zw : tm.mo, sName = tm.win === 'zw' ? '正道' : '魔道';
+      for (const id of side) { const c = this.cById.get(id); if (c && c.alive) { c.cult = Math.min(1, c.cult + 0.06); this.deed(c, `${tag}正魔团战，助${sName}夺魁`); } }
+      this.log(`${tag}正魔团战：${sName}群雄合力，力压${tm.win === 'zw' ? '魔道' : '正道'}，正魔高下由此而分`, 2, hh.i, null, HF.id);
+    }
+    // 万宗霸主：同宗蝉联三届魁首，尊为万宗霸主
+    const cqFid = champ.fid || 0;
+    let streak = 1;
+    if (cqFid && this.grandStreak && this.grandStreak.fid === cqFid) streak = (this.grandStreak.n || 0) + 1;
+    this.grandStreak = cqFid ? { fid: cqFid, n: streak } : { fid: 0, n: 0 };
+    if (CF && streak >= 3 && (CF.master || 0) < streak) {
+      CF.master = streak; CF.fame = Math.min(999, (CF.fame || 0) + 120); CF.tming = (CF.tming || 0) + 20;
+      this.deed(champ, `为${CF.name}夺得「万宗霸主」之尊`);
+      this.log(`${CF.name}蝉联${cnNum(streak)}届万宗大会魁首，万宗共尊为「万宗霸主」，巨擘之名威震此界`, 3, hh.i, champ, CF.id);
+      if (this.cosmos && this.cosmos.pushNews) this.cosmos.pushNews(this.key, `${CF.name}蝉联${cnNum(streak)}届万宗魁首，尊为万宗霸主`, 3, hh.x, hh.z, CF.id);
+    }
+    // 讨恶誓师：凶兽盘踞或天怨沸腾之年，魁首率诸宗誓师讨恶
+    if (ctx.evil) {
+      this.grud = Math.max(0, (this.grud || 0) * 0.85);
+      this.deed(champ, `${tag}兼为讨恶誓师，受命率领诸宗共讨凶恶`);
+      this.log(`${tag}兼为讨恶誓师：${this.dn(champ)}登台受命，率诸宗誓讨凶恶、共安天下，天怨稍解`, 2, hh.i, champ, champ.fid);
+      if (this.cosmos && this.cosmos.flags) this.cosmos.flags.grandEvil = 1;
+    }
+    // 玩家竞猜与赐福结算
+    if (this.grandBet && this.grandBet.cid === champ.id) { this.merit = (this.merit || 0) + 6; this.log(`天道押中${tag}魁首${this.dn(champ)}，功德加身`, 2, hh.i, champ, champ.fid); }
+    this.grandBet = null; this.grandBless = 0;
+    this.lastGrand = { id: champ.id, fid: champ.fid || 0, n, tick: this.tick, y: this.year() };
     if (!this.grands) this.grands = [];
-    this.grands.push({ n, y: this.year(), host: hh.name, hf: HF.name, champ: champ.id, cn: this.dn(champ), cf: CF ? CF.name : '散修', second: second ? second.id : 0, sn: second ? this.dn(second) : '', upset, cnt: seeds.length, live: !!live });
-    if (this.grands.length > 20) this.grands.shift();
-    this.log(`${tag}于界心${hh.name}落幕${live ? '，天道亲临观礼' : ''}：正魔同台，${cnNum(seeds.length)}路豪强争锋，${this.dn(champ)}${CF ? '（' + CF.name + '）' : ''}${upset ? '异军突起，' : ''}力压群雄夺得魁首${second ? `，${this.short(second)}屈居第二` : ''}——万宗之名，由此而定`, 3, hh.i, champ, champ.fid);
+    this.grands.push({ n, y: this.year(), host: hh.name, hf: HF.name, hfid: HF.id, champ: champ.id, cn: this.dn(champ), cf: CF ? CF.name : '散修', champFid: champ.fid || 0, second: second ? second.id : 0, sn: second ? this.dn(second) : '', upset, cnt: seedsAll.length, live: !!live, streak, team: ctx.team ? { win: ctx.team.win, zw: ctx.team.zw.length, mo: ctx.team.mo.length } : null, revival: ctx.revival ? { id: ctx.revival.id, cn: this.dn(ctx.revival) } : null, evil: !!ctx.evil, seeds: seedsAll.map(c => c.id), rounds: ctx.rounds || [] });
+    if (this.grands.length > 40) this.grands.shift();
+    this.log(`${tag}于界心${hh.name}落幕${live ? '，天道亲临观礼' : ''}：正魔同台，${cnNum(seedsAll.length)}路豪强争锋，${this.dn(champ)}${CF ? '（' + CF.name + '）' : ''}${upset ? '异军突起，' : ''}力压群雄夺得魁首${second ? `，${this.short(second)}屈居第二` : ''}——万宗之名，由此而定`, 3, hh.i, champ, champ.fid);
     this.fxAt(hh, 'ring', { r: 12, c: [1, 0.8, 0.35] }); this.fxAt(hh, 'bless');
   },
   yearGrand() {
@@ -30102,7 +30203,28 @@ Object.assign(Macro.prototype, {
     if (!this.grandPlan && this.tick >= this.nextGrand - TOUR_NOTICE) this.planGrand();
     if (this.tick >= this.nextGrand) this.runGrand();
   },
+  // 赛前预览：按战力列出最有望夺魁的几人（供盛会话页竞猜、赐福）
+  grandPreview() {
+    const seeds = this.grandSeeds(null).slice(0, 8);
+    return seeds.sort((a, b) => this.cpow(b) - this.cpow(a));
+  },
   // ---------- 会盟大比（同域诸宗友谊赛）：以武会友，旧怨可解、兵戈可息；但仇怨太深的同席，是会下死手的 ----------
+  meetContest(c) {
+    if (c.art && (c.artLv || 0) >= 3 && ARTS[c.art] && MEET_ART[ARTS[c.art].k]) return { k: ARTS[c.art].k, n: MEET_ART[ARTS[c.art].k], art: c.art };
+    if (c.path === 1) return { k: 'sword', n: '剑试' };
+    return { k: 'wu', n: '武试' };
+  },
+  meetScore(c, ct) {
+    let v = this.cpow(c);
+    if (ct.art) v *= 1 + 0.07 * Math.min(9, c.artLv || 0);
+    else if (ct.k === 'sword' && c.path === 1) v *= 1.06;
+    return v;
+  },
+  // 会盟盟约：会盟之后十年内，同席诸宗不得互相宣战
+  pactOn(A, B) {
+    const t = A && B && A.pact && A.pact[B.id];
+    return !!t && this.tick < t;
+  },
   yearMeet() {
     const r = this.rng, rb = RB[this.key];
     if (!this.nextMeet) this.nextMeet = this.tick + TPY * 20;
@@ -30122,52 +30244,148 @@ Object.assign(Macro.prototype, {
     }
     if (!best) { this.nextMeet = this.tick + TPY * 6; return; }
     const HF = best.F, hh = this.hexes[HF.cap], all = [HF, ...best.grp], nm = `${hh.name}会盟大比`;
+    const okC = c => c.alive && !c.inLocal && !c.trib && !c.portal && c.race !== 1 && !(c.secl && this.tick < c.secl);
     const acts = [];
-    for (const F of all) acts.push(...this.charsOf(F).filter(c => c.alive && !c.inLocal && !c.trib && !c.portal && c.race !== 1 && c.realm >= Math.max(1, rb.lo) && !(c.secl && this.tick < c.secl)).sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, 2));
+    for (const F of all) acts.push(...this.charsOf(F).filter(c => okC(c) && c.realm >= Math.max(1, rb.lo)).sort((a, b) => this.cpow(b) - this.cpow(a)).slice(0, 2));
     if (acts.length < 4) { this.nextMeet = this.tick + TPY * 5; return; }
-    this.log(`${all.map(F => F.name).join('、')}会盟于${hh.name}，${nm}开场：${cnNum(acts.length)}位高手以武会友，点到为止`, 2, hh.i, null, HF.id);
-    const order = acts.length >= 8 ? [0, 7, 3, 4, 1, 6, 2, 5] : [0, 3, 1, 2];
-    let round = order.map(i => acts[i]).filter(Boolean).slice(0, 8);
-    const fight = (a, b) => (this.cpow(a) * r.range(0.62, 1.38) >= this.cpow(b) * r.range(0.62, 1.38)) ? [a, b] : [b, a];
+    // 青苗赛：每宗另遣一名低阶新秀赴会（不占主力名额）
+    const rookies = [];
+    for (const F of all) {
+      const c = this.charsOf(F).filter(c => okC(c) && !acts.includes(c) && c.realm <= Math.max(1, rb.lo + 2) && this.age(c) <= 60).sort((a, b) => ((b.prodigy ? 1 : 0) - (a.prodigy ? 1 : 0)) || (this.cpow(b) - this.cpow(a)))[0];
+      if (c) rookies.push(c);
+    }
+    this.log(`${all.map(F => F.name).join('、')}会盟于${hh.name}，${nm}开场：${cnNum(acts.length)}位高手以武会友，点到为止${rookies.length >= 2 ? '，各派新秀另开青苗赛' : ''}`, 2, hh.i, null, HF.id);
     // 旧怨太深（结世仇或关系 < -20）的同席修士，擂台之上未必点到为止——三成当场下死手
     const hostilePair = (a, b) => { const A = a.fid ? this.fById.get(a.fid) : null, B = b.fid ? this.fById.get(b.fid) : null; return A && B && A !== B && ((A.feuds && A.feuds.has(B.id)) || (A.rel[B.id] || 0) < -20); };
     const bloody = new Set(), bKey = (A, B) => A.id < B.id ? A.id + '|' + B.id : B.id + '|' + A.id;
     let blood = 0;
-    while (round.length > 1) {
-      const next = [];
-      for (let i = 0; i + 1 < round.length; i += 2) {
-        const [w0, l0] = fight(round[i], round[i + 1]);
-        const A = w0.fid ? this.fById.get(w0.fid) : null, B = l0.fid ? this.fById.get(l0.fid) : null;
-        if (l0.alive && hostilePair(w0, l0) && r.chance(0.35)) {
-          bloody.add(bKey(A, B));
-          this.charDie(l0, `陨于${nm}场上的死手`, w0);
-          if (A && B) { (A.feuds || (A.feuds = new Set())).add(B.id); (B.feuds || (B.feuds = new Set())).add(A.id); A.rel[B.id] = B.rel[A.id] = -40; }
-          this.deed(w0, `于${nm}对${this.short(l0)}下了死手`);
-          this.log(`${nm}场上旧怨难消：${this.dn(w0)}对${this.short(l0)}下了死手，${this.dn(l0)}当场陨落，${A && B ? A.name + '与' + B.name + '由此结下血仇，满座骇然' : '满座骇然'}`, 3, hh.i, w0, w0.fid);
-          blood++; next.push(w0);   // 下死手者继续前行
-        } else next.push(w0);
+    const fmt = c => c.fid && this.fById.get(c.fid) ? '（' + this.fById.get(c.fid).name + '）' : '';
+    // 单败淘汰：先按赛目内战力排定签位，两两对决；死手与否沿用世仇判定
+    const bracket = (list, ct) => {
+      let round = list.slice(); if (round.length > 8) round = round.slice(0, 8);
+      if (round.length >= 8) round = [round[0], round[7], round[3], round[4], round[1], round[6], round[2], round[5]].filter(Boolean);
+      else if (round.length >= 4) round = [round[0], round[3], round[1], round[2]].filter(Boolean);
+      let second = null;
+      while (round.length > 1) {
+        const next = [];
+        for (let i = 0; i + 1 < round.length; i += 2) {
+          const a = round[i], b = round[i + 1];
+          const pa = this.meetScore(a, ct) * r.range(0.62, 1.38), pb = this.meetScore(b, ct) * r.range(0.62, 1.38);
+          const w0 = pa >= pb ? a : b, l0 = pa >= pb ? b : a;
+          if (round.length === 2) second = l0;
+          if (l0.alive && hostilePair(w0, l0) && r.chance(0.35)) {
+            const A = w0.fid ? this.fById.get(w0.fid) : null, B = l0.fid ? this.fById.get(l0.fid) : null;
+            bloody.add(bKey(A, B));
+            this.charDie(l0, `陨于${nm}场上的死手`, w0);
+            if (A && B) { (A.feuds || (A.feuds = new Set())).add(B.id); (B.feuds || (B.feuds = new Set())).add(A.id); A.rel[B.id] = B.rel[A.id] = -40; }
+            this.deed(w0, `于${nm}对${this.short(l0)}下了死手`);
+            this.log(`${nm}场上旧怨难消：${this.dn(w0)}对${this.short(l0)}下了死手，${this.dn(l0)}当场陨落，${A && B ? A.name + '与' + B.name + '由此结下血仇，满座骇然' : '满座骇然'}`, 3, hh.i, w0, w0.fid);
+            blood++;
+          }
+          next.push(w0);
+        }
+        if (round.length % 2) next.push(round[round.length - 1]);
+        round = next;
       }
-      if (round.length % 2) next.push(round[round.length - 1]);
-      round = next;
+      return { champ: round[0], second };
+    };
+    // 按道途分赛目：百艺有成者入丹会/器会/阵擂…，剑修入剑试，余者入武试
+    const groups = new Map();
+    for (const c of acts) {
+      const ct = this.meetContest(c); let g = groups.get(ct.k);
+      if (!g) { g = { ct, list: [] }; groups.set(ct.k, g); }
+      g.list.push(c);
     }
-    const champ = round[0], CF = champ.fid ? this.fById.get(champ.fid) : null;
-    for (const c of acts) { if (!c.alive) continue; c.cult = Math.min(1, c.cult + (c === champ ? 0.12 : 0.05)); this.deed(c, c === champ ? `于${nm}以武会友，力压同侪夺魁` : `赴${nm}，与四方同道较技论道`); }
+    const contests = [];
+    let overall = null, second = null;
+    for (const g of groups.values()) {
+      const res = g.list.length >= 2 ? bracket(g.list, g.ct) : { champ: g.list[0], second: null };
+      contests.push({ k: g.ct.k, n: g.ct.n, win: res.champ.id, wn: this.dn(res.champ), wf: res.champ.fid && this.fById.get(res.champ.fid) ? this.fById.get(res.champ.fid).name : '散修', cnt: g.list.length });
+      // 大会魁首：优先取武试魁首；无武试则取战力最高的一位赛目魁首
+      if (g.ct.k === 'wu' && res.champ) { overall = res.champ; second = res.second; }
+      else if (!overall && res.champ) overall = res.champ;
+      else if (overall && g.ct.k !== 'wu' && this.cpow(res.champ) > this.cpow(overall) && !groups.has('wu')) overall = res.champ;
+    }
+    if (!overall) return;
+    const CF = overall.fid ? this.fById.get(overall.fid) : null;
+    for (const c of acts) {
+      if (!c.alive) continue;
+      if (c === overall) { c.cult = Math.min(1, c.cult + 0.12); this.deed(c, `于${nm}以武会友，力压同侪夺魁`); }
+      else if (contests.some(x => x.win === c.id)) { c.cult = Math.min(1, c.cult + 0.06); this.deed(c, `于${nm}${contests.find(x => x.win === c.id).n}夺魁`); }
+      else { c.cult = Math.min(1, c.cult + 0.05); this.deed(c, `赴${nm}，与四方同道较技论道`); }
+    }
+    // 青苗赛：新秀夺魁者崭露头角，悟性、修为俱进
+    let rookieRec = null;
+    if (rookies.length >= 2) {
+      const rc = bracket(rookies, { k: 'wu', n: '青苗赛' }).champ;
+      if (rc && rc.alive) {
+        rc.comp = Math.min(100, (rc.comp || 0) + 8); rc.cult = Math.min(1, rc.cult + 0.15); rc.prodigy = 1;
+        this.deed(rc, `于${nm}青苗赛夺魁，崭露头角`);
+        this.log(`${nm}青苗赛：${this.dn(rc)}${fmt(rc)}力压同辈新秀夺魁，被视作未来的好苗子`, 2, hh.i, rc, rc.fid);
+        rookieRec = { id: rc.id, cn: this.dn(rc), cf: rc.fid && this.fById.get(rc.fid) ? this.fById.get(rc.fid).name : '散修' };
+      }
+    }
     if (CF) CF.fame = (CF.fame || 0) + 8;
     HF.fame = Math.min(999, (HF.fame || 0) + 5);
+    // 会盟成果：好感上涨，仇怨可解、兵戈可息；同时结下一纸十年不动干戈的盟约
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const A = all[i], B = all[j];
       if (A.feuds && A.feuds.has(B.id) && bloody.has(bKey(A, B))) continue;   // 场上结的死仇，友谊惠不及
       A.rel[B.id] = B.rel[A.id] = Math.min(100, (A.rel[B.id] || 0) + 8);
+      (A.pact || (A.pact = {}))[B.id] = this.tick + MEET_PACT;
+      (B.pact || (B.pact = {}))[A.id] = this.tick + MEET_PACT;
       if (A.feuds && A.feuds.has(B.id) && r.chance(0.3)) {
         A.feuds.delete(B.id); B.feuds.delete(A.id); A.rel[B.id] = B.rel[A.id] = Math.max(A.rel[B.id], 10);
         this.log(`${nm}席间，${A.name}与${B.name}切磋论道、一笑泯恩仇，多年世仇就此消解`, 3, hh.i, null, HF.id);
       } else if (A.wars.has(B.id) && r.chance(0.5)) this.makePeace(A, B);
     }
-    this.log(`${nm}落幕：${this.dn(champ)}${CF ? '（' + CF.name + '）' : ''}技压群雄夺得魁首${blood ? '，然席间见了血光，宾主尽欢之余各存戒心' : '，四方同道尽兴而归，各宗情谊更笃'}`, 3, hh.i, champ, champ.fid);
+    // 盟主：主办之宗荣膺会盟盟主，声望、天命俱增；与席诸宗同沾气运
+    HF.meetT = this.tick; HF.meetN = (HF.meetN || 0) + 1;
+    HF.tming = (HF.tming || 0) + 4 + Math.min(4, all.length - 1);
+    for (const F of all) if (F !== HF) F.tming = (F.tming || 0) + 1;
+    // 会盟之后，冠军之宗得下一届万宗大会保送之席
+    if (CF) CF.grandTicket = this.tick + TPY * 120;
+    // 凶兽盘踞之境：诸宗会盟誓师，共讨凶兽
+    let hunt = 0;
+    const xh = this.xiongHex ? this.xiongHex() : null;
+    if (xh && xh.xiong && !this.isOpenHex(xh.i)) {
+      const X = xh.xiong, xn = XIONG_KINDS[X.k % XIONG_KINDS.length][0];
+      const hunters = acts.filter(c => c.alive).sort((a, b) => b.realm - a.realm).slice(0, 3);
+      if (hunters.length) {
+        let p = 0.12; for (const c of hunters) p += 0.05 * Math.pow(2, clamp(c.realm - X.realm, -4, 4));
+        p = clamp(p, 0.05, 0.7);
+        if (r.chance(p)) {
+          const k = hunters[0], KF = k.fid ? this.fById.get(k.fid) : null, g = clamp(X.realm - 2, 2, 5);
+          k.kills++; k.cult = Math.min(1, k.cult + 0.5);
+          const it = genTreasure(r, g); it.name = xn + r.pick(['骨刃', '獠牙', '逆鳞', '兽魂珠', '脊骨鞭', '妖丹']);
+          if (gainTrea(k, it)) { treaTouch(it, k.name, '斩杀上古凶兽' + xn + '所得', this.year()); this.deed(k, '夺得' + TREA_GRADE[it.grade] + '「' + it.name + '」'); }
+          this.deed(k, `会盟誓师，率众斩杀上古凶兽${xn}于${xh.name}`);
+          xh.xiong = null; xh.danger = 2; this.visDirty.add(xh.i);
+          if (this.cosmos && this.cosmos.flags) this.cosmos.flags.xiong = 1;
+          this.log(`会盟誓师！${this.dn(k)}${KF ? '（' + KF.name + '）' : ''}率${all.length}宗联军直扑${xh.name}，斩杀肆虐多年的上古凶兽${xn}`, 3, xh.i, k, k.fid);
+          if (this.cosmos && this.cosmos.pushNews) this.cosmos.pushNews(this.key, `${all.length}宗会盟誓师，斩杀凶兽${xn}`, 3, xh.x, xh.z, k.id);
+          if (this.syncBeasts) this.syncBeasts();
+          hunt = 1;
+        } else {
+          this.log(`${nm}席间闻凶兽${xn}盘踞${xh.name}，诸宗歃血誓师，遣${hunters.length}位高手前往讨伐，惜未竟全功`, 2, hh.i, null, HF.id);
+        }
+      }
+    }
+    // 天怨沸腾之时，会盟祭天谢罪，怨气稍解
+    if ((this.grud || 0) >= this.ttThresh() * 0.5) {
+      this.grud = Math.max(0, this.grud * 0.92);
+      this.log(`${nm}落幕之后，诸宗会盟祭天、反省己过，天下怨气稍解`, 2, hh.i, null, HF.id);
+    }
+    const n = (this.meetN = (this.meetN || 0) + 1);
+    if (!this.meets) this.meets = [];
+    this.meets.push({ n, y: this.year(), host: hh.name, hf: HF.name, hfid: HF.id, champ: overall.id, cn: this.dn(overall), cf: CF ? CF.name : '散修', second: second ? second.id : 0, sn: second ? this.dn(second) : '', cnt: acts.length, blood, contests, rookie: rookieRec, hunt, sects: all.map(F => F.name) });
+    if (this.meets.length > 40) this.meets.shift();
+    this.log(`${nm}落幕：${this.dn(overall)}${CF ? '（' + CF.name + '）' : ''}技压群雄夺得魁首${blood ? '，然席间见了血光，宾主尽欢之余各存戒心' : '，四方同道尽兴而归，各宗情谊更笃'}`, 3, hh.i, overall, overall.fid);
     this.fxAt(hh, 'ring', { r: 6, c: [0.6, 0.95, 0.7] });
   },
 });
 const _yr3 = Macro.prototype.yearEvents; Macro.prototype.yearEvents = function () { _yr3.call(this); this.yearMeet(); this.yearGrand(); };
+
 
 // ---- 43l_macro_jiang.js ----
 // ===== 大地图上的尸变：一格之内僵尸横行，年年伤人，有修士路过便可能把它们镇住 =====
@@ -31201,6 +31419,7 @@ function macroToJSON(M) {
     hn: M.hnames || null, rifts: M.rifts, chronicle: M.chronicle.slice(-450), ascended: M.ascended.slice(-200), fallen: M.fallen, hist: M.hist, usedNames: [...M.usedNames],
     nextEv: M.nextEv, nextTribId: M.nextTribId, nextArmy: M.nextArmy,
     grud: M.grud || 0, grudWarn: M.grudWarn || 0, merit: M.merit || 0, ttPlan: M.ttPlan || null, ttCool: M.ttCool || 0, tmCool: M.tmCool || 0,
+    meets: (M.meets || []).slice(-40), meetN: M.meetN || 0, grandStreak: M.grandStreak || null, grandBet: M.grandBet || null, grandBless: M.grandBless || 0, lastGrand: M.lastGrand || null,
   };
 }
 function* readRealmSteps(C,d) {
@@ -31239,6 +31458,7 @@ function* readRealmSteps(C,d) {
   if(M.kind==='gu')Gu.init(M,d.gu);
   M.nextEv = d.nextEv || 1; M.nextTribId = d.nextTribId || 1; M.nextArmy = d.nextArmy || 1;
   M.grud = d.grud || 0; M.grudWarn = d.grudWarn || 0; M.merit = d.merit || 0; M.ttPlan = d.ttPlan || null; M.ttCool = d.ttCool || 0; M.tmCool = d.tmCool || 0;
+  M.meets = d.meets || []; M.meetN = d.meetN || 0; M.grandStreak = d.grandStreak || null; M.grandBet = d.grandBet || null; M.grandBless = d.grandBless || 0; M.lastGrand = d.lastGrand || null;
   M.world = yield* terrainSteps(M);
   yield .94;
   M.scars = d.scars || []; M.reapplyScars();
@@ -33528,6 +33748,9 @@ Object.assign(UI.prototype, {
     if (e.target.closest('[data-act=gotour]')) { this.g.goTour(); return; }
     if (e.target.closest('[data-act=gogrand]')) { this.g.goGrand(); return; }
     if (e.target.closest('[data-act=gozm]')) { this.g.goZm(); return; }
+    { const b = e.target.closest('[data-act=grandbet]'); if (b) { this.g.grandBet(+b.dataset.cid); this.renderPanel(true); return; } }
+    { const b = e.target.closest('[data-act=grandbless]'); if (b) { this.g.grandBless(+b.dataset.cid); this.renderPanel(true); return; } }
+    if (e.target.closest('[data-act=grandrecruit]')) { this.g.grandRecruit(); this.renderPanel(true); return; }
     const fm = e.target.closest('[data-fam]'); if (fm) { this.famTree(M, +fm.dataset.fam); return; }
     const r = e.target.closest('[data-cid]'); if (r) { const c = M.cById.get(+r.dataset.cid); if (c) this.select('char', c, true); return; }
     const f = e.target.closest('[data-fid]'); if (f) { const F = M.fById.get(+f.dataset.fid); if (F) this.select('fac', F, true); return; }
@@ -33677,15 +33900,40 @@ Object.assign(UI.prototype, {
       return `<div class="row brow" data-cid="${c.id}"><span class="n${i < 3 ? ' top t' + i : ''}">${i + 1}</span><div class="main"><div class="nm"><span style="color:${tc(gc)}">「${escHtml(t.name)}」</span></div><div class="sub">${escHtml(M.short(c))}${tags ? ' · ' + tags : ''}</div></div><div class="zr"><b style="color:${tc(gc)}">${TREA_GRADE[t.grade]}</b></div></div>`;
     }).join('');
   },
+  grandToolsHtml(M, G, GF, gph) {
+    const seeds = (M.grandPreview ? M.grandPreview() : []).slice(0, 6);
+    if (!seeds.length) return '';
+    const bet = M.grandBet && M.grandBet.cid ? M.cById.get(M.grandBet.cid) : null;
+    const bl = M.grandBless ? M.cById.get(M.grandBless) : null;
+    const rows = seeds.map(c => `<div class="row"><div class="main"><div class="nm">${escHtml(M.dn(c))}<span class="pill">${escHtml(c.fid && M.fById.get(c.fid) ? M.fById.get(c.fid).name : '散修')}</span></div><div class="sub">战力 ${Math.round(M.cpow(c))}</div></div><button type="button" class="chip" data-act="grandbet" data-cid="${c.id}">${bet && bet.id === c.id ? '已押注' : '押注'}</button><button type="button" class="chip" data-act="grandbless" data-cid="${c.id}">${bl && bl.id === c.id ? '已赐福' : '赐福'}</button></div>`).join('');
+    return `<div class="bang-hd tour"><b>赛前竞猜</b><span>押注魁首，押中可得天道功德 6 点；花 8 点功德赐福一人，助其气运加身（战力 ×1.18）</span></div>${rows}<div class="row"><div class="main"><div class="sub">当前功德 ${Math.round(M.merit || 0)}${bet ? ' · 已押注 ' + escHtml(M.dn(bet)) : ''}${bl ? ' · 已赐福 ' + escHtml(M.dn(bl)) : ''}</div></div></div>`;
+  },
   tourHtml(M) {
     const P = M.tourPlan, PF = P ? M.fById.get(P.hf) : null, ph = P ? M.hexes[PF && PF.alive && PF.cap >= 0 ? PF.cap : P.hex] : null;
     const up = P && ph ? `<div class="row tour-up"><span class="n top">${cnNum(P.n)}</span><div class="main"><div class="nm">下届将于${cnNum(Math.max(1, Math.ceil((P.t - M.tick) / TPY)))}年后召开</div><div class="sub">${escHtml(PF ? PF.name : '')}（${escHtml(ph.name)}）· 届时降临此地，可在擂台下观战</div></div><button type="button" class="chip" data-act="gotour">前往观礼</button></div>` : '';
-    // 万宗大会：下届预告 + 史册
+    // 万宗大会：下届预告 + 赛前竞猜/赐福 + 史册（含赛程回放）
     const G = M.grandPlan, GF = G ? M.fById.get(G.hf) : null, gph = G ? M.hexes[GF && GF.alive && GF.cap >= 0 ? GF.cap : G.hex] : null;
-    const gUp = G && gph ? `<div class="row tour-up"><span class="n top">${cnNum(G.n)}</span><div class="main"><div class="nm">下届将于${cnNum(Math.max(1, Math.ceil((G.t - M.tick) / TPY)))}年后召开</div><div class="sub">盟主 ${escHtml(GF ? GF.name : '')} · 界心${escHtml(gph.name)}筑擂 · 正魔同台，共竞魁首；届时降临界心可上台观战</div></div><button type="button" class="chip" data-act="gogrand">前往观礼</button></div>` : '';
-    const gHist = gUp + ((M.grands || []).length ? '<div class="bang-hd tour"><b>万宗大会</b><span>每百年一届的巅峰盛会：盟主奉天昭告，界心筑擂——正魔同台、十六强淘斗，魁首名扬万界</span></div>' + M.grands.slice().reverse().map(t => `<div class="row" data-cid="${t.champ}"><span class="n top">${cnNum(t.n)}</span><div class="main"><div class="nm">魁首 ${escHtml(t.cn)}</div><div class="sub">${t.y} 年 · 界心${escHtml(t.host)} · 盟主 ${escHtml(t.hf)} · 亚军 ${escHtml(t.sn)}${t.upset ? ' · 黑马夺魁' : ''}${t.live ? ' · 天道亲临' : ''}</div></div><span class="pill">${escHtml(t.cf)}</span></div>`).join('') : '');
-    if (!M.tours || !M.tours.length) return up + (gHist || '<div class="empty">此界尚未举办过天骄大会。</div>');
-    return '<div class="bang-hd tour"><b>天骄大会</b><span>每隔数十年，最强的势力召集年轻一辈比斗，八强淘汰；天道亲临时在擂台上真打</span></div>' + up + M.tours.slice().reverse().slice(0, 16).map(t => `<div class="row" data-cid="${t.champ}"><span class="n top">${cnNum(t.n)}</span><div class="main"><div class="nm">魁首 ${escHtml(t.cn)}</div><div class="sub">${t.y} 年 · ${escHtml(t.hf)}（${escHtml(t.host)}）· 亚军 ${escHtml(t.sn)}${t.upset ? ' · 黑马夺魁' : ''}</div></div><span class="pill">${escHtml(t.cf)}</span></div>`).join('') + gHist;
+    const gUp = G && gph ? `<div class="row tour-up"><span class="n top">${cnNum(G.n)}</span><div class="main"><div class="nm">下届将于${cnNum(Math.max(1, Math.ceil((G.t - M.tick) / TPY)))}年后召开</div><div class="sub">盟主 ${escHtml(GF ? GF.name : '')} · 界心${escHtml(gph.name)}筑擂 · 正魔同台，共竞魁首${G.evil ? ' · 兼为讨恶誓师' : ''}；届时降临界心可上台观战</div></div><button type="button" class="chip" data-act="gogrand">前往观礼</button></div>` : '';
+    const gTools = G && gph ? this.grandToolsHtml(M, G, GF, gph) : '';
+    const gList = (M.grands || []).slice().reverse().map(t => {
+      const rounds = (t.rounds || []).map((r, i) => `<div>${['十六强', '八强', '四强', '半决赛', '决赛'][i] || ('第' + (i + 1) + '轮')}：${r.map(n => escHtml(n)).join('、')}</div>`).join('');
+      const extra = [t.streak >= 3 ? '万宗霸主' : '', t.evil ? '讨恶誓师' : '', t.team ? '正魔团战·' + (t.team.win === 'zw' ? '正道' : '魔道') + '胜' : '', t.revival ? '复活魁首 ' + escHtml(t.revival.cn) : ''].filter(Boolean).join(' · ');
+      return `<div class="row" data-cid="${t.champ}"><span class="n top">${cnNum(t.n)}</span><div class="main"><div class="nm">魁首 ${escHtml(t.cn)}</div><div class="sub">${t.y} 年 · 界心${escHtml(t.host)} · 盟主 ${escHtml(t.hf)} · 亚军 ${escHtml(t.sn)}${t.upset ? ' · 黑马夺魁' : ''}${t.live ? ' · 天道亲临' : ''}${extra ? ' · ' + extra : ''}</div>${rounds ? `<details><summary>赛程回放（${t.cnt} 人）</summary>${rounds}</details>` : ''}</div><span class="pill">${escHtml(t.cf)}</span></div>`;
+    }).join('');
+    const gHist = gUp + gTools + (gList ? '<div class="bang-hd tour"><b>万宗大会</b><span>每百年一届的巅峰盛会：盟主奉天昭告，界心筑擂——正魔同台、十六强淘斗，魁首名扬万界</span></div>' + gList : '');
+    // 万宗大会赛后：招揽魁首入化身所在宗门
+    const lg = M.lastGrand, lgc = lg ? M.cById.get(lg.id) : null;
+    const recruit = lg && lgc && lgc.alive && !lg.recruited && M.tick - lg.tick <= TPY * 30 ? `<div class="row"><div class="main"><div class="nm">本届魁首 ${escHtml(M.dn(lgc))}</div><div class="sub">化身若在一宗之中，可招揽魁首入宗</div></div><button type="button" class="chip" data-act="grandrecruit">招揽入宗</button></div>` : '';
+    // 会盟大比：赛事史
+    const meets = M.meets || [];
+    const meetHist = '<div class="bang-hd tour"><b>会盟大比</b><span>同域诸宗每隔二十年会盟较技：以武会友，旧怨可解、兵戈可息；仇深者台上见血。武试 / 剑试 / 丹会 / 器会 / 阵擂…… 各设魁首</span></div>' + (meets.length ? meets.slice().reverse().slice(0, 20).map(t => {
+      const cs = (t.contests || []).filter(x => x.k !== 'wu').map(x => `${escHtml(x.n)}魁首 ${escHtml(x.wn)}`).join('、');
+      const tags = [t.blood ? '台上见血 ' + t.blood + ' 人' : '', t.rookie ? '青苗魁首 ' + escHtml(t.rookie.cn) : '', t.hunt ? '会盟誓师斩凶兽' : ''].filter(Boolean).join(' · ');
+      return `<div class="row" data-cid="${t.champ}"><span class="n top">${cnNum(t.n)}</span><div class="main"><div class="nm">魁首 ${escHtml(t.cn)}</div><div class="sub">${t.y} 年 · ${escHtml(t.host)} · 盟主 ${escHtml(t.hf)} · ${t.cnt} 人赴会${cs ? ' · ' + cs : ''}${tags ? ' · ' + tags : ''}</div></div><span class="pill">${escHtml(t.cf)}</span></div>`;
+    }).join('') : '<div class="empty">此界尚未举办过会盟大比。</div>');
+    const tail = recruit + meetHist;
+    if (!M.tours || !M.tours.length) return up + (gHist || '<div class="empty">此界尚未举办过天骄大会。</div>') + tail;
+    return '<div class="bang-hd tour"><b>天骄大会</b><span>每隔数十年，最强的势力召集年轻一辈比斗，八强淘汰；天道亲临时在擂台上真打</span></div>' + up + M.tours.slice().reverse().slice(0, 16).map(t => `<div class="row" data-cid="${t.champ}"><span class="n top">${cnNum(t.n)}</span><div class="main"><div class="nm">魁首 ${escHtml(t.cn)}</div><div class="sub">${t.y} 年 · ${escHtml(t.hf)}（${escHtml(t.host)}）· 亚军 ${escHtml(t.sn)}${t.upset ? ' · 黑马夺魁' : ''}</div></div><span class="pill">${escHtml(t.cf)}</span></div>`).join('') + gHist + tail;
   },
   rankTools(tabs, k, redo) {
     this.el.tools.innerHTML = tabs.map(([kk, n]) => `<button type="button" class="chip ${kk === k ? 'on' : ''}" data-bk="${kk}">${n}</button>`).join('');
@@ -37081,6 +37329,44 @@ class Game {
     this.ui.hidePanel();
     this.enterHex(hi);
   }
+  // 万宗大会竞猜：押一人夺魁，押中可得天道功德
+  grandBet(cid) {
+    const M = this.macro, P = M && M.grandPlan, c = M && M.cById.get(cid);
+    if (!P) return this.ui.note('万宗大会尚未昭告。');
+    if (!c || !c.alive) return this.ui.note('此人已不在。');
+    if (M.grandBet && M.grandBet.cid === cid) { M.grandBet = null; return this.ui.note('已撤销竞猜。'); }
+    M.grandBet = { cid, n: P.n, tick: M.tick };
+    this.ui.note(`已押注 ${M.dn(c)} 夺魁——押中可得天道功德。`);
+  }
+  // 万宗大会赐福：耗 8 点天道功德，助一人气运加身（战力 ×1.18）
+  grandBless(cid) {
+    const M = this.macro, P = M && M.grandPlan, c = M && M.cById.get(cid);
+    if (!P) return this.ui.note('万宗大会尚未昭告。');
+    if (!c || !c.alive) return this.ui.note('此人已不在。');
+    if (M.grandBless === cid) return this.ui.note('已赐福此人。');
+    if ((M.merit || 0) < 8) return this.ui.note('天道功德不足（需 8 点）。');
+    M.merit -= 8; M.grandBless = cid;
+    M.deed(c, '获天道赐福，万宗大会中气运加身');
+    this.ui.note(`已赐福 ${M.dn(c)}（耗功德 8 点）。`);
+  }
+  // 万宗大会赛后：化身若在一宗之中，可招揽本届魁首入宗
+  grandRecruit() {
+    const M = this.macro, lg = M && M.lastGrand;
+    if (!lg) return this.ui.note('尚无可用的大会魁首。');
+    if (lg.recruited) return this.ui.note('本届魁首已被招揽。');
+    const c = M.cById.get(lg.id); if (!c || !c.alive) return this.ui.note('本届魁首已不在人世。');
+    const hero = this.cosmos && this.cosmos.hero, hc = hero && hero.rk === M.key ? M.cById.get(hero.id) : null;
+    if (!hc || !hc.alive || !hc.fid) return this.ui.note('需有化身且在一宗之中，方可招揽魁首。');
+    const NF = M.fById.get(hc.fid); if (!NF || !NF.alive) return this.ui.note('化身所在宗门已不可寻。');
+    if (c.fid === NF.id) return this.ui.note('魁首已在本宗。');
+    const OF = c.fid ? M.fById.get(c.fid) : null;
+    c.fid = NF.id; c.title = M.elderTitle ? M.elderTitle(NF) : c.title; if (NF.cap >= 0) c.loc = NF.cap;
+    if (OF) { const v = Math.max(-20, (OF.rel[NF.id] || 0) - 10); OF.rel[NF.id] = v; NF.rel[OF.id] = v; }
+    lg.recruited = 1;
+    M.deed(c, `感天道招揽，改投${NF.name}门下`);
+    M.log(`${M.dn(c)}感念天道知遇，弃${OF ? OF.name : '旧门'}而投${NF.name}，一界哗然`, 2, NF.cap, c, NF.id);
+    this.ui.note(`已招揽 ${M.dn(c)} 入 ${NF.name}`);
+  }
   goZm() {
     const M = this.macro, P = M && M.zmPlan; if (!P || this.busy) return;
     const D = M.fById.get(P.def), hi = D && D.alive && D.cap >= 0 ? D.cap : P.hex;
@@ -38766,7 +39052,7 @@ function royalCatalog(local) {
 const ROYAL_MAC=royalCatalog(false), ROYAL_LOC=royalCatalog(true);
 
 // 世界原本只保留国君的名号。可放置的国君另存一条指向名册的引用，国师仍独立领兵。
-F_FIELDS.push('rulerCid','royalHall','refuge','works','yards');
+F_FIELDS.push('rulerCid','royalHall','refuge','works','yards','pact','meetT','meetN','master','grandTicket');
 (function(){
   const sync=Macro.prototype.syncLeaders, remove=Macro.prototype.removeChar, look=Renderer.prototype.unitLook;
   function succeed(M,F){
