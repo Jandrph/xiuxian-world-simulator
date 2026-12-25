@@ -46509,6 +46509,89 @@ ACHS.push(
   { id: 'auspice', g: '天地', n: '风调雨顺', d: '一界之中天降丰年、甘露或瑞兽', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.ausN || 0) > 0) }
 );
 
+// ---- 44s_macro_sectlife.js ----
+// ===== 宗门内政：门内职司、掌门代际、护山大阵、宗门任务榜 =====
+const SECT_POSTS = ['外门弟子', '内门弟子', '真传弟子', '长老', '掌门'];
+Object.assign(Macro.prototype, {
+  postWant(c, F) {
+    if (F.leader === c.id) return 4;
+    if (c.realm >= 4) return 3;
+    if (c.realm >= 3) return 2;
+    if (c.realm >= 2) return 1;
+    return 0;
+  },
+  yearSectLife() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift') continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (!mem.length) continue;
+      // 掌门代际：换了一位掌门便记一代
+      const L = this.cById.get(F.leader);
+      if (L && F.leadSeen !== L.id) {
+        if (F.leadSeen) {
+          F.gen = (F.gen || 1) + 1;
+          this.sectGen = Math.max(this.sectGen || 0, F.gen);
+          this.log(`${F.name}第${F.gen}代掌门${this.dn(L)}继位，四方来贺`, F.gen >= 5 ? 3 : 2, F.cap, L, F.id);
+        } else F.gen = 1;
+        F.leadSeen = L.id;
+      }
+      // 门内职司：境界到了便升上去
+      for (const c of mem) {
+        const want = this.postWant(c, F);
+        if (want > (c.post || 0)) {
+          c.post = want;
+          this.deed(c, (F.name || '') + '晋为' + SECT_POSTS[want]);
+          if (want >= 3 && r.chance(0.4)) this.log(`${F.name}${this.dn(c)}以功行晋为${SECT_POSTS[want]}`, 2, c.loc, c, F.id);
+        }
+      }
+      // 护山大阵：底蕴够厚的宗门立一座大阵
+      if (!F.wardM && F.level >= 2 && (F.stones || 0) >= 60 && r.chance(0.05)) {
+        F.stones -= 40; F.wardM = r.int(1, 2);
+        this.log(`${F.name}合全宗之力筑成护山大阵，山门上云纹流转，寻常修士难越雷池`, 3, F.cap, null, F.id);
+      }
+      // 宗门任务榜：张榜百日，门人四出历练，带回灵石与修为
+      if (r.chance(0.35)) {
+        const n = Math.min(mem.length, 2 + r.int(0, 3));
+        for (let k = 0; k < n; k++) {
+          const c = r.pick(mem);
+          c.cult = Math.min(1, c.cult + 0.06);
+          this.deed(c, '了结宗门榜上悬赏');
+        }
+        F.stones = (F.stones || 0) + n;
+        if (r.chance(0.15)) this.log(`${F.name}张榜百日，门人四出历练，带回灵材灵石若干`, 1, F.cap, null, F.id);
+      }
+      // 客卿：散修挂靠于宗门
+      if (r.chance(0.08) && F.level >= 1) {
+        const loose = this.chars.filter(c => c.alive && !c.inLocal && !c.fid && c.race === 0 && c.realm >= 2 && this.stepDist(c.loc, F.cap) <= 2);
+        if (loose.length) {
+          const g = r.pick(loose);
+          g.fid = F.id; g.post = 3; g.title = '';
+          this.deed(g, '受' + F.name + '礼聘为客卿');
+          this.log(`${F.name}礼聘散修${this.dn(g)}为客卿，许以长老之礼`, 2, F.cap, g, F.id);
+        }
+      }
+    }
+  },
+  stepDist(a, b) {
+    if (a === b) return 0;
+    const nb = this.nb || [];
+    let front = [a], seen = new Set([a]);
+    for (let d = 1; d <= 4; d++) {
+      const nx = [];
+      for (const j of front) for (const b2 of (nb[j] || [])) if (b2 >= 0 && !seen.has(b2)) { if (b2 === b) return d; seen.add(b2); nx.push(b2); }
+      front = nx; if (!front.length) break;
+    }
+    return 99;
+  },
+});
+const _yrSectLife = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSectLife.call(this); this.yearSectLife(); };
+
+ACHS.push(
+  { id: 'sectgen', g: '宗门', n: '香火五世', d: '某一宗门传到第五代掌门', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.sectGen || 0) >= 5) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
