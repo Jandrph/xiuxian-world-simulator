@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34794,6 +34794,7 @@ Object.assign(UI.prototype, {
     if (i === 20) { body.innerHTML = this.guideV20(); body.scrollTop = 0; return; }
     if (i === 21) { body.innerHTML = this.guideV21(); body.scrollTop = 0; return; }
     if (i === 22) { body.innerHTML = this.guideV22(); body.scrollTop = 0; return; }
+    if (i === 23) { body.innerHTML = this.guideV23(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -47751,6 +47752,24 @@ Macro.prototype.yearly = function () { _yrCouncil.call(this); this.yearCouncil()
 ACHS.push(
   { id: 'council', g: '天地', n: '论道大会', d: '当世诸强聚于一处，论道三日', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.councilN || 0) > 0) }
 );
+
+
+Object.assign(UI.prototype, {
+  guideV23() {
+    return `<h3 class="sec">灵脉众生</h3><p class="gp">灵脉、道侣、福地、妖王、矿脉、迁徙、游历、论道——世间由此更有生气。</p>
+      <div class="flowlist">
+        <div><b>道侣双修</b>互为道侣的修士每岁修为各进四分，偶有「双修数月，气机交融」入编年史。</div>
+        <div><b>洞天福地</b>上品以上灵脉之地会自成福地，近旁修士修为心性俱进。</div>
+        <div><b>据灵脉者强</b>居于灵脉之地的修士修为持续加成（福地再添一层）；占有灵脉的势力每岁多得灵石。</div>
+        <div><b>妖王与魔头</b>妖修或魔修到了高境，会「称雄一方，号为妖王」或「血功大成，凶名远播」。</div>
+        <div><b>灵石矿脉</b>深山偶会探出矿脉，有主之地立得灵石。</div>
+        <div><b>村民迁徙</b>名望悬殊的村落间，会有百姓迁往兴旺之村落户。</div>
+        <div><b>宗门收徒</b>声威够高的宗门会开山收徒，四方少年应考入门。</div>
+        <div><b>散修游历</b>无宗无门者行脚四方，一格一格地走，修为与见闻俱增。</div>
+        <div><b>论道大会</b>当世诸强聚于一处论道三日，与会者修为、心性、悟性俱得进益。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
