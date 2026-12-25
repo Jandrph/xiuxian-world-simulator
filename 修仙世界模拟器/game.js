@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34791,6 +34791,7 @@ Object.assign(UI.prototype, {
     if (i === 17) { body.innerHTML = this.guideV17(); body.scrollTop = 0; return; }
     if (i === 18) { body.innerHTML = this.guideV18(); body.scrollTop = 0; return; }
     if (i === 19) { body.innerHTML = this.guideV19(); body.scrollTop = 0; return; }
+    if (i === 20) { body.innerHTML = this.guideV20(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -46829,6 +46830,64 @@ Macro.prototype.encounter = function (c) {
 ACHS.push(
   { id: 'rankwin', g: '天地', n: '榜上换人', d: '有人登门挑战天榜魁首并取而代之', ic: 'rank', ck: C => C.keys().some(k => (C.realms[k].macro.rankWinN || 0) > 0) }
 );
+
+// ---- 44x_macro_market.js ----
+// ===== 江湖市井：拍卖大会、丹会、器会 =====
+Object.assign(Macro.prototype, {
+  yearMarket() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length) return;
+    // 拍卖大会：城中奇物易主
+    if (r.chance(0.1)) {
+      const h = this.pickHex(x => (x.pop || 0) > 40 ? (x.pop || 0) : 0) || r.pick(H);
+      let n = 0;
+      for (let k = 0; k < 3; k++) { this.spawnTreasure(h.i, r.int(1, 4)); n++; }
+      this.marketN = (this.marketN || 0) + 1;
+      this.log(`${h.name}开拍卖大会，四方修士携宝而来，楼中三日不散，${n}件奇物易主`, 2, h.i);
+    }
+    // 丹会：诸家丹师论丹，服丹者寿元小增
+    if (r.chance(0.05)) {
+      let n = 0;
+      for (const c of this.chars) {
+        if (!c.alive || c.inLocal || c.race !== 0 || c.realm < 2) continue;
+        if (r.chance(0.25)) { c.life += 1 + r.int(0, 2); n++; }
+      }
+      if (n) this.log(`丹会开炉，诸家丹师斗丹三日，${n}位修士服丹而寿元小增`, 2, r.pick(H).i);
+    }
+    // 器会：炼器名家斗宝，法宝易主或升阶
+    if (r.chance(0.05)) {
+      let n = 0;
+      for (const c of this.chars) {
+        if (!c.alive || c.inLocal || c.race !== 0 || c.realm < 3 || !c.trea || c.trea.grade >= 5) continue;
+        if (r.chance(0.08)) { c.trea.grade++; n++; this.deed(c, `器会之上重炼「${c.trea.name}」`); }
+      }
+      if (n) this.log(`器会开炉，炉火三日不熄，${n}件法宝经名家重炼，品阶更上一层`, 2, r.pick(H).i);
+    }
+  },
+});
+const _yrMarket = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrMarket.call(this); this.yearMarket(); };
+
+ACHS.push(
+  { id: 'market', g: '天地', n: '拍卖大会', d: '一城开拍卖大会，奇物易主', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.marketN || 0) > 0) }
+);
+
+
+Object.assign(UI.prototype, {
+  guideV20() {
+    return `<h3 class="sec">江湖市井</h3><p class="gp">榜上有名、山野奇遇、城中市井——修士自己的江湖。</p>
+      <div class="flowlist">
+        <div><b>天榜挑战</b>约四五年一遇，天榜第二至第四中有人登门挑战魁首，以境界、悟性、心性折算胜负；胜则榜上换人，败者负伤而退。</div>
+        <div><b>奇遇新添五类</b>剑冢认主（剑修得高阶功法）、灵药园（寿元与修为俱进）、善缘（心性／悟性）、心魔镜（心性足者修为大进）、坠星（星修悟道或寻得天外奇宝）。</div>
+        <div><b>顿悟</b>悟性高者观物见性，修为一次大进。</div>
+        <div><b>走火入魔</b>心性不足的高境修士行功易岔：三成自焚而亡，余者修为折半。</div>
+        <div><b>大能遗偈</b>境界高的前辈大限将至，会于某地石壁留偈，同门后辈读之修为心性俱进。</div>
+        <div><b>结为道侣</b>同宗男女情投意合结为道侣，双方修为小进、此后同生共死。</div>
+        <div><b>拍卖大会</b>城中开拍，三日不散，数件奇物易主（宝物现于该地，等人来取）。</div>
+        <div><b>丹会 · 器会</b>丹会服丹而寿元小增；器会则名炉重炼，法宝品阶更上一层。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
