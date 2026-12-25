@@ -47726,6 +47726,32 @@ Object.assign(Macro.prototype, {
 const _yrRoam = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrRoam.call(this); this.yearRoam(); };
 
+// ---- 45i_macro_council.js ----
+// ===== 论道大会：诸强会于一处，论道三日 =====
+Object.assign(Macro.prototype, {
+  yearCouncil() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.05)) return;
+    const live = this.chars.filter(c => c.alive && !c.inLocal && c.race === 0 && c.realm >= 3);
+    if (live.length < 3) return;
+    live.sort((a, b) => b.realm - a.realm || (b.comp || 0) - (a.comp || 0));
+    const grp = live.slice(0, Math.min(5, live.length));
+    const at = r.pick(grp).loc;
+    for (const c of grp) {
+      c.cult = Math.min(1, c.cult + 0.12); c.temper = Math.min(100, (c.temper || 50) + 3); c.comp = Math.min(100, (c.comp || 50) + 2);
+      this.deed(c, '参与' + (H[at] ? H[at].name : '') + '论道大会');
+    }
+    this.councilN = (this.councilN || 0) + 1;
+    this.log(`诸强会于${H[at] ? H[at].name : '山中'}论道三日，${grp.length}位高人各抒己见，一言既出，听者如醉`, 3, at);
+  },
+});
+const _yrCouncil = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrCouncil.call(this); this.yearCouncil(); };
+
+ACHS.push(
+  { id: 'council', g: '天地', n: '论道大会', d: '当世诸强聚于一处，论道三日', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.councilN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
