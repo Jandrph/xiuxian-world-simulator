@@ -23848,6 +23848,17 @@ Object.assign(Sim.prototype, {
 // ---- 41z_sim_custom.js ----
 // ===== 天道自定造物（小世界）：自建宗门、自定人物 =====
 Object.assign(Sim.prototype, {
+  customVillage(x, z, o) {
+    o = o || {};
+    const w = this.world, r = this.rng;
+    if (w.waterAt(x, z)) return 'water';
+    const v = this.createVillage(x, z, true);
+    if (o.name) { const nm = String(o.name).trim().slice(0, 8); if (nm) { v.name = nm; if (this.usedVillage) this.usedVillage.add(nm); } }
+    const n = clamp(o.pop || 6, 1, 12);
+    for (let k = 0; k < n; k++) { const u = this.makeMortal(v.x + r.range(-2, 2), v.z + r.range(-2, 2), r.range(14, 34), v); this.fixPos(u); }
+    this.log(`天道降下村落：「${v.name}」建于${w.regionName(v.x, v.z)}，${n}户凡人自四方迁来`, 2, v.x, v.z);
+    return v;
+  },
   customSect(x, z, o) {
     o = o || {};
     const w = this.world; if (w.waterAt(x, z)) return 'water';
@@ -33041,6 +33052,7 @@ const POWERS = [
   { id: 'guide', cat: 1, ic: 'guide', name: '接引', target: true, hint: '点击修为已达本界巅峰的修士，天道接引其渡劫飞升上界' },
   { id: 'cfac', cat: 1, ic: 'sect', name: '自建势力', hint: '点一处空地，自定宗门之名、阵营与宗主，在此开宗立派' },
   { id: 'cchar', cat: 1, ic: 'human', name: '自定人物', hint: '点一处空地，自定一位修士的姓名、境界、主修、灵根、悟性与心性' },
+  { id: 'cvil', cat: 1, ic: 'house', name: '村落', hint: '点一处空地，自定村名与首户人家，在此建一座凡人村落' },
   { id: 'bolt', cat: 2, ic: 'bolt', name: '天雷', hint: '点击降下天雷；劈向正在渡劫的修士，则天劫更烈' },
   { id: 'meteor', cat: 2, ic: 'meteor', name: '陨星', hint: '点击召唤天外陨星，砸出巨坑，或遗下陨铁' },
   { id: 'fire', cat: 2, ic: 'fire', name: '地火', brush: true, r: 3, hint: '按住拖动引燃草木，火势会沿林木蔓延' },
@@ -34163,7 +34175,7 @@ Object.assign(UI.prototype, {
     if (!c.alive) acts = `<button type="button" data-a="mx:bio:${c.id}">${svgI('chron')}列传</button>`;
     else {
       const asc = c.realm >= M.capOf(c) && c.stage === 3 && M.ascendTo(c);
-      acts = `<button type="button" data-a="mx:enterc" class="primary" title="降临其所在的小世界">${svgI('enter')}降临</button><button type="button" data-a="mx:bio:${c.id}">${svgI('chron')}列传</button><span class="sp"></span>${this.ib('mx:cp:enlighten', 'enlighten', '点化：提升悟性与修为')}${this.ib('mx:cp:bless', 'bless', '赐福：护佑其修行')}${asc ? this.ib('mx:cp:guide', 'guide', '接引：助其渡劫飞升') : ''}${this.ib('mx:cp:bolt', 'bolt', '天雷：降下天罚', 'danger')}`;
+      acts = `<button type="button" data-a="mx:enterc" class="primary" title="降临其所在的小世界">${svgI('enter')}降临</button><button type="button" data-a="mx:bio:${c.id}">${svgI('chron')}列传</button><button type="button" data-a="mx:rnc" title="为这位修士改名">${svgI('pen')}改名</button><span class="sp"></span>${this.ib('mx:cp:enlighten', 'enlighten', '点化：提升悟性与修为')}${this.ib('mx:cp:bless', 'bless', '赐福：护佑其修行')}${asc ? this.ib('mx:cp:guide', 'guide', '接引：助其渡劫飞升') : ''}${this.ib('mx:cp:bolt', 'bolt', '天雷：降下天罚', 'danger')}`;
     }
     return this.card({
       name: c.name, title: (c.nick ? '「' + c.nick + '」' : '') + t, rc, badges: this.bangBadges(c, 'mx:bang:'), line, pills, dead, fav: { on: FAVS.has(c.id), act: 'mx:fav' },
@@ -34246,6 +34258,7 @@ Object.assign(UI.prototype, {
     if (act === 'enter') { g.enterHex(o.i); return; }
     if (act === 'rnh') { this.promptName('为此地改名', `${escHtml(o.name)}——天道赐名，万民传颂`, o.name, 8, v => g.renameHex(o, v)); return; }
     if (act === 'rnf') { this.promptName(`为${escHtml(o.name)}改名`, '门人、史册与旗号一并改换', o.name, 8, v => g.renameFac(o, v)); return; }
+    if (act === 'rnc') { this.promptName(`为${escHtml(o.name)}改名`, '姓名、事迹与列传一并改换', o.name, 8, v => g.renameChar(o, v)); return; }
     if (act === 'enterf') { if (o.cap >= 0) g.enterHex(o.cap); return; }
     if (act === 'enterc') { if (o.trib) { this.note('此人正在渡劫，不便打扰'); return; } g.enterHex(o.loc, { cid: o.id }); return; }
     if (act === 'focusf') { const h = M.hexes[o.cap]; if (h) g.focusAt(h.x, h.z + 3, 80); return; }
@@ -34302,8 +34315,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34675,6 +34688,7 @@ Object.assign(UI.prototype, {
         <div><b>找回存档</b>清除或删界前会留下整局备份，仅保留最近一次。可在界务或「读取存档」找回。另有一个「最近移除」位，只用于找回刚删除的存档。换机、清理缓存前请留意本机存储。</div></div>`;
       body.scrollTop=0;return
     }
+    if (i === 17) { body.innerHTML = this.guideV17(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -35898,6 +35912,22 @@ Object.assign(UI.prototype, {
 // ---- 65c_ui_custom_local.js ----
 // ===== 天道自定造物（小世界）：自建宗门 / 自定人物 对话框 =====
 Object.assign(UI.prototype, {
+  customVillage(x, z) {
+    const g = this.g, sim = g.sim; if (!sim) return;
+    if (sim.world.waterAt(x, z)) { this.note('水面之上立不得村落'); return; }
+    this.modal(`<div class="dlg names"><h2 class="bfont">自建村落</h2><p>在此处空地建一座凡人村落。留空的村名，由天命随机取。</p>
+      <label class="f">村名<input type="text" data-inscribe readonly aria-haspopup="dialog" autocomplete="off" id="cvName" maxlength="8" placeholder="留空随机"></label>
+      <div class="frow2"><label class="f">首户人家<select id="cvPop"><option value="4">4 户</option><option value="6" selected>6 户</option><option value="10">10 户</option></select></label></div>
+      <div class="dlg-acts"><button type="button" class="btn" data-n="close">取消</button><button type="button" class="btn primary" data-n="ok">建村</button></div></div>`);
+    const m = this.el.modal, $ = s => m.querySelector(s);
+    $('[data-n=close]').onclick = () => this.closeModal();
+    $('[data-n=ok]').onclick = () => {
+      const res = sim.customVillage(x, z, { name: $('#cvName').value.trim().slice(0, 8), pop: +$('#cvPop').value });
+      this.closeModal();
+      if (res && res.id) { this.note(`村落建成：「${res.name}」`); this.select('village', res, false); }
+      else this.note('水面之上立不得村落');
+    };
+  },
   customSect(x, z) {
     const g = this.g, sim = g.sim, M = g.macro; if (!sim) return;
     if (sim.world.waterAt(x, z)) { this.note('水面之上立不得宗门'); return; }
@@ -35950,6 +35980,24 @@ Object.assign(UI.prototype, {
       if (res && !Array.isArray(res) && res.alive) { g.ach('cchar'); this.note(`天道造物：${sim.dn(res)}现身此地`); this.select('unit', res, false); }
       else this.note('此处降生不得');
     };
+  },
+});
+
+// ---- 65d_ui_guide_new.js ----
+// ===== 天道手札 · 近岁新法 =====
+Object.assign(UI.prototype, {
+  guideV17() {
+    return `<h3 class="sec">近岁新法</h3><p class="gp">以下是近几轮新增的玩法，散在大地图与小世界各处。</p>
+      <div class="flowlist">
+        <div><b>灵脉演化</b>灵脉会升阶、枯竭，也会在灵气浓处新生；约六十年一遇「灵潮」，五年之内易升难枯、新脉频出。</div>
+        <div><b>科举与国运</b>人丁四百以上的王朝三年一科：状元入朝为名臣，偶有天资者身怀灵根被引入仙途；国运昌隆则人丁滋长，衰微则易起民变。</div>
+        <div><b>藏经阁</b>有底蕴的宗门会立一门镇派功法，门下弟子入阁参悟，可改修这门更好的功法。</div>
+        <div><b>天象流转</b>紫气东来、血月当空、流星如雨、荧惑守心、九星连珠、日月同辉——一岁一比，皆入编年史。</div>
+        <div><b>奇遇</b>灵台顿悟、石壁题诗、市集古丹、琼浆玉露四类新机缘。</div>
+        <div><b>自建势力 · 自定人物</b>大地图「造化」栏与小世界「造化」栏都有这两项：自定名称、阵营、掌门／宗主，或自定修士的姓名、境界、主修、灵根、悟性、心性。</div>
+        <div><b>自建村落</b>小世界里点「村落」，自定村名与首户人家，在此建一座凡人村落。</div>
+        <div><b>改名</b>势力卡点「改名」可改旗易号；人物卡下方点「改名」可为名修更名。</div>
+      </div>`;
   },
 });
 
@@ -37913,6 +37961,13 @@ class Game {
     for (const L of this.ui.pool || []) L.key = '';
     this.ui.tInsp = 0; this.ui.note(`${old}更名为「${v}」`);
   }
+  renameChar(c, v) {
+    const M = this.macro; if (!M || !c) return;
+    const old = c.name; c.name = v;
+    M.log(`天道赐名：${old}自此更名「${v}」`, 2, c.loc, c, c.fid);
+    for (const L of this.ui.pool || []) L.key = '';
+    this.ui.tInsp = 0; this.ui.note(`${old}更名为「${v}」`);
+  }
   focusAt(x, z, dist) { const cam = this.renderer.cam; cam.follow = null; cam.tx = x; cam.tz = z; if (dist && cam.dist > dist) cam.dist = dist; }
   hexAt(x, z) { const M = this.macro; return M ? hexIndexAt(M.G, x, z) : -1; }
   pickAt(x, y) {
@@ -38028,6 +38083,7 @@ class Game {
     if (this.useToy(id, x, z, unit)) { if (this.ui.sel) this.ui.tInsp = 0; return; }
     if (id === 'cfac') { this.ui.customSect(x, z); return; }
     if (id === 'cchar') { this.ui.customUnit(x, z); return; }
+    if (id === 'cvil') { this.ui.customVillage(x, z); return; }
     const res = sim.power(id, x, z, this.brushR, unit, id === 'spawn' ? this.ui.spawnUse() : undefined);
     { const L = this.cosmos && this.cosmos.local; if (L && L.M && L.M.addGrud && res && res !== 'none' && res !== 'busy' && TT_W[id]) L.M.addGrud(TT_W[id]); }
     { const L = this.cosmos && this.cosmos.local; if (L && L.M && L.M.addMerit && res && res !== 'none' && res !== 'busy' && TT_M[id]) L.M.addMerit(TT_M[id]); }
