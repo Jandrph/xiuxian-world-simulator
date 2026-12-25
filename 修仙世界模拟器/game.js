@@ -47303,6 +47303,32 @@ UI.prototype.applyChronFilter = function () {
   } else if (tip) tip.remove();
 };
 
+// ---- 44al_ui_ranksearch.js ----
+// ===== 榜单搜索：天榜/地榜/势力列表里按名字筛选 =====
+const _macroRank0 = UI.prototype.macroRank;
+UI.prototype.macroRank = function () {
+  _macroRank0.call(this);
+  const tools = this.el.tools, body = this.el.body;
+  if (!tools || !body) return;
+  let inp = tools.querySelector('#rankQ');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.id = 'rankQ'; inp.type = 'search'; inp.placeholder = '搜名字…'; inp.className = 'chip';
+    inp.style.cssText = 'width:92px;padding:2px 8px;border-radius:12px;margin-left:6px;font-size:12px';
+    inp.oninput = () => { this.rankQ = inp.value; this.applyRankFilter(); };
+    tools.appendChild(inp);
+  }
+  inp.value = this.rankQ || '';
+  this.applyRankFilter();
+};
+UI.prototype.applyRankFilter = function () {
+  const body = this.el && this.el.body; if (!body) return;
+  const q = (this.rankQ || '').trim();
+  body.querySelectorAll('.row, .sect-card').forEach(el => {
+    el.style.display = !q || el.textContent.indexOf(q) >= 0 ? '' : 'none';
+  });
+};
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
