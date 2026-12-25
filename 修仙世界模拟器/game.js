@@ -46429,6 +46429,86 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 44r_macro_disaster.js ----
+// ===== 天灾人祸与祥瑞：水旱蝗震、瘟疫匪患兵祸，以及丰年、甘露、瑞兽 =====
+const DISASTER_KINDS = [
+  { k: 'flood', n: '洪灾', w: 3, loss: 0.09, r: 2 },
+  { k: 'drought', n: '旱灾', w: 3, loss: 0.07, r: 2 },
+  { k: 'locust', n: '蝗灾', w: 2, loss: 0.08, r: 1 },
+  { k: 'quake', n: '地动', w: 1.2, loss: 0.08, r: 1 },
+  { k: 'plague', n: '大疫', w: 2, loss: 0.12, r: 1 },
+  { k: 'bandit', n: '匪患', w: 1.8, loss: 0.05, r: 1 },
+  { k: 'war', n: '兵祸', w: 1.4, loss: 0.06, r: 1 },
+];
+Object.assign(Macro.prototype, {
+  nbNear(i, r) {
+    const out = new Set([i]);
+    let front = [i];
+    for (let k = 0; k < r; k++) {
+      const nx = [];
+      for (const j of front) for (const b of (this.nb[j] || [])) if (b >= 0 && this.hexes[b] && !out.has(b)) { out.add(b); nx.push(b); }
+      front = nx;
+    }
+    return [...out];
+  },
+  hexShield(h) {
+    const F = h.owner ? this.fById.get(h.owner) : null;
+    return F && F.alive && (F.shrine || (F.guoyun || 0) >= 75) ? 0.5 : 1;
+  },
+  yearDisaster() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu') return;
+    // 祥瑞：丰年、甘露、瑞兽
+    if (r.chance(0.05)) {
+      const c = this.pickHex(x => (x.pop || 0) > 10 ? 1 : 0) || r.pick(H);
+      const aid = this.nbNear(c.i, 1);
+      let tot = 0;
+      for (const i of aid) { const h = H[i]; if (!h || HTD[h.t].water) continue; h.pop = (h.pop || 0) * 1.08 + 8; tot += h.pop; }
+      this.ausN = (this.ausN || 0) + 1;
+      const kind = r.int(0, 2);
+      if (kind === 0) this.log(`${c.name}一带风调雨顺，田禾双穗，是岁大熟，人丁兴旺`, 2, c.i);
+      else if (kind === 1) this.log(`${c.name}天降甘露，草木皆苏，病者自愈，四方以为祥瑞`, 2, c.i);
+      else this.log(`${c.name}有白鹿衔芝现于野，见者以为天下大安`, 2, c.i);
+      return;
+    }
+    if (!r.chance(0.1)) return;
+    const D = DISASTER_KINDS[r.weighted(DISASTER_KINDS.map(d => d.w))];
+    const c0 = this.pickHex(x => (x.pop || 0) > 20 ? (x.pop || 0) : 0) || r.pick(H);
+    const ids = this.nbNear(c0.i, D.r);
+    let lost = 0, saved = 0;
+    for (const i of ids) {
+      const h = H[i]; if (!h || HTD[h.t].water && D.k !== 'flood') continue;
+      const sh = this.hexShield(h);
+      if (sh < 1) saved++;
+      const before = h.pop || 0;
+      h.pop = Math.max(0, before * (1 - D.loss * sh));
+      lost += before - h.pop;
+      if (D.k === 'plague' && h.qi !== undefined) h.qi = Math.max(0, h.qi * 0.94);
+    }
+    this.disasterN = (this.disasterN || 0) + 1;
+    const tail = saved ? '幸得朝廷抚恤、香火庇佑，损伤稍减' : '';
+    const nm = c0.name;
+    const lines = {
+      flood: `${nm}大水决堤，沃野成泽，百姓流离${tail ? '，' + tail : ''}`,
+      drought: `${nm}连月不雨，井塘皆枯，田土龟裂${tail ? '，' + tail : ''}`,
+      locust: `${nm}蝗蔽天日，禾稼一空${tail ? '，' + tail : ''}`,
+      quake: `${nm}地动山摇，屋舍倾颓${tail ? '，' + tail : ''}`,
+      plague: `${nm}大疫流行，十室九病，药石难救${tail ? '，' + tail : ''}`,
+      bandit: `${nm}群盗蜂起，劫道掠村，行人裹足${tail ? '，' + tail : ''}`,
+      war: `${nm}两军对垒，烽烟蔽野，民夫填沟壑${tail ? '，' + tail : ''}`,
+    };
+    const lv = (D.k === 'plague' || D.k === 'flood') ? 3 : 2;
+    this.log(`${lines[D.k]}，近旁${ids.length}处地方合计折损人丁约${Math.round(lost)}口`, lv, c0.i);
+  },
+});
+const _yrDisaster = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDisaster.call(this); this.yearDisaster(); };
+
+ACHS.push(
+  { id: 'disaster', g: '天地', n: '天灾人祸', d: '一界之中遭逢水旱蝗震、瘟疫匪患或兵祸', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.disasterN || 0) > 0) },
+  { id: 'auspice', g: '天地', n: '风调雨顺', d: '一界之中天降丰年、甘露或瑞兽', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.ausN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
