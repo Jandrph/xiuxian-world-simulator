@@ -46742,6 +46742,94 @@ ACHS.push(
   { id: 'enlighten', g: '天地', n: '豁然顿悟', d: '有修士观物见性，一朝顿悟', ic: 'enlighten', ck: C => C.keys().some(k => (C.realms[k].macro.enlightenN || 0) > 0) }
 );
 
+// ---- 44v_macro_rank.js ----
+// ===== 天榜挑战：榜上之名，总要有人来争 =====
+Object.assign(Macro.prototype, {
+  rankScore(c) {
+    return c.realm * 200 + c.cult * 60 + (c.kills || 0) * 0.4 + (c.tech ? c.tech.grade * 12 : 0) + (c.trea ? c.trea.grade * 10 : 0) + (c.comp || 0) * 0.5;
+  },
+  yearRank() {
+    const r = this.rng;
+    const live = this.chars.filter(c => c.alive && !c.inLocal && c.race === 0 && c.realm >= 2);
+    if (live.length < 4 || !r.chance(0.22)) return;
+    live.sort((a, b) => this.rankScore(b) - this.rankScore(a));
+    const top = live[0], ch = live[r.int(1, Math.min(3, live.length - 1))];
+    if (!ch || ch.id === top.id) return;
+    const p = 0.5 + (ch.realm - top.realm) * 0.12 + ((ch.comp || 50) - (top.comp || 50)) * 0.002 + ((ch.temper || 50) - (top.temper || 50)) * 0.002;
+    const win = r.chance(clamp(p, 0.12, 0.88));
+    if (win) {
+      ch.cult = Math.min(1, ch.cult + 0.12); ch.kills = (ch.kills || 0) + 1;
+      this.deed(ch, '天榜挑战，击败' + top.name);
+      this.rankWinN = (this.rankWinN || 0) + 1;
+      const h = this.hexes[ch.loc];
+      this.log(`${this.dn(ch)}登门挑战天榜魁首${this.dn(top)}，三百招后一剑定胜负——榜上换人，${h ? h.name : ''}万人空巷`, 3, ch.loc, ch, ch.fid);
+    } else {
+      top.cult = Math.min(1, top.cult + 0.06);
+      this.deed(top, '天榜守擂，击退' + ch.name);
+      this.log(`${this.dn(ch)}不服天榜之名，登门挑战${this.dn(top)}，败于其手，负伤而退`, 2, ch.loc, ch, ch.fid);
+    }
+  },
+});
+const _yrRank = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRank.call(this); this.yearRank(); };
+
+// ---- 44w_macro_encounter2.js ----
+// ===== 奇遇再扩：剑冢认主、灵药园、善缘、心魔镜、坠星 =====
+const ENC_NEW = [
+  { k: 'swordst', w: 1.2 },
+  { k: 'garden', w: 1.4 },
+  { k: 'karma', w: 1.6 },
+  { k: 'mirror', w: 1.2 },
+  { k: 'starfall', w: 1.0 },
+];
+Object.assign(Macro.prototype, {
+  encounterNew(c) {
+    const r = this.rng, E = ENC_NEW[r.weighted(ENC_NEW.map(e => e.w))];
+    const h = this.hexes[c.loc], hn = h ? h.name : '荒野', y = this.year();
+    let s = '';
+    switch (E.k) {
+      case 'swordst':
+        if (c.path === 1) {
+          const g = clamp((c.tech ? c.tech.grade : 0) + 1, 1, 5);
+          c.tech = genTech(r, g); c.cult = Math.min(1, c.cult + 0.2);
+          s = `行至${hn}剑冢，冢中古剑鸣而不安——竟认他为主，《${c.tech.name}》剑气入体`;
+        } else { c.cult = Math.min(1, c.cult + 0.15); s = `行至${hn}剑冢，见万剑斜插如林，默立良久，若有所得`; }
+        break;
+      case 'garden':
+        c.life += Math.round(LIFESPAN[Math.min(c.realm, RMAX)] * r.range(0.04, 0.1));
+        c.cult = Math.min(1, c.cult + 0.2);
+        s = `误入${hn}一处荒废灵药园，园中药草自生自长，采而食之，寿元与修为俱进`;
+        break;
+      case 'karma':
+        c.temper = Math.min(100, (c.temper || 50) + 6);
+        if (r.chance(0.5)) { c.life += 1; s = `于${hn}道旁遇饥民数十，散尽行囊救之，心下坦然，道心更坚`; }
+        else { c.comp = Math.min(100, c.comp + 3); s = `于${hn}拾得一枚遗落玉佩，寻访失主归还，那人竟是位隐世高人，赠他几句真言`; }
+        break;
+      case 'mirror':
+        if ((c.temper || 50) >= 55) { c.cult = Math.min(1, c.cult + 0.25); c.temper = Math.min(100, c.temper + 3); s = `于${hn}古洞中见一面心魔镜，镜中映出本心，坦然无惧，出洞时修为更进`; }
+        else { c.cult = Math.max(0, c.cult - 0.2); s = `于${hn}古洞中见一面心魔镜，镜中影像惑其本心，踉跄退出，修为折损`; }
+        break;
+      case 'starfall':
+        if (c.path === 15) { c.cult = Math.min(1, c.cult + 0.3); c.comp = Math.min(100, (c.comp || 50) + 4); s = `于${hn}夜观坠星，星力灌顶而下，一朝悟道，修为大进`; }
+        else { const hi = this.pickHex(x => x.owner ? 0.3 : 1); if (hi) this.spawnTreasure(hi.i, r.int(2, 4)); s = `于${hn}夜观坠星，见星陨${hi ? hi.name : '荒野'}，往寻之，得一件天外奇宝`; }
+        break;
+    }
+    if (!s) return false;
+    this.deed(c, '奇遇：' + s);
+    this.log(`奇遇：${this.dn(c)}${s}`, c.realm >= RB[this.key].prom || FAVS.has(c.id) ? 2 : 1, c.loc, c, c.fid);
+    return true;
+  },
+});
+const _encOld = Macro.prototype.encounter;
+Macro.prototype.encounter = function (c) {
+  if (this.rng.chance(0.3) && this.encounterNew(c)) return;
+  return _encOld.call(this, c);
+};
+
+ACHS.push(
+  { id: 'rankwin', g: '天地', n: '榜上换人', d: '有人登门挑战天榜魁首并取而代之', ic: 'rank', ck: C => C.keys().some(k => (C.realms[k].macro.rankWinN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
