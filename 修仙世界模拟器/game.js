@@ -29098,6 +29098,12 @@ const ACHS = [
   { id: 'pair', g: '天道', n: '月老', d: '以「牵红线」促成一对道侣', ic: 'bless', ev: 1 },
   { id: 'bounty', g: '天道', n: '天道悬赏', d: '对一人降下天道悬赏', ic: 'bolt', ev: 1 },
   { id: 'spawn', g: '天道', n: '造化生灵', d: '亲手在地图上放置生灵', ic: 'human', ev: 1 },
+  { id: 'cfac', g: '天道', n: '自建势力', d: '以「自建势力」亲手在世间立一方势力', ic: 'flag', ev: 1 },
+  { id: 'cchar', g: '天道', n: '自定人物', d: '以「自定人物」亲手造出一位修士', ic: 'human', ev: 1 },
+  { id: 'keju', g: '天地', n: '状元及第', d: '有凡人状元身怀灵根，被引入仙途', ic: 'enlighten', ck: C => C.keys().some(k => (C.realms[k].macro.kejuN || 0) > 0) },
+  { id: 'tianxiang', g: '天地', n: '天象示警', d: '一界之中天降异象', ic: 'clock', ck: C => C.keys().some(k => (C.realms[k].macro.skyN || 0) > 0) },
+  { id: 'lingchao', g: '天地', n: '灵潮涌动', d: '一界之中灵潮涌动，四方灵脉齐齐震颤', ic: 'vein', ck: C => C.keys().some(k => (C.realms[k].macro.veinBoom || 0) > 0) },
+  { id: 'zangjing', g: '天地', n: '镇派功法', d: '有宗门立下镇派功法，藏于藏经阁', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.factions || []).some(F => F.grim)) },
   { id: 'grab', g: '天道', n: '探囊取物', d: '以「摄取」把一个生灵提到半空', ic: 'grab', ev: 1 },
   { id: 'might', g: '天道', n: '天威难测', d: '以「天威」亲手降下一记大神通', ic: 'might', ev: 1 },
   { id: 'volcano', g: '天道', n: '地火冲霄', d: '平地隆起一座火山', ic: 'volcano', ev: 1 },
@@ -30448,7 +30454,7 @@ Object.assign(Macro.prototype, {
     if (!w || !w.veins || !H.length) return;
     // 灵潮：约六十年一遇，天地灵气潮涌五年，灵脉易升难枯
     if (!(this.veinTide > this.tick) && r.chance(0.017)) {
-      this.veinTide = this.tick + TPY * 5;
+      this.veinTide = this.tick + TPY * 5; this.veinBoom = (this.veinBoom || 0) + 1;
       const vh = this.pickHex(x => x.vein >= 0 ? 1 : 0) || H[0];
       this.log('天地灵潮涌动，四方灵脉齐齐震颤，闭关者众、破境者多', 3, vh.i);
     }
@@ -30518,6 +30524,7 @@ Object.assign(Macro.prototype, {
         const c = this.mkChar({ realm: 1, loc: F.cap, align: F.align, fid: F.id });
         c.name = nm; c.origin = this.hexes[F.cap] ? this.hexes[F.cap].name : '';
         F.mingchen = (F.mingchen || 0) + 1;
+        this.kejuN = (this.kejuN || 0) + 1;
         this.deed(c, '科举入道，高中状元');
         this.log(`${F.name}开科取士，${nm}高中状元，竟身怀灵根，被国师引入仙途`, 2, F.cap, c, F.id);
       } else {
@@ -30576,7 +30583,7 @@ Object.assign(Macro.prototype, {
     const total = SKY_EVENTS.reduce((s, e) => s + e.w, 0);
     let x = r.next() * total, E = SKY_EVENTS[0];
     for (const e of SKY_EVENTS) { x -= e.w; if (x <= 0) { E = e; break; } }
-    const at = r.pick(H).i;
+    const at = r.pick(H).i; this.skyN = (this.skyN || 0) + 1;
     switch (E.k) {
       case 'ziqi': {
         let n = 0;
@@ -35853,7 +35860,7 @@ Object.assign(UI.prototype, {
       if (o.kind === 'yao') o.align = 3;
       const res = M.spawnCustom(hi, o);
       this.closeModal();
-      if (res && typeof res === 'object') { this.note(`天道亲封「${res.name}」立于此地`); this.select('fac', res, false); }
+      if (res && typeof res === 'object') { g.ach('cfac'); this.note(`天道亲封「${res.name}」立于此地`); this.select('fac', res, false); }
       else this.note(this.createFailMsg(M, h, res));
     };
   },
@@ -35882,7 +35889,7 @@ Object.assign(UI.prototype, {
       const o = { kind: $('#ccKind').value, nm: $('#ccName').value.trim().slice(0, 8), realm: +$('#ccRealm').value, path: +$('#ccPath').value, root: +$('#ccRoot').value, sex: +$('#ccSex').value, align: +$('#ccAlign').value, comp: +$('#ccComp').value, temper: +$('#ccTemper').value };
       const res = M.spawnChar(hi, o);
       this.closeModal();
-      if (res && typeof res === 'object') { this.note(`天道造物：${M.dn(res)}现身${h.name}`); this.select('char', res, false); }
+      if (res && typeof res === 'object') { g.ach('cchar'); this.note(`天道造物：${M.dn(res)}现身${h.name}`); this.select('char', res, false); }
       else this.note(this.createFailMsg(M, h, res));
     };
   },
@@ -35911,7 +35918,7 @@ Object.assign(UI.prototype, {
       const o = { name: $('#sfName').value.trim().slice(0, 10), align: +$('#sfAlign').value, realm: +$('#sfRealm').value, nm: $('#sfLead').value.trim().slice(0, 8), path: +$('#sfPath').value };
       const res = sim.customSect(x, z, o);
       this.closeModal();
-      if (res && typeof res === 'object') { this.note(`开宗立派：「${res.name}」立于此地`); this.select('sect', res, false); }
+      if (res && typeof res === 'object') { g.ach('cfac'); this.note(`开宗立派：「${res.name}」立于此地`); this.select('sect', res, false); }
       else this.note({ water: '水面之上立不得宗门', noside: '此处地狭，寻一处开阔平地再立山门', busy: '此域宗门已满，另寻一地开山' }[res] || '此处立不得宗门');
     };
   },
@@ -35940,7 +35947,7 @@ Object.assign(UI.prototype, {
       const o = { kind: $('#suKind').value, nm: $('#suName').value.trim().slice(0, 8), realm: +$('#suRealm').value, path: +$('#suPath').value, root: +$('#suRoot').value, sex: +$('#suSex').value, align: +$('#suAlign').value, comp: +$('#suComp').value, temper: +$('#suTemper').value };
       const res = sim.spawnPick(x, z, o);
       this.closeModal();
-      if (res && !Array.isArray(res) && res.alive) { this.note(`天道造物：${sim.dn(res)}现身此地`); this.select('unit', res, false); }
+      if (res && !Array.isArray(res) && res.alive) { g.ach('cchar'); this.note(`天道造物：${sim.dn(res)}现身此地`); this.select('unit', res, false); }
       else this.note('此处降生不得');
     };
   },
