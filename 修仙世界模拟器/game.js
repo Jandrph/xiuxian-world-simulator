@@ -47022,6 +47022,98 @@ ACHS.push(
   { id: 'wuju', g: '天地', n: '武举夺魁', d: '一国王朝开武举，有人得授兵家心法投笔从戎', ic: 'rank', ck: C => C.keys().some(k => (C.realms[k].macro.wujuN || 0) > 0) }
 );
 
+// ---- 44ac_macro_encounter3.js ----
+// ===== 奇遇再添：前辈残魂授法、古碑参悟 =====
+const ENC_EXTRA = [
+  { k: 'remnant', w: 1.2 },
+  { k: 'stele', w: 1.5 },
+  { k: 'fox', w: 1.2 },
+];
+Object.assign(Macro.prototype, {
+  encounterExtra(c) {
+    const r = this.rng, E = ENC_EXTRA[r.weighted(ENC_EXTRA.map(e => e.w))];
+    const h = this.hexes[c.loc], hn = h ? h.name : '荒野';
+    let s = '';
+    switch (E.k) {
+      case 'remnant':
+        if (r.chance(0.5) && c.realm >= 1) {
+          const g = clamp((c.tech ? c.tech.grade : 0) + 1, 1, 5);
+          c.tech = genTech(r, g); c.cult = Math.min(1, c.cult + 0.2);
+          s = `于${hn}古洞中遇一位前辈残魂，残魂将《${c.tech.name}》（${TECH_GRADE[g]}）倾囊相授，而后散去`;
+        } else {
+          c.cult = Math.min(1, c.cult + 0.3);
+          s = `于${hn}古洞中遇前辈残魂，得其一言点醒，修为精进`;
+        }
+        break;
+      case 'stele':
+        c.comp = Math.min(100, (c.comp || 50) + r.int(2, 5));
+        c.temper = Math.min(100, (c.temper || 50) + 3);
+        if (r.chance(0.3)) { c.cult = Math.min(1, c.cult + 0.15); s = `于${hn}古碑前参悟三日，碑上残字忽然活了过来，若有所得`; }
+        else s = `于${hn}古碑前静立半日，读其残字，心中许多旧疑问豁然而解`;
+        break;
+      case 'fox':
+        if (r.chance(0.5)) { c.temper = Math.min(100, (c.temper || 50) + 5); c.life += 2; s = `于${hn}遇一白狐衔草而来，绕行三匝而去，此后心境平和，寿元微增`; }
+        else { const F = c.fid ? this.fById.get(c.fid) : null; if (F) F.stones += 30; s = `于${hn}遇一白狐引路，至一处旧藏，得不少灵石`; }
+        break;
+    }
+    if (!s) return false;
+    this.deed(c, '奇遇：' + s);
+    this.log(`奇遇：${this.dn(c)}${s}`, c.realm >= RB[this.key].prom || FAVS.has(c.id) ? 2 : 1, c.loc, c, c.fid);
+    return true;
+  },
+});
+const _encNewPrev = Macro.prototype.encounterNew;
+Macro.prototype.encounterNew = function (c) {
+  if (this.rng.chance(0.55) && this.encounterExtra(c)) return true;
+  return _encNewPrev.call(this, c);
+};
+
+// ---- 44ad_sim_geom.js ----
+// ===== 村落风水：背靠灵脉、地气氤氲者人丁自旺 =====
+Object.assign(Sim.prototype, {
+  villageGeom() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || !v.members.size) continue;
+      const qi = this.world.qiXZ ? this.world.qiXZ(v.x, v.z) : 1;
+      if (qi >= 1.6 && r.chance(0.12)) {
+        this.addHouse(v); v.fame = Math.min(100, (v.fame || 0) + 2);
+        if (r.chance(0.15)) this.log(`${v.name}背靠灵脉、地气氤氲，近年人丁渐旺，屋舍一直修到山脚`, 1, v.x, v.z);
+      } else if (qi <= 0.7 && r.chance(0.06)) {
+        v.fame = Math.max(0, (v.fame || 0) - 2);
+        if (r.chance(0.2)) this.log(`${v.name}地处气薄之处，风水不佳，村中人丁渐稀`, 1, v.x, v.z);
+      }
+    }
+  },
+});
+const _yrGeom = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrGeom.call(this); this.villageGeom(); };
+
+// ---- 44ae_macro_seclude.js ----
+// ===== 闭死关：修为将满者闭关三载，出关时气机更盛 =====
+Object.assign(Macro.prototype, {
+  yearSeclude() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length) return;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0) continue;
+      if (c.seclude) {
+        if (c.seclude > this.tick) continue;
+        c.seclude = 0; c.cult = Math.min(1, c.cult + 0.1); c.temper = Math.min(100, (c.temper || 50) + 2);
+        this.deed(c, '闭死关三载，出关');
+        this.log(`${this.dn(c)}闭死关三载，今日启关而出，气机较之从前沉凝了许多`, 2, c.loc, c, c.fid);
+        continue;
+      }
+      if (c.cult < 0.95 || c.realm < 1 || c.trib || !r.chance(0.03)) continue;
+      c.seclude = this.tick + TPY * 3;
+      this.deed(c, '闭死关三载，誓要破境');
+      this.log(`${this.dn(c)}收拾行囊，于${H[c.loc].name}闭死关，誓言不成不收`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrSeclude = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSeclude.call(this); this.yearSeclude(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
