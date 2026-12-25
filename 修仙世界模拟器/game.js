@@ -29386,6 +29386,9 @@ Object.assign(Macro.prototype, {
       if (c.path === 4 && !c.pet) c.pet = this.mkPet(c);
       const [b, p] = spawnBlood(r, c.race === 2 ? c.sp : r.int(0, SPECIES.length - 1), rl, o.blood); if (b) { c.blood = b; c.bpur = p; }
       c._gm = null; c.origin = '天道降生';
+      if (o.comp > 0) c.comp = clamp(o.comp, 1, 100);
+      if (o.temper > 0) c.temper = clamp(o.temper, 5, 100);
+      if (o.root >= 0) { c.root = clamp(o.root, 0, 6); c.els = rootElsWith(r, c.root); }
       if (k === 0 && o.nm) { c.name = String(o.nm).slice(0, 8); c.nick = ''; }
       this.deed(c, `奉天道降生于${h.name}${fac ? '，入' + fac.name : ''}`);
       out.push(c);
@@ -30588,6 +30591,47 @@ Object.assign(Macro.prototype, {
   },
 });
 const _yrSky = Macro.prototype.yearly; Macro.prototype.yearly = function () { _yrSky.call(this); this.yearSky(); };
+
+// ---- 43k10_macro_custom.js ----
+// ===== 天道自定造物：自建势力（自定义名称、阵营、掌门）、自定人物（姓名、境界、灵根、悟性、心性）=====
+Object.assign(Macro.prototype, {
+  spawnCustom(hi, o) {
+    o = o || {};
+    const h = this.hexes[hi]; if (!h) return 'water';
+    if (HTD[h.t].water) return 'water';
+    if (h.feat === 'platform') return 'platform';
+    if (this.isOpenHex(hi)) return 'open';
+    const old = h.owner ? this.fById.get(h.owner) : null;
+    let kind = o.kind || 'sect';
+    if (kind === 'kingdom' && this.kind === 'spirit') kind = 'clan';
+    const conflict = PeakLaw.reason(this, h, kind);
+    if (conflict) return conflict;
+    if (old && old.alive && old.cap === hi) return 'cap';
+    const align = o.align !== undefined ? o.align : (kind === 'demon' ? 2 : kind === 'yao' ? 3 : 1);
+    const nm = (o.name || '').trim().slice(0, 10);
+    const F = this.makeFaction(kind, hi, { name: nm || undefined, align });
+    if (!F) return 'fail';
+    this.genMem(F, 0.7); this.genFactionChars(F);
+    for (const ob of this.factions) if (ob !== F) { const v = this.baseRel(F, ob) + this.rng.range(-10, 10); F.rel[ob.id] = v; ob.rel[F.id] = v; }
+    let n = 0;
+    for (const j of this.nb[hi]) { if (j < 0 || n >= (kind === 'kingdom' ? 2 : 1)) continue; const x = this.hexes[j]; if (!x.owner && !HTD[x.t].water && x.feat !== 'platform' && !this.isOpenHex(j)) { this.setOwner(x, F.id); n++; } }
+    if (kind === 'kingdom' && this.kind === 'human' && h.pop < 260) { h.pop = 260 + this.rng.int(0, 80); h.settle = 2; }
+    // 自定义掌门
+    const L = this.cById.get(F.leader);
+    if (L && o.leader) {
+      const ln = (o.leader.name || '').trim().slice(0, 8);
+      if (ln) { L.name = ln; L.nick = ''; }
+      if (o.leader.realm > 0) L.realm = clamp(o.leader.realm, RB[this.key].lo, this.capOf(L));
+      if (o.leader.path > 0 && L.race !== 2) { L.path = o.leader.path === 7 ? 1 : o.leader.path; if (L.path === 5 && L.race === 0) { L.hair = BALD.slice(); L.robe = BUD_ROBE.slice(); } }
+    }
+    if (kind === 'kingdom' && o.ruler) { const rn = String(o.ruler).trim().slice(0, 12); if (rn) F.ruler = rn; }
+    const what = kind === 'kingdom' ? `立国，国号「${F.name}」` : kind === 'yao' ? `聚妖称王，立「${F.name}」` : kind === 'demon' ? `开魔门，立「${F.name}」` : kind === 'clan' ? `开枝散叶，立「${F.name}」` : `开宗立派，创立「${F.name}」`;
+    this.log(`天道亲封：${L ? this.dn(L) : '一位奇人'}于${h.name}${what}`, 3, hi, L, F.id);
+    this.fxAt(h, 'break', { c: F.color, r: 8, big: true }); this.fxAt(h, 'ring', { r: 9, c: F.color });
+    this.visDirty.add(hi); this.flushVisuals(); this.syncLeaders(); this.updateStats();
+    return F;
+  },
+});
 
 // ---- 43l_macro_jiang.js ----
 // ===== 大地图上的尸变：一格之内僵尸横行，年年伤人，有修士路过便可能把它们镇住 =====
@@ -33772,6 +33816,8 @@ const MACRO_POWERS = [
   { id: 's_sect', cat: 2, ic: 'sect', name: '开宗', hint: '点无主地开山，每域一宗。已立山门的属地可扩建分院' },
   { id: 's_yao', cat: 2, ic: 'beast', name: '妖王', hint: '点击一格，一头大妖聚妖称王，盘踞此地' },
   { id: 's_demon', cat: 2, ic: 'demon', name: '魔门', hint: '点击一格，魔头在此开立魔门，与正道为敌' },
+  { id: 'cfac', cat: 2, ic: 'sect', name: '自建势力', hint: '点击一格，自定名称、阵营与掌门，在此开宗立派／立国／称王／开魔门' },
+  { id: 'cchar', cat: 2, ic: 'human', name: '自定人物', hint: '点击一格，自定一位修士的姓名、境界、主修、灵根、悟性与心性' },
   { id: 'migrate', cat: 2, ic: 'migrate', name: '迁民', paint: true, hint: '点击或拖过诸格，引流民来此开荒定居（人界）' },
   { id: 'bolt', cat: 3, ic: 'bolt', name: '天雷', hint: '点击一格降下天雷：此地门人死伤，或有名修殒命；劈向正在渡劫者，则天劫必败' },
   { id: 'meteor', cat: 3, ic: 'meteor', name: '陨星', hint: '点击一格召唤天外陨星：人烟、门人死伤惨重，或遗下陨铁' },
@@ -35740,6 +35786,73 @@ Object.assign(UI.prototype, {
     o[k] = k === 'kind' ? v : +v;
     if (k === 'kind') { o.realm = 0; if (v !== 'xian') o.path = 0; }
     this.renderSpawn();
+  },
+});
+
+// ---- 65b_ui_custom.js ----
+// ===== 天道自定造物：自建势力 / 自定人物的取名与定制对话框 =====
+Object.assign(UI.prototype, {
+  createFailMsg(M, h, res) {
+    if (res === 'region') return PeakLaw.tell(M, h);
+    if (res === 'held') return '这里是' + ((h.owner && M.fById.get(h.owner) ? M.fById.get(h.owner).name : '别派')) + '的属地，须另选无主之地';
+    return { water: '水面之上立不得势力', platform: '飞升接引台所在，不可立派', open: '此地正有神念降临', cap: '此地已是一方势力的根基', fail: '此处立不得势力' }[res] || '此处立不得势力';
+  },
+  customFaction(hi) {
+    const g = this.g, M = g.macro, h = M && M.hexes[hi]; if (!M || !h) return;
+    const rb = RB[M.key], lo = rb.lo, cap = M.capOf({ align: 1 });
+    const kinds = [['sect', '宗门'], ['demon', '魔门'], ['yao', '妖族'], ['clan', '世家']];
+    if (M.kind === 'human') kinds.push(['kingdom', '王朝']);
+    const pathOpts = PATHS.map((P, i) => P && i !== 7 ? `<option value="${i}">${escHtml(i === 4 ? '御兽' : P.n)}</option>` : '').join('');
+    let realmOpts = '<option value="0">随机</option>';
+    for (let r = lo; r <= cap; r++) realmOpts += `<option value="${r}">${Gu.turned(M, r)}</option>`;
+    this.modal(`<div class="dlg names"><h2 class="bfont">自建势力</h2><p>在${escHtml(h.name)}开宗立派。留空的名字，由天命随机取。</p>
+      <label class="f">势力之名<input type="text" data-inscribe readonly aria-haspopup="dialog" autocomplete="off" id="cfName" maxlength="10" placeholder="${escHtml(M.facName(kinds[0][0], 1))}"></label>
+      <div class="frow2"><label class="f">种类<select id="cfKind">${kinds.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
+      <label class="f">阵营<select id="cfAlign"><option value="1">正道</option><option value="0">中立</option><option value="2">魔道</option></select></label></div>
+      <h4 class="gh">掌门<small>可自定姓名、境界与主修</small></h4>
+      <div class="frow2"><label class="f">姓名<input type="text" data-inscribe readonly aria-haspopup="dialog" autocomplete="off" id="cfLead" maxlength="8" placeholder="留空随机"></label>
+      <label class="f">境界<select id="cfRealm">${realmOpts}</select></label></div>
+      <label class="f">主修<select id="cfPath"><option value="0">随机</option>${pathOpts}</select></label>
+      <div class="dlg-acts"><button type="button" class="btn" data-n="close">取消</button><button type="button" class="btn primary" data-n="ok">降下</button></div></div>`);
+    const m = this.el.modal, $ = s => m.querySelector(s);
+    $('[data-n=close]').onclick = () => this.closeModal();
+    $('[data-n=ok]').onclick = () => {
+      const o = { kind: $('#cfKind').value, align: +$('#cfAlign').value, name: $('#cfName').value.trim().slice(0, 10), leader: { name: $('#cfLead').value.trim().slice(0, 8), realm: +$('#cfRealm').value, path: +$('#cfPath').value } };
+      if (o.kind === 'yao') o.align = 3;
+      const res = M.spawnCustom(hi, o);
+      this.closeModal();
+      if (res && typeof res === 'object') { this.note(`天道亲封「${res.name}」立于此地`); this.select('fac', res, false); }
+      else this.note(this.createFailMsg(M, h, res));
+    };
+  },
+  customChar(hi) {
+    const g = this.g, M = g.macro, h = M && M.hexes[hi]; if (!M || !h) return;
+    const rb = RB[M.key], lo = rb.lo, cap = M.capOf({ align: 1 });
+    if (HTD[h.t].water) { this.note('水面之上降生不得'); return; }
+    const pathOpts = PATHS.map((P, i) => P && i !== 7 ? `<option value="${i}">${escHtml(i === 4 ? '御兽' : P.n)}</option>` : '').join('');
+    let realmOpts = '<option value="0">随机</option>';
+    for (let r = lo; r <= cap; r++) realmOpts += `<option value="${r}">${Gu.turned(M, r)}</option>`;
+    const rootOpts = '<option value="-1">随机</option>' + ROOT_DEF.map((R, i) => `<option value="${i}">${R.n}</option>`).join('');
+    this.modal(`<div class="dlg names"><h2 class="bfont">自定人物</h2><p>在${escHtml(h.name)}降下一位由你定制的修士。留空的姓名与未选的项，由天命随机定。</p>
+      <label class="f">姓名<input type="text" data-inscribe readonly aria-haspopup="dialog" autocomplete="off" id="ccName" maxlength="8" placeholder="留空随机"></label>
+      <div class="frow2"><label class="f">种类<select id="ccKind"><option value="xian">修士</option><option value="yao">妖修</option></select></label>
+      <label class="f">境界<select id="ccRealm">${realmOpts}</select></label></div>
+      <div class="frow2"><label class="f">主修<select id="ccPath"><option value="0">随机</option>${pathOpts}</select></label>
+      <label class="f">灵根<select id="ccRoot">${rootOpts}</select></label></div>
+      <div class="frow2"><label class="f">性别<select id="ccSex"><option value="-1">随机</option><option value="0">男</option><option value="1">女</option></select></label>
+      <label class="f">正邪<select id="ccAlign"><option value="-1">随机</option><option value="1">正道</option><option value="0">散修</option><option value="2">魔道</option></select></label></div>
+      <div class="frow2"><label class="f">悟性<input type="number" id="ccComp" min="1" max="100" value="70"></label>
+      <label class="f">心性<input type="number" id="ccTemper" min="5" max="100" value="60"></label></div>
+      <div class="dlg-acts"><button type="button" class="btn" data-n="close">取消</button><button type="button" class="btn primary" data-n="ok">降下</button></div></div>`);
+    const m = this.el.modal, $ = s => m.querySelector(s);
+    $('[data-n=close]').onclick = () => this.closeModal();
+    $('[data-n=ok]').onclick = () => {
+      const o = { kind: $('#ccKind').value, nm: $('#ccName').value.trim().slice(0, 8), realm: +$('#ccRealm').value, path: +$('#ccPath').value, root: +$('#ccRoot').value, sex: +$('#ccSex').value, align: +$('#ccAlign').value, comp: +$('#ccComp').value, temper: +$('#ccTemper').value };
+      const res = M.spawnChar(hi, o);
+      this.closeModal();
+      if (res && typeof res === 'object') { this.note(`天道造物：${M.dn(res)}现身${h.name}`); this.select('char', res, false); }
+      else this.note(this.createFailMsg(M, h, res));
+    };
   },
 });
 
@@ -37749,6 +37862,8 @@ class Game {
     if (hi < 0) return;
     if(this.ui.forgeApply(id,hi))return;
     if (id === 'enter') { this.enterHex(hi); return; }
+    if (id === 'cfac') { ui.customFaction(hi); return; }
+    if (id === 'cchar') { ui.customChar(hi); return; }
     if (id === 'discord') { this.macroDiscord(hi); if (TT_W.discord && M.addGrud) M.addGrud(TT_W.discord); return; }
     if (id === 'spawn') { const res = M.spawnAt(hi, this.ui.spawnUse()); const m = { water: '水上无法降生', nopop: '此界没有凡人，凡人只能降在人界', barren: '此地寸草不生，凡人无法定居' }[res]; if (m) ui.note(m); else if (res) { this.ach('spawn'); if (res.id) ui.select('char', res, false); else ui.select('hex', M.hexes[hi], false); } return; }
     const peakHex=M.hexes[hi];
