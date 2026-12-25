@@ -47357,6 +47357,26 @@ ACHS.push(
   { id: 'master', g: '天地', n: '开枝散叶', d: '有修士收下第一位弟子', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.discN || 0) > 0) }
 );
 
+// ---- 44an_macro_milestone.js ----
+// ===== 百年纪：每逢百年，天地录一卷此界大势 =====
+Object.assign(Macro.prototype, {
+  yearMilestone() {
+    const H = this.hexes;
+    if (!H.length || this.tick % (TPY * 100) !== 0) return;
+    const F = this.factions.filter(f => f.alive).sort((a, b) => (b.level || 0) - (a.level || 0) || (b.fame || 0) - (a.fame || 0))[0];
+    const live = this.chars.filter(c => c.alive && !c.inLocal && c.race === 0);
+    live.sort((a, b) => b.realm - a.realm || (b.cult || 0) - (a.cult || 0));
+    const top = live[0];
+    let veins = 0; for (const h of H) if (h.vein >= 0) veins++;
+    const y = this.year();
+    this.log(`百年纪：${y}年，此界宗门势力 ${this.factions.filter(f => f.alive).length} 家、名修 ${live.length} 位、灵脉 ${veins} 条、飞升 ${this.ascended.length} 位` +
+      (F ? `；最强势力「${F.name}」` : '') + (top ? `，天下第一人「${this.dn(top)}」` : '') + '。', 3, this.pickHex(x => x.owner ? 2 : 1) ? this.pickHex(x => x.owner ? 2 : 1).i : 0);
+    this.milestoneN = (this.milestoneN || 0) + 1;
+  },
+});
+const _yrMile = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrMile.call(this); this.yearMilestone(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
