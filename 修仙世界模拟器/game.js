@@ -47130,7 +47130,6 @@ Object.assign(Sim.prototype, {
         const b = this.addCivic(v, B.SHOP, x0, z0, 3, 3, 0);
         if (b) {
           v.shopBuilt = 1; v.fame = Math.min(100, (v.fame || 0) + 4);
-          this.deed && 0;
           this.log(`${v.name}商贾凑资，在村口起了一间铺面，南来北往的客商皆在此歇脚`, 1, v.x, v.z);
           break;
         }
