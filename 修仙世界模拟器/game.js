@@ -47452,6 +47452,33 @@ ACHS.push(
   { id: 'sky2', g: '天地', n: '白虹贯日', d: '一界之中另降天象：月食、白虹贯日、黑风、飓风或流火', ic: 'star', ck: C => C.keys().some(k => (C.realms[k].macro.skyExtraN || 0) > 0) }
 );
 
+// ---- 44aq_macro_banquet.js ----
+// ===== 寿宴：修士百岁，四方来贺 =====
+Object.assign(Macro.prototype, {
+  yearBanquet() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.realm < 2) continue;
+      const age = Math.floor(this.age(c));
+      if (age < 100 || age % 100 !== 0 || (c.banqT && age - c.banqT < 99)) continue;
+      c.banqT = age;
+      c.temper = Math.min(100, (c.temper || 50) + 3);
+      c.cult = Math.min(1, c.cult + 0.05);
+      const F = c.fid ? this.fById.get(c.fid) : null;
+      if (F) F.fame = Math.min(100, (F.fame || 0) + 1);
+      this.banqN = (this.banqN || 0) + 1;
+      this.deed(c, age + '岁寿宴');
+      this.log(`${this.dn(c)}${age}岁寿宴，四方来贺——${F ? F.name + '门人' : '同道'}齐聚，席间论道三日`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrBanq = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrBanq.call(this); this.yearBanquet(); };
+
+ACHS.push(
+  { id: 'banquet', g: '天地', n: '百岁寿宴', d: '一位修士百岁大寿，四方来贺', ic: 'clock', ck: C => C.keys().some(k => (C.realms[k].macro.banqN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
