@@ -47400,6 +47400,58 @@ ACHS.push(
   { id: 'temple', g: '天地', n: '庙会香火', d: '村中祠庙香火鼎盛，四乡来赶庙会', ic: 'temple', ck: C => C.keys().some(k => (C.realms[k].sim.templeN || 0) > 0) }
 );
 
+// ---- 44ap_macro_sky2.js ----
+// ===== 天象新添：月食、白虹贯日、黑风蔽日、飓风过境、流火坠野——各有道途应之 =====
+const SKY_EXTRA = [
+  { k: 'yueshi', n: '月食', w: 1.4, ps: [12, 19] },
+  { k: 'baihong', n: '白虹贯日', w: 1.4, ps: [1, 8, 9] },
+  { k: 'heifeng', n: '黑风蔽日', w: 1.2, ps: [18, 6] },
+  { k: 'taifeng', n: '飓风过境', w: 1.2, ps: [7, 4] },
+  { k: 'liuhuo', n: '流火坠野', w: 1.0, ps: [] },
+];
+Object.assign(Macro.prototype, {
+  yearSkyExtra() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.08)) return;
+    const E = SKY_EXTRA[r.weighted(SKY_EXTRA.map(e => e.w))];
+    const hi = r.pick(H), at = hi.i;
+    let n = 0;
+    if (E.ps.length) for (const c of this.chars) if (c.alive && !c.inLocal && E.ps.indexOf(c.path) >= 0) { c.cult = Math.min(1, c.cult + 0.12); n++; }
+    this.skyExtraN = (this.skyExtraN || 0) + 1;
+    let s = '';
+    switch (E.k) {
+      case 'yueshi':
+        for (const c of this.chars) if (c.alive && !c.inLocal && c.path === 12) c.temper = Math.min(100, c.temper + 3);
+        s = `月食之夜，天地晦暗，${n ? n + '位鬼修尸修阴气大盛、修为俱进' : '阴阳失序，四野无声'}`;
+        break;
+      case 'baihong':
+        s = `白虹贯日，剑气横空——${n ? n + '位剑修刀修枪修心有所感，修为猛进' : '世人望之，皆言天下将有大变'}`;
+        break;
+      case 'heifeng':
+        s = `黑风蔽日三日，${n ? n + '位影修魔修身法大进' : '路上行人绝迹'}`;
+        break;
+      case 'taifeng': {
+        for (const i2 of this.nbNear(at, 1)) { const h = H[i2]; if (h && !HTD[h.t].water) h.pop = Math.max(0, (h.pop || 0) * 0.94); }
+        s = `飓风过境，${hi.name}一带屋瓦尽飞，${n ? '妖修' + n + '位借风势修为精进' : '草木折伏'}`;
+        break;
+      }
+      case 'liuhuo': {
+        const h2 = this.pickHex(x => x.owner ? 0.3 : 1);
+        if (h2) { this.spawnTreasure(h2.i, r.int(2, 5)); this.spawnTreasure(h2.i, r.int(2, 4)); }
+        s = `流火坠野，${h2 ? h2.name : hi.name}夜如白昼，有奇物随之落地`;
+        break;
+      }
+    }
+    this.log(s, 2, at);
+  },
+});
+const _yrSkyX = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSkyX.call(this); this.yearSkyExtra(); };
+
+ACHS.push(
+  { id: 'sky2', g: '天地', n: '白虹贯日', d: '一界之中另降天象：月食、白虹贯日、黑风、飓风或流火', ic: 'star', ck: C => C.keys().some(k => (C.realms[k].macro.skyExtraN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
