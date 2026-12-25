@@ -28763,6 +28763,7 @@ const CHAR_OPS = [
 const ENCOUNTERS = [
   { w: 16, k: 'tech' }, { w: 14, k: 'fruit' }, { w: 12, k: 'cave' }, { w: 12, k: 'sage' }, { w: 7, k: 'blood' },
   { w: 7, k: 'herb' }, { w: 6, k: 'body' }, { w: 10, k: 'bad' }, { w: 10, k: 'beast' }, { w: 6, k: 'stone' },
+  { w: 8, k: 'insight' }, { w: 6, k: 'poem' }, { w: 5, k: 'pill' }, { w: 4, k: 'dew' },
 ];
 function ancientBlood(rng) { const c = []; for (let i = 1; i < BLOOD.length; i++) if (BLOOD[i].sp === '' || ANCIENT_CLAN.includes(BLOOD[i].n)) c.push(i); return rng.pick(c); }
 
@@ -28935,6 +28936,10 @@ Object.assign(Macro.prototype, {
       case 'bad': c.cult = Math.max(0, c.cult - 0.5); s = '修炼一部残缺功法，险些走火入魔'; if (c.race === 0 && c.align !== 2 && !isCalm(c) && r.chance(0.25 * Edict.k(this,'demon'))) { this.demonize(c, '修炼残缺功法，走火入魔'); s = ''; } break;
       case 'beast': if (c.path === 4) { c.pet = this.mkPet(c); s = `救下一头受伤的${SPECIES[c.pet.sp].name}，灵兽感恩认主，取名「${c.pet.n}」`; } else { c.cult = Math.min(1, c.cult + 0.25); s = '救下一只受伤的白狐，白狐日后衔来灵草报恩'; } break;
       case 'stone': if (c.art === 2 && c.trea && c.trea.grade < 5) { c.trea.grade++; s = `天外陨铁坠于身侧，以之重炼法宝「${c.trea.name}」，晋为${TREA_GRADE[c.trea.grade]}`; } else { const F = c.fid ? this.fById.get(c.fid) : null; if (F) F.stones += 80; s = `拾得一块天外陨铁，献于${F ? F.name : '坊市'}，换得灵石无数`; } break;
+      case 'insight': c.comp = Math.min(100, c.comp + r.int(2, 5)); c.temper = Math.min(100, (c.temper || 50) + 4); s = `于${hn}溪畔静坐三日，灵台空明，若有所悟`; break;
+      case 'poem': c.temper = Math.min(100, (c.temper || 50) + 6); c.comp = Math.min(100, c.comp + 2); s = `于${hn}石壁上读到前人题诗，豁然开朗`; break;
+      case 'pill': c.cult = Math.min(1, c.cult + 0.5); c.temper = Math.min(100, (c.temper || 50) + 2); s = `于${hn}市集购得一枚古丹，服之修为精进`; break;
+      case 'dew': c.life += Math.round(LIFESPAN[Math.min(c.realm, RMAX)] * r.range(0.02, 0.05)); c.cult = Math.min(1, c.cult + 0.15); s = `于${hn}深山偶遇一泓灵泉，掬饮琼浆玉露`; break;
     }
     if (!s) return;
     this.deed(c, '奇遇：' + s);
@@ -30387,6 +30392,203 @@ Object.assign(Macro.prototype, {
 const _yr3 = Macro.prototype.yearEvents; Macro.prototype.yearEvents = function () { _yr3.call(this); this.yearMeet(); this.yearGrand(); };
 
 
+// ---- 43k6_macro_vein.js ----
+// ===== 灵脉演化：灵脉升阶、枯竭、新生与灵潮 =====
+Object.assign(Macro.prototype, {
+  // 改换一格灵脉：grade<0 为枯竭，其余为改成品阶（地脉地标随之一并挪到新位置）
+  veinPut(h, grade, el) {
+    const w = this.world; if (!w || !w.veins) return false;
+    const old = w.veins.find(v => v.hex === h.i);
+    if (old) { w.veins.splice(w.veins.indexOf(old), 1); w.veinVer++; }
+    if (grade < 0) { h.vein = -1; h.el = 0; }
+    else {
+      h.vein = grade; if (el !== undefined) h.el = el;
+      if (h.el === undefined || h.el < 0) h.el = this.rng.int(0, 4);
+      macroPlaceVein(w, this, h);
+    }
+    w.computeQiStatic();
+    this.visDirty.add(h.i);
+    return true;
+  },
+  yearVein() {
+    const r = this.rng, w = this.world, H = this.hexes;
+    if (!w || !w.veins || !H.length) return;
+    // 灵潮：约六十年一遇，天地灵气潮涌五年，灵脉易升难枯
+    if (!(this.veinTide > this.tick) && r.chance(0.017)) {
+      this.veinTide = this.tick + TPY * 5;
+      const vh = this.pickHex(x => x.vein >= 0 ? 1 : 0) || H[0];
+      this.log('天地灵潮涌动，四方灵脉齐齐震颤，闭关者众、破境者多', 3, vh.i);
+    }
+    const tide = this.veinTide > this.tick;
+    let vc = 0;
+    for (const h of H) if (h.vein >= 0) vc++;
+    const cap = Math.max(4, Math.round(H.length * 0.11));
+    for (const h of H) {
+      if (HTD[h.t].water) continue;
+      if (h.vein >= 0) {
+        const v = w.veins.find(x => x.hex === h.i);
+        const held = !!(v && v.sect);
+        if (h.vein < 3 && r.chance(tide ? 0.004 : 0.0006)) {
+          const oldG = h.vein;
+          h.qi += (VEIN_STR[oldG + 1] - VEIN_STR[oldG]) * 0.6;
+          this.veinPut(h, oldG + 1);
+          this.log(`${h.name}灵气凝而不散，${VEIN_GRADE[oldG]}灵脉蜕为${VEIN_GRADE[oldG + 1]}`, oldG + 1 >= 3 ? 3 : 2, h.i);
+        } else if (r.chance((held ? 0.0005 : 0.0015) * (tide ? 0.25 : 1))) {
+          const oldG = h.vein;
+          h.qi = Math.max(0, h.qi - VEIN_STR[oldG] * 0.6);
+          this.veinPut(h, -1);
+          this.log(`${h.name}灵脉骤枯，${VEIN_GRADE[oldG]}灵气一夜散尽，修士相顾失色`, oldG >= 2 ? 3 : 2, h.i);
+        }
+      }
+    }
+    // 新灵脉：全界一年一掷，灵气浓处地气翻涌，生出一条新灵脉
+    if (vc < cap && r.chance(tide ? 0.05 : 0.012)) {
+      const pick = this.pickHex(x => x.vein < 0 ? (x.owner ? 0.5 : 1.2) * (0.4 + x.qi) * (x.settle >= 2 ? 1.5 : 1) : 0);
+      if (pick) {
+        const g = r.weighted([58, 28, 11, 3]);
+        this.veinPut(pick, g);
+        pick.qi += VEIN_STR[g] * 0.6; vc++;
+        this.log(`${pick.name}地气翻涌，竟生出一条${VEIN_GRADE[g]}${ELEM[pick.el]}灵脉`, g >= 2 ? 3 : 2, pick.i);
+      }
+    }
+  },
+});
+const _yrVein = Macro.prototype.yearly; Macro.prototype.yearly = function () { _yrVein.call(this); this.yearVein(); };
+
+// ---- 43k7_macro_keju.js ----
+// ===== 凡俗王朝：科举取士、名臣辅国与国运 =====
+Object.assign(Macro.prototype, {
+  yearKeju() {
+    if (this.kind !== 'human') return;
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'kingdom') continue;
+      const hs = this.hexesOf(F); let pop = 0; for (const h of hs) pop += h.pop;
+      if (pop < 400) continue;
+      if ((F.mingchen || 0) > 0 && r.chance(0.05)) F.mingchen--;
+      const war = F.wars ? F.wars.size : 0;
+      const gy = Math.round(clamp(28 + pop / 130 + (F.fame || 0) * 0.35 + (F.mingchen || 0) * 2.5 - war * 10 + (F.shrine ? 6 : 0), 0, 100));
+      const tier = gy >= 75 ? 3 : gy >= 55 ? 2 : gy >= 25 ? 1 : 0;
+      const old = F.gyTier === undefined ? 1 : F.gyTier;
+      F.guoyun = gy; F.gyTier = tier;
+      if (tier !== old) {
+        if (tier === 3) this.log(`${F.name}仓廪充实、名臣在朝，国运昌隆`, 2, F.cap, null, F.id);
+        else if (tier === 0) this.log(`${F.name}朝纲不振，国运衰微，四方暗流涌动`, 2, F.cap, null, F.id);
+      }
+      if (tier === 3) for (const h of hs) h.pop *= 1.004;
+      if (tier === 0 && r.chance(0.02)) this.rebellion();
+      // 三年一科
+      if (this.tick - (F.keju || 0) < TPY * 3) continue;
+      F.keju = this.tick;
+      const nm = genPersonName(r, r.chance(0.25) ? 1 : 0, false);
+      if (r.chance(0.04 + gy / 900)) {
+        const c = this.mkChar({ realm: 1, loc: F.cap, align: F.align, fid: F.id });
+        c.name = nm; c.origin = this.hexes[F.cap] ? this.hexes[F.cap].name : '';
+        F.mingchen = (F.mingchen || 0) + 1;
+        this.deed(c, '科举入道，高中状元');
+        this.log(`${F.name}开科取士，${nm}高中状元，竟身怀灵根，被国师引入仙途`, 2, F.cap, c, F.id);
+      } else {
+        F.mingchen = (F.mingchen || 0) + 1;
+        F.fame = Math.min(100, (F.fame || 0) + 0.6);
+        this.log(`${F.name}开科取士，${nm}高中状元，入朝为官`, 1, F.cap, null, F.id);
+      }
+    }
+  },
+});
+const _yrKeju = Macro.prototype.yearly; Macro.prototype.yearly = function () { _yrKeju.call(this); this.yearKeju(); };
+
+// ---- 43k8_macro_grim.js ----
+// ===== 宗门藏经阁：镇派功法与弟子参悟 =====
+Object.assign(Macro.prototype, {
+  yearGrim() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift') continue;
+      if (!F.grim) {
+        if ((F.kind === 'sect' || F.kind === 'demon' || F.kind === 'yao' || F.kind === 'clan') && F.level >= 1 && r.chance(0.06)) {
+          const gr = genTech(r, clamp(F.level - 1 + (F.fame >= 70 ? 1 : 0), 1, 5));
+          F.grim = gr;
+          this.log(`${F.name}立《${gr.name}》为镇派功法（${TECH_GRADE[gr.grade]}），藏于藏经阁`, gr.grade >= 3 ? 3 : 2, F.cap, null, F.id);
+        }
+        continue;
+      }
+      if (r.chance(0.25)) {
+        const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && (!c.tech || c.tech.grade < F.grim.grade));
+        if (mem.length) {
+          const c = r.pick(mem);
+          c.tech = { name: F.grim.name, grade: F.grim.grade };
+          this.deed(c, '参悟镇派功法《' + F.grim.name + '》');
+          if (F.grim.grade >= 3) this.log(`${this.dn(c)}于${F.name}藏经阁参悟镇派功法《${F.grim.name}》，修为大进`, 2, c.loc, c, F.id);
+        }
+      }
+    }
+  },
+});
+const _yrGrim = Macro.prototype.yearly; Macro.prototype.yearly = function () { _yrGrim.call(this); this.yearGrim(); };
+
+// ---- 43k9_macro_sky.js ----
+// ===== 天象流转：紫气东来、血月当空、流星如雨、荧惑守心、九星连珠、日月同辉 =====
+const SKY_EVENTS = [
+  { k: 'ziqi', n: '紫气东来', w: 2 },
+  { k: 'xueyue', n: '血月当空', w: 1.5 },
+  { k: 'liuxing', n: '流星如雨', w: 1.5 },
+  { k: 'yinghuo', n: '荧惑守心', w: 1.2 },
+  { k: 'jiuxing', n: '九星连珠', w: 0.6 },
+  { k: 'riyue', n: '日月同辉', w: 1.4 },
+];
+Object.assign(Macro.prototype, {
+  yearSky() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || !r.chance(0.12)) return;
+    const total = SKY_EVENTS.reduce((s, e) => s + e.w, 0);
+    let x = r.next() * total, E = SKY_EVENTS[0];
+    for (const e of SKY_EVENTS) { x -= e.w; if (x <= 0) { E = e; break; } }
+    const at = r.pick(H).i;
+    switch (E.k) {
+      case 'ziqi': {
+        let n = 0;
+        for (const c of this.chars) if (c.alive && !c.inLocal) { c.cult = Math.min(1, c.cult + 0.12); n++; }
+        this.log(`天垂紫气，东来万里——${n}位修士修为俱进，此界灵气盎然`, 3, at);
+        break;
+      }
+      case 'xueyue': {
+        let n = 0;
+        for (const c of this.chars) if (c.alive && !c.inLocal && c.align === 2) { c.cult = Math.min(1, c.cult + 0.15); n++; }
+        this.log(n ? `血月当空，魔道大盛，${n}位魔修修为暴涨` : '血月当空，此界魔氛大盛', 3, at);
+        break;
+      }
+      case 'liuxing': {
+        let k = 0;
+        for (let i = 0; i < 3; i++) { const h = this.pickHex(a => a.owner ? 0.3 : 1); if (h) { this.spawnTreasure(h.i, r.int(2, 4)); k++; } }
+        this.log(`流星如雨，天外星饵坠入凡尘，${k}处宝光冲天`, 3, at);
+        break;
+      }
+      case 'yinghuo': {
+        for (const F of this.factions) if (F.alive) F.fame = Math.max(0, (F.fame || 0) - 3);
+        for (const h of H) if (h.pop > 60 && r.chance(0.2)) h.pop *= 0.92;
+        this.log('荧惑守心，主兵戈饥馑——各路声威受挫，人间萧瑟', 3, at);
+        break;
+      }
+      case 'jiuxing': {
+        let n = 0;
+        for (const F of this.factions) if (F.alive) { F.fame = Math.min(100, (F.fame || 0) + 4); n++; }
+        const h = this.pickHex(a => a.qi > 1 ? 1 : 0);
+        if (h) { const c = this.mkChar({ realm: 1, prodigy: true, loc: h.i, align: 0 }); this.deed(c, '九星连珠应世而生'); this.log(`九星连珠，${h.name}有麒麟儿降生：${this.dn(c)}`, 3, h.i, c); }
+        this.log(`九星连珠，天象大吉，${n}方势力声威俱涨`, 3, at);
+        break;
+      }
+      case 'riyue': {
+        let n = 0;
+        for (const c of this.chars) if (c.alive && !c.inLocal) { c.temper = Math.min(100, (c.temper || 50) + 2); n++; }
+        for (const h of H) if (h.pop > 0) h.pop *= 1.02;
+        this.log(`日月同辉，阴阳调和——${n}位修士心境通明，人间人丁滋长`, 2, at);
+        break;
+      }
+    }
+  },
+});
+const _yrSky = Macro.prototype.yearly; Macro.prototype.yearly = function () { _yrSky.call(this); this.yearSky(); };
+
 // ---- 43l_macro_jiang.js ----
 // ===== 大地图上的尸变：一格之内僵尸横行，年年伤人，有修士路过便可能把它们镇住 =====
 // h.jiang = { n 残余僵尸数, top 最高品阶, born 起于何时 }
@@ -31419,7 +31621,7 @@ function macroToJSON(M) {
     hn: M.hnames || null, rifts: M.rifts, chronicle: M.chronicle.slice(-450), ascended: M.ascended.slice(-200), fallen: M.fallen, hist: M.hist, usedNames: [...M.usedNames],
     nextEv: M.nextEv, nextTribId: M.nextTribId, nextArmy: M.nextArmy,
     grud: M.grud || 0, grudWarn: M.grudWarn || 0, merit: M.merit || 0, ttPlan: M.ttPlan || null, ttCool: M.ttCool || 0, tmCool: M.tmCool || 0,
-    meets: (M.meets || []).slice(-40), meetN: M.meetN || 0, grandStreak: M.grandStreak || null, grandBet: M.grandBet || null, grandBless: M.grandBless || 0, lastGrand: M.lastGrand || null,
+    meets: (M.meets || []).slice(-40), meetN: M.meetN || 0, veinTide: M.veinTide || 0, grandStreak: M.grandStreak || null, grandBet: M.grandBet || null, grandBless: M.grandBless || 0, lastGrand: M.lastGrand || null,
   };
 }
 function* readRealmSteps(C,d) {
@@ -31458,7 +31660,7 @@ function* readRealmSteps(C,d) {
   if(M.kind==='gu')Gu.init(M,d.gu);
   M.nextEv = d.nextEv || 1; M.nextTribId = d.nextTribId || 1; M.nextArmy = d.nextArmy || 1;
   M.grud = d.grud || 0; M.grudWarn = d.grudWarn || 0; M.merit = d.merit || 0; M.ttPlan = d.ttPlan || null; M.ttCool = d.ttCool || 0; M.tmCool = d.tmCool || 0;
-  M.meets = d.meets || []; M.meetN = d.meetN || 0; M.grandStreak = d.grandStreak || null; M.grandBet = d.grandBet || null; M.grandBless = d.grandBless || 0; M.lastGrand = d.lastGrand || null;
+  M.meets = d.meets || []; M.meetN = d.meetN || 0; M.veinTide = d.veinTide || 0; M.grandStreak = d.grandStreak || null; M.grandBet = d.grandBet || null; M.grandBless = d.grandBless || 0; M.lastGrand = d.lastGrand || null;
   M.world = yield* terrainSteps(M);
   yield .94;
   M.scars = d.scars || []; M.reapplyScars();
@@ -39052,7 +39254,7 @@ function royalCatalog(local) {
 const ROYAL_MAC=royalCatalog(false), ROYAL_LOC=royalCatalog(true);
 
 // 世界原本只保留国君的名号。可放置的国君另存一条指向名册的引用，国师仍独立领兵。
-F_FIELDS.push('rulerCid','royalHall','refuge','works','yards','pact','meetT','meetN','master','grandTicket');
+F_FIELDS.push('rulerCid','royalHall','refuge','works','yards','pact','meetT','meetN','master','grandTicket','guoyun','gyTier','keju','mingchen','grim');
 (function(){
   const sync=Macro.prototype.syncLeaders, remove=Macro.prototype.removeChar, look=Renderer.prototype.unitLook;
   function succeed(M,F){
