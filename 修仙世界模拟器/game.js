@@ -47546,6 +47546,33 @@ ACHS.push(
   { id: 'dual', g: '天地', n: '道侣双修', d: '一对道侣双修同进', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.dualN || 0) > 0) }
 );
 
+// ---- 45b_macro_fudi.js ----
+// ===== 洞天福地：灵脉之上偶成福地，修士往来修行 =====
+Object.assign(Macro.prototype, {
+  yearFudi() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || !r.chance(0.06)) return;
+    const hit = this.pickHex(x => (x.vein >= 2 && !x.fudi) ? 1 : 0);
+    if (!hit) return;
+    hit.fudi = 1;
+    this.fudiN = (this.fudiN || 0) + 1;
+    const near = this.nbNear(hit.i, 1);
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0) continue;
+      if (near.indexOf(c.loc) < 0) continue;
+      c.cult = Math.min(1, c.cult + 0.15); c.temper = Math.min(100, (c.temper || 50) + 2);
+      this.deed(c, '于' + hit.name + '洞天福地闭关');
+    }
+    this.log(`${hit.name}灵脉之上地气凝结，自成一处洞天福地——方圆百里修士皆来结庐修行`, 3, hit.i);
+  },
+});
+const _yrFudi = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrFudi.call(this); this.yearFudi(); };
+
+ACHS.push(
+  { id: 'fudi', g: '天地', n: '洞天福地', d: '上品以上灵脉之上自成一处洞天福地', ic: 'vein', ck: C => C.keys().some(k => (C.realms[k].macro.fudiN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
