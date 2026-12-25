@@ -46953,6 +46953,75 @@ ACHS.push(
   { id: 'epithet', g: '宗门', n: '名号加身', d: '一方势力声威足以称为名门大派、雄踞之朝', ic: 'flag', ck: C => C.keys().some(k => (C.realms[k].macro.epTitleN || 0) > 0) }
 );
 
+// ---- 44aa_sim_zhi.js ----
+// ===== 村志与奇才：百年修一卷村志，村中偶降天纵奇才 =====
+Object.assign(Sim.prototype, {
+  villageZhi() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive) continue;
+      const age = Math.floor((this.tick - v.founded) / TPY);
+      if (age >= 100 && !(v.zhiT >= 100)) {
+        v.zhiT = age;
+        const J = v.jobs || {};
+        let top = '农桑', n = J.food || 0;
+        for (const k of ['trade', 'craft', 'teach', 'guard', 'heal']) if ((J[k] || 0) > n) { n = J[k]; top = k; }
+        const tn = { food: '农桑', trade: '商贾', craft: '匠作', teach: '文教', guard: '武勇', heal: '医术' }[top] || '农桑';
+        this.zhiN = (this.zhiN || 0) + 1;
+        this.log(`${v.name}立村百年，里正修村志一卷：户 ${v.members.size}、屋 ${v.houses.length} 间、以${tn}为业，村人相传为美谈`, 2, v.x, v.z);
+      }
+      // 村中奇才：天资绝艳者，村人皆言此子不凡
+      if (v.members.size >= 8 && r.chance(0.003)) {
+        const kids = [...v.members].filter(u => u.alive && u.race === 0 && u.realm === 0 && this.age(u) <= 16);
+        if (kids.length) {
+          const u = r.pick(kids);
+          u.comp = 100; u.root = Math.max(u.root, 6); u.els = this.rootEls(u.root);
+          this.deed(u, '生而天资绝艳，村人皆异之');
+          this.qicaiN = (this.qicaiN || 0) + 1;
+          this.log(`${v.name}出了一位天资绝艳的孩童${u.name}，生而颖悟，村人皆言此子不凡`, 2, u.x, u.z, u);
+          if (r.chance(0.35)) { this.awaken(u, null, '村中天资绝艳，引气入体', true); this.log(`${u.name}引气入体，自此踏上仙途`, 2, u.x, u.z, u); }
+        }
+      }
+    }
+  },
+});
+const _yrZhi = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZhi.call(this); this.villageZhi(); };
+
+ACHS.push(
+  { id: 'vzhi', g: '天地', n: '百年村志', d: '一村立村百年，里正修成一卷村志', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].sim.zhiN || 0) > 0) },
+  { id: 'qicai', g: '天地', n: '天纵奇才', d: '村中降生一位天资绝艳的孩童', ic: 'star', ck: C => C.keys().some(k => (C.realms[k].sim.qicaiN || 0) > 0) }
+);
+
+// ---- 44ab_macro_wuju.js ----
+// ===== 武举：王朝三年一试，武状元入营授兵家心法 =====
+Object.assign(Macro.prototype, {
+  yearWuju() {
+    const r = this.rng;
+    if (this.kind !== 'human') return;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'kingdom') continue;
+      if (this.tick - (F.wuju || 0) < TPY * 3) continue;
+      F.wuju = this.tick;
+      let pop = 0; for (const h of this.hexesOf(F)) pop += h.pop || 0;
+      if (pop < 300) continue;
+      if (!r.chance(0.22)) { this.log(`${F.name}开武举，取武进士数名，皆授军中职`, 1, F.cap, null, F.id); continue; }
+      const c = this.mkChar({ realm: 1, loc: F.cap, align: F.align, fid: F.id });
+      c.path = 20; c.comp = Math.min(100, c.comp + 8);
+      F.fame = Math.min(100, (F.fame || 0) + 1);
+      this.wujuN = (this.wujuN || 0) + 1;
+      this.deed(c, '武举夺魁，入营效力');
+      this.log(`${F.name}开武举，${c.name}力压群雄夺魁，得授兵家心法，自此投笔从戎`, 2, F.cap, c, F.id);
+    }
+  },
+});
+const _yrWuju = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrWuju.call(this); this.yearWuju(); };
+
+ACHS.push(
+  { id: 'wuju', g: '天地', n: '武举夺魁', d: '一国王朝开武举，有人得授兵家心法投笔从戎', ic: 'rank', ck: C => C.keys().some(k => (C.realms[k].macro.wujuN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
