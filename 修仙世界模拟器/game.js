@@ -46889,6 +46889,70 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 44y_macro_pet.js ----
+// ===== 灵兽成长：御兽师的灵宠随主修行，偶有进阶与护主 =====
+Object.assign(Macro.prototype, {
+  yearPet() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || !c.pet) continue;
+      const p = c.pet, nm = p.n || SPECIES[p.sp].name;
+      c.cult = Math.min(1, c.cult + 0.02);
+      if (p.realm < 9 && r.chance(0.05)) {
+        p.realm++;
+        this.deed(c, '灵兽' + nm + '进阶');
+        this.petN = (this.petN || 0) + 1;
+        if (r.chance(0.4)) this.log(`${this.dn(c)}的灵兽「${nm}」吞食灵物，血脉精进，晋为${REALM[p.realm]}`, 2, c.loc, c, c.fid);
+      }
+      if (p.realm < c.realm - 1 && r.chance(0.1)) {
+        p.realm = c.realm - 1;
+        this.deed(c, '灵兽' + nm + '随主同修');
+      }
+    }
+  },
+});
+const _yrPet = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPet.call(this); this.yearPet(); };
+
+ACHS.push(
+  { id: 'pet', g: '天地', n: '灵兽同修', d: '灵兽随主人一同精进，晋至更高境界', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.petN || 0) > 0) }
+);
+
+// ---- 44z_macro_epithet.js ----
+// ===== 势力名号：宗门的声望到了哪一层，四方便以何名称之 =====
+const EPITHET = {
+  sect: ['新兴小派', '一方豪强', '名门大派', '仙门魁首'],
+  demon: ['小魔窟', '一方魔门', '魔道巨擘', '万魔之尊'],
+  yao: ['妖兽小群', '一方妖庭', '万妖之国', '万妖至尊'],
+  kingdom: ['弹丸小国', '一方诸侯', '雄踞之朝', '天下共主'],
+  clan: ['寒门小族', '一姓望族', '世家大族', '天下第一世家'],
+};
+Object.assign(Macro.prototype, {
+  yearEpithet() {
+    for (const F of this.factions) {
+      if (!F.alive) continue;
+      const kind = EPITHET[F.kind] ? F.kind : 'sect';
+      const hs = (this.hexesOf(F) || []).length;
+      const sc = (F.level || 0) * 12 + (F.fame || 0) + hs * 3 + (F.ascended || 0) * 2;
+      const tier = sc >= 150 ? 3 : sc >= 95 ? 2 : sc >= 55 ? 1 : 0;
+      const prev = F.epTier === undefined ? 0 : F.epTier;
+      if (tier > prev) {
+        F.epTier = tier; F.epithet = EPITHET[kind][tier];
+        if (tier >= 2) {
+          this.epTitleN = (this.epTitleN || 0) + 1;
+          this.log(`${F.name}声威日隆，四方皆称之为「${F.epithet}」`, 3, F.cap, null, F.id);
+        }
+      } else if (tier < prev) F.epTier = tier;
+    }
+  },
+});
+const _yrEpithet = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrEpithet.call(this); this.yearEpithet(); };
+
+ACHS.push(
+  { id: 'epithet', g: '宗门', n: '名号加身', d: '一方势力声威足以称为名门大派、雄踞之朝', ic: 'flag', ck: C => C.keys().some(k => (C.realms[k].macro.epTitleN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
