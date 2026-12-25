@@ -23876,9 +23876,12 @@ Object.assign(Sim.prototype, {
       if (cnt.heal) { for (const u of v.members) if (u.alive && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.35); }
       // 文教：村中孩童悟性更高
       if (cnt.teach) { const k = 1 + (cnt.teach >= 2 ? 1 : 0); for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0 && this.age(u) <= 12) u.comp = Math.min(100, u.comp + k); }
-      // 农桑 / 匠作 / 商贾：逐步添屋（人丁兴旺、村落升格）
-      const grow = (cnt.food || 0) * 0.02 + (cnt.craft || 0) * 0.02 + (cnt.trade || 0) * 0.02;
+      // 农桑 / 匠作 / 商贾：逐步添屋（前期快、后期放缓的生长曲线）
+      const ease = v.tier >= 2 ? 0.5 : v.tier === 1 ? 1.0 : 1.6;
+      const grow = ((cnt.food || 0) * 0.02 + (cnt.craft || 0) * 0.02 + (cnt.trade || 0) * 0.02) * ease;
       if (grow > 0 && r.chance(Math.min(0.6, grow))) this.addHouse(v);
+      // 城池进阶：满足门槛便有概率升格为一方势力（宗门 / 王朝）
+      if (v.tier >= 2 && r.chance(0.25)) this.evolveVillage(v);
       // 武勇：结队驱杀近旁妖兽
       if ((cnt.guard || 0) >= 2 && r.chance(0.25)) {
         let b = null, bd = 24 * 24;
@@ -23889,6 +23892,48 @@ Object.assign(Sim.prototype, {
         }
       }
     }
+  },
+  // 城池升格为势力：修为足够者聚于城中则开宗；兵修坐镇、武勇成军则立国（一域只容一势力）
+  evolveVillage(v) {
+    const C = this.cosmos, L = C && C.local;
+    if (!L || L.sim !== this) return null;
+    const M = L.M, h = M && M.hexes[L.hex];
+    if (!M || !h || h.owner) return null;
+    if (this.sects.some(s => s.alive && !s.sea)) return null;
+    const r = this.rng;
+    let monks = 0, war = 0;
+    for (const u of this.units) {
+      if (!u.alive || u.race !== 0 || u.realm < 1) continue;
+      if (d2(u.x, u.z, v.x, v.z) > 22 * 22) continue;
+      if (!u.sect) monks++;
+      if (u.path === 20) war++;
+    }
+    const gd = (v.jobs && v.jobs.guard) || 0;
+    let kind = '';
+    if (war > 0 && gd >= 3 && v.members.size >= 24) kind = 'kingdom';
+    else if (monks >= 2) kind = 'sect';
+    if (!kind) return null;
+    const site = this.findHallSite(v.x, v.z, 9) || this.findHallSite(v.x, v.z, 20) || this.findHallSite(v.x, v.z, 32);
+    if (!site) return null;
+    const F = M.makeFaction(kind, h.i, { align: M.kind === 'demon' ? 2 : 1 });
+    if (!F) return null;
+    M.genMem(F, 0.3);
+    for (const o of M.factions) if (o !== F) F.rel[o.id] = o.rel[F.id] = M.baseRel(o, F) + M.rng.range(-10, 10);
+    const s2 = this.foundFactionSect(F, true, site);
+    if (!s2) return null;
+    F.royalHall = [h.i, site.x0, site.z0];
+    const away = F.away = new Array(RMAX + 1).fill(0);
+    (L.fac || (L.fac = {}))[F.id] = { sect: s2, away };
+    const advisor = royalPerson(M, h, F, { path: kind === 'sect' ? 1 : 14, title: M.leadTitle(F), realm: RB[M.key].lead[0] });
+    F.leader = advisor.id;
+    const u = royalPlace(L, advisor, s2.door.x, s2.door.z);
+    s2.leader = u; u.rank = 3; s2.founder = this.dn(u);
+    for (const side of [-1, 1]) { const pupil = this.makeCultivator(s2.door.x + side * 2, s2.door.z + 1, RB[M.key].lo, F.align); this.fixPos(pupil); this.joinSect(pupil, s2, null); pupil.fid = F.id; away[pupil.realm]++; }
+    M.deed(advisor, '奉命执掌' + F.name); this.deed(u, '奉命执掌' + F.name);
+    M.log(`${v.name}人丁兴旺、气象已成，${M.dn(advisor)}于此${kind === 'kingdom' ? '立国称王，国号「' + F.name + '」' : '开宗立派，创立「' + F.name + '」'}`, 3, h.i, advisor, F.id);
+    this.log(`${kind === 'kingdom' ? '王城' : '仙门'}「${F.name}」自此立于${v.name}`, 3, v.x, v.z, u);
+    M.visDirty.add(h.i); M.flushVisuals();
+    return F;
   },
 });
 
