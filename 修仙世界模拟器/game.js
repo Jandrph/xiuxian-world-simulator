@@ -47573,6 +47573,55 @@ ACHS.push(
   { id: 'fudi', g: '天地', n: '洞天福地', d: '上品以上灵脉之上自成一处洞天福地', ic: 'vein', ck: C => C.keys().some(k => (C.realms[k].macro.fudiN || 0) > 0) }
 );
 
+// ---- 45c_macro_king.js ----
+// ===== 妖王与魔头：一方妖王、一方魔头，各有名号 =====
+Object.assign(Macro.prototype, {
+  yearKing() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (c.race === 2 && !c.yaowang && c.realm >= 6 && r.chance(0.25)) {
+        c.yaowang = 1; this.yaowangN = (this.yaowangN || 0) + 1;
+        this.deed(c, '称雄一方，号为妖王');
+        this.log(`${this.dn(c)}威压群妖，百兽俯首，自此称雄一方，号为妖王`, 3, c.loc, c, c.fid);
+      } else if (c.race === 0 && c.align === 2 && !c.motou && c.realm >= 6 && r.chance(0.2)) {
+        c.motou = 1; this.motouN = (this.motouN || 0) + 1;
+        this.deed(c, '魔功大成，凶名远播');
+        this.log(`${this.dn(c)}血功大成，凶名远播，正道闻之无不色变`, 3, c.loc, c, c.fid);
+      }
+    }
+  },
+});
+const _yrKing = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrKing.call(this); this.yearKing(); };
+
+ACHS.push(
+  { id: 'king', g: '天地', n: '妖王魔头', d: '有妖修称妖王，或魔修以凶名号令一方', ic: 'crown', ck: C => C.keys().some(k => ((C.realms[k].macro.yaowangN || 0) + (C.realms[k].macro.motouN || 0)) > 0) }
+);
+
+// ---- 45d_macro_mine.js ----
+// ===== 灵石矿脉：山中探出矿脉，宗门据此开采 =====
+Object.assign(Macro.prototype, {
+  yearMine() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || !r.chance(0.05)) return;
+    const h = this.pickHex(x => (HTD[x.t].water || x.mine) ? 0 : (x.t >= 7 ? 1.5 : 0.6));
+    if (!h) return;
+    h.mine = r.int(1, 3);
+    this.mineN = (this.mineN || 0) + 1;
+    this.log(`${h.name}山中探出一处灵石矿脉，四方修士与匠人云集采掘`, 2, h.i);
+    // 有主之地，其主岁入增厚
+    const F = h.owner ? this.fById.get(h.owner) : null;
+    if (F && F.alive) F.stones = (F.stones || 0) + 10 * h.mine;
+  },
+});
+const _yrMine = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrMine.call(this); this.yearMine(); };
+
+ACHS.push(
+  { id: 'mine', g: '天地', n: '灵石矿脉', d: '深山之中探出一处灵石矿脉', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].macro.mineN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
