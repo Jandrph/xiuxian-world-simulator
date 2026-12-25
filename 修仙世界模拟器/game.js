@@ -47521,6 +47521,31 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 45a_macro_dual.js ----
+// ===== 双修：道侣同修，进境相扶 =====
+Object.assign(Macro.prototype, {
+  yearDual() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || !c.mate) continue;
+      const m = this.cById.get(c.mate);
+      if (!m || !m.alive || m.inLocal) continue;
+      if (c.id > m.id) continue;
+      c.cult = Math.min(1, c.cult + 0.04); m.cult = Math.min(1, m.cult + 0.04);
+      if (r.chance(0.05)) {
+        this.dualN = (this.dualN || 0) + 1;
+        this.log(`${this.dn(c)}与${this.dn(m)}双修数月，两人气机交融，同进一境`, 1, c.loc, c, c.fid);
+      }
+    }
+  },
+});
+const _yrDual = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDual.call(this); this.yearDual(); };
+
+ACHS.push(
+  { id: 'dual', g: '天地', n: '道侣双修', d: '一对道侣双修同进', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.dualN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
