@@ -47479,6 +47479,30 @@ ACHS.push(
   { id: 'banquet', g: '天地', n: '百岁寿宴', d: '一位修士百岁大寿，四方来贺', ic: 'clock', ck: C => C.keys().some(k => (C.realms[k].macro.banqN || 0) > 0) }
 );
 
+// ---- 44ar_macro_obit.js ----
+// ===== 名修列传：名修陨落时，记其生平数事 =====
+Object.assign(Macro.prototype, {
+  yearObituary() {
+    const seen = this.obitSeen || (this.obitSeen = new Set());
+    for (const c of this.chars) {
+      if (c.alive || seen.has(c.id)) continue;
+      seen.add(c.id);
+      if (c.realm < 3) continue;
+      if (this.tick - (c.deathT || 0) > TPY * 2) continue;
+      const F = c.fid ? this.fById.get(c.fid) : null;
+      const ds = (c.deeds || []).slice(-3).map(d => d[1]).filter(Boolean).join('、');
+      this.obitN = (this.obitN || 0) + 1;
+      this.log(`${this.dn(c)}陨落于${(this.hexes[c.loc] || {}).name || '荒野'}，${F ? F.name + '举宗致哀。' : ''}生平所记：${ds || '一生修行，无甚事迹'}`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrObit = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrObit.call(this); this.yearObituary(); };
+
+ACHS.push(
+  { id: 'obit', g: '天地', n: '名修列传', d: '一位名修陨落，生平事迹被记入列传', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.obitN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
