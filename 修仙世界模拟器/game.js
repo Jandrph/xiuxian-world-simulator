@@ -16493,6 +16493,11 @@ class Sim {
     if (TU.anti && t.align === 2) dmg *= TU.anti;
     if (TU.slayer && t.race === 1) dmg *= TU.slayer;
     if (TU.snake && t.race === 1 && SPECIES[t.sp].key === 'snake') dmg *= TU.snake;
+    if (u.race !== 1 && t.race !== 1 && u.path && t.path && u.path !== t.path) {
+      const b = PATH_BEATS[u.path];
+      if (b && b.indexOf(t.path) >= 0) dmg *= 1.18;
+      else { const c = PATH_BEATS[t.path]; if (c && c.indexOf(u.path) >= 0) dmg *= 0.88; }
+    }
     // 祭出法宝：攻伐法宝加重一击，护身法宝罩身，奇物或定身、或吸血、或疗伤
     let tf = null;
     const cut=!u.duel&&!t.duel&&u.trea?.boon===1&&Boon.active(u)===1;
@@ -16965,6 +16970,9 @@ const PATHS = [
   { k: 'war', n: '兵修', dao: '兵家之道', d: '兵家杀伐之道：统兵作战时麾下更勇，宗门战事更易取胜', atk: 1.26, hp: 1.25, spd: 1.02, sense: 1, war: 1.25, tr: { crit: 0.06 }, col: [0.86, 0.42, 0.32] },
 ];
 const PATH_IDX = {}; PATHS.forEach((P, i) => { if (P) PATH_IDX[P.k] = i; });
+// 道途相克：攻者之道克守者之道，伤害 ×1.18；被克则 ×0.88
+const PATH_BEATS = { 1: [2, 10], 2: [3, 18], 3: [8], 4: [6], 5: [6, 13], 6: [15], 7: [3], 8: [1], 9: [8], 10: [12], 11: [13], 12: [17], 13: [3], 14: [13, 19], 15: [12], 16: [9], 17: [2], 18: [2], 19: [14], 20: [18] };
+
 // 百艺：副业，一品至九品
 const ARTS = [
   null,
@@ -16997,6 +17005,14 @@ const MJOBS = [
   { n: '戏子', m: 1, f: 1, town: 1 }, { n: '媒婆', m: 0, f: 1, town: 1 }, { n: '稳婆', m: 0, f: 1 }, { n: '裁缝', m: 1, f: 3, town: 1 }, { n: '更夫', m: 1, f: 0, town: 1 },
   { n: '酒保', m: 2, f: 1, town: 1 }, { n: '私塾先生', m: 1, f: 0, comp: 20, town: 1 }, { n: '乞丐', m: 1, f: 1, town: 1 }, { n: '马夫', m: 2, f: 0 }, { n: '驿卒', m: 1, f: 0, town: 1 },
 ];
+// 凡人营生分行：农桑 / 医 / 文教 / 匠作 / 商贾 / 武勇 / 杂
+const MJOB_ROLE = {};
+(function () {
+  const g = { food: [1, 2, 3, 5, 21, 22, 23, 24, 25], heal: [7, 33], teach: [8, 14, 37], craft: [6, 10, 11, 12, 17, 18, 19, 20, 30, 34, 36], trade: [9, 13, 16, 26, 39, 40], guard: [4, 15, 27, 28, 35] };
+  for (const k in g) for (const i of g[k]) MJOB_ROLE[i] = k;
+})();
+const MJOB_ROLE_NAME = { food: '农桑', heal: '医者', teach: '文教', craft: '匠作', trade: '商贾', guard: '武勇' };
+const MJOB_ROLE_DESC = { food: '农桑：人丁渐旺，村落年年添屋', heal: '医者：为村中伤者疗伤', teach: '文教：村中孩童悟性更高', craft: '匠作：营造修缮，村落添屋', trade: '商贾：通有无，村落日渐繁荣', guard: '武勇：结队驱杀近旁妖兽' };
 // 血脉：t 品阶（2 异种 3 上古异兽 4 圣兽 5 神兽），sp 兽种（'*' 任一兽种极罕见，'' 古族专属），al 别名（用于古族、仙族名），sv 返祖后显化的毛色
 const BLOOD = [
   null,
@@ -18341,6 +18357,7 @@ Object.assign(Sim.prototype, {
     this.xiongYearly();
     this.jiangYearly();
     this.temperYearly();
+    this.mjobYear();
     this.tourYearly();
     this.dyYearly();
     for (const s of this.sects) if (s.alive) { this.sectExpand(s); this.sectSky(s); this.sectDomain(s); this.gloryYear(s); (s.mh || (s.mh = [])).push(s.members.size); if (s.mh.length > 11) s.mh.shift(); }
@@ -23845,6 +23862,36 @@ Object.assign(Sim.prototype, {
   },
   famTag(u) { const M = this.macro, c = u && u.cid && M ? M.cById.get(u.cid) : null, F = c && M.famOf ? M.famOf(c) : null; return F ? F.name : ''; },
 });
+// ---- 41y_sim_mjob.js ----
+// ===== 凡人营生各行其是：医者疗伤、文教启蒙、农桑添屋、匠作营造、商贾兴村、武勇驱兽 =====
+Object.assign(Sim.prototype, {
+  mjobYear() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive) continue;
+      const cnt = {}; let tot = 0;
+      for (const u of v.members) { if (!u.alive || u.race !== 0 || u.realm > 0) continue; const c = MJOB_ROLE[u.mjob]; if (!c) continue; cnt[c] = (cnt[c] || 0) + 1; tot++; }
+      v.jobs = cnt; if (!tot) continue;
+      // 医者：为村中伤者疗伤
+      if (cnt.heal) { for (const u of v.members) if (u.alive && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.35); }
+      // 文教：村中孩童悟性更高
+      if (cnt.teach) { const k = 1 + (cnt.teach >= 2 ? 1 : 0); for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0 && this.age(u) <= 12) u.comp = Math.min(100, u.comp + k); }
+      // 农桑 / 匠作 / 商贾：逐步添屋（人丁兴旺、村落升格）
+      const grow = (cnt.food || 0) * 0.02 + (cnt.craft || 0) * 0.02 + (cnt.trade || 0) * 0.02;
+      if (grow > 0 && r.chance(Math.min(0.6, grow))) this.addHouse(v);
+      // 武勇：结队驱杀近旁妖兽
+      if ((cnt.guard || 0) >= 2 && r.chance(0.25)) {
+        let b = null, bd = 24 * 24;
+        for (const o of this.units) { if (!o.alive || o.race !== 1 || o.realm > 1) continue; const d = d2(o.x, o.z, v.x, v.z); if (d < bd) { bd = d; b = o; } }
+        if (b) {
+          b.hp -= b.maxHp * 0.6;
+          if (b.hp <= 0) { this.kill(b, '被' + v.name + '猎户武夫围杀', null); this.log(`${v.name}的猎户武夫结队入山，猎杀一头${SPECIES[b.sp].name}`, 1, v.x, v.z); }
+        }
+      }
+    }
+  },
+});
+
 // ---- 41z_sim_custom.js ----
 // ===== 天道自定造物（小世界）：自建宗门、自定人物 =====
 Object.assign(Sim.prototype, {
@@ -33495,7 +33542,7 @@ class UI {
     gen += `<dt>悟性</dt><dd>${u.comp} · 心性 ${u.temper}</dd>`;
     { const hm = this.homeStr(u); if (hm) gen += `<dt>居所</dt><dd>${hm}</dd>`; }
     if (!mortal) { const tl = traitLine(u); if (tl) gen += `<dt>斗法</dt><dd class="trl">${tl}</dd>`; }
-    if (mortal && u.mjob) gen += `<dt>营生</dt><dd>${age < 12 ? '尚是孩童' : MJOBS[u.mjob].n}${MJOBS[u.mjob].hp ? '<small class="desc">身强体壮，气血更足</small>' : MJOBS[u.mjob].comp ? '<small class="desc">读书明理，悟性更高</small>' : ''}</dd>`;
+    if (mortal && u.mjob) gen += `<dt>营生</dt><dd>${age < 12 ? '尚是孩童' : MJOBS[u.mjob].n}${MJOBS[u.mjob].hp ? '<small class="desc">身强体壮，气血更足</small>' : MJOBS[u.mjob].comp ? '<small class="desc">读书明理，悟性更高</small>' : ''}${MJOB_ROLE_DESC[MJOB_ROLE[u.mjob]] ? `<small class="desc">${MJOB_ROLE_DESC[MJOB_ROLE[u.mjob]]}</small>` : ''}</dd>`;
     gen += profDl(u) + '</dl>';
     // 法宝
     const pu = u.pet && u.pet.alive ? u.pet : null;
@@ -34958,7 +35005,7 @@ Object.assign(UI.prototype, {
         </div>
         <h3 class="sec">百艺 · 一品至九品</h3><div class="plist">${ARTS.filter(Boolean).map(A => pl(A.n, A.job, A.d, A.col)).join('')}</div>
         <div class="flowlist"><div><b>品阶</b>百艺随岁月与悟性精进，品阶上限随境界提升；五品为大师、七品为宗师、九品称圣，同门百艺也有不同尊号，如抱朴丹君、金鼎客、玉笛仙、天机客，越往上越难</div><div><b>名号</b>七品以上的丹师称「丹王」、炼器师称「器宗」、阵法师称「阵王」、符箓师称「符王」</div></div>
-        <h3 class="sec">凡人营生</h3><p class="gp">凡人各有营生：${MJOBS.filter(Boolean).map(j => j.n).join('、')}。猎户、铁匠、武夫气血更足，书生悟性更高；城镇里商贩、郎中、书生更多。凡人觉醒灵根后，旧日营生会写进生平。</p>`;
+        <h3 class="sec">凡人营生</h3><p class="gp">凡人各有营生：${MJOBS.filter(Boolean).map(j => j.n).join('、')}。猎户、铁匠、武夫气血更足，书生悟性更高；城镇里商贩、郎中、书生更多。凡人觉醒灵根后，旧日营生会写进生平。如今营生各有其用：农桑、匠作、商贾让村落年年添屋，医者为伤者疗伤，文教让村中孩童悟性更高，武勇（猎户、武夫、捕快、镖师）会结队驱杀近旁妖兽。</p>`;
     const beasts = BLOOD.filter(B => B && B.sp), clans = BLOOD.filter(B => B && !B.sp);
     return `<p class="gp">妖兽与古族体内流淌着上古血脉。血脉越纯，攻伐、护体、身法的加成越接近完整的上古之力，并带有一门天赋神通。妖修能把血脉之力再放大两成半。</p>
         <div class="flowlist">
