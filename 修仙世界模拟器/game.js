@@ -23901,21 +23901,29 @@ Object.assign(Sim.prototype, {
     if (!M || !h || h.owner) return null;
     if (this.sects.some(s => s.alive && !s.sea)) return null;
     const r = this.rng;
-    let monks = 0, war = 0;
-    for (const u of this.units) {
-      if (!u.alive || u.race !== 0 || u.realm < 1) continue;
-      if (d2(u.x, u.z, v.x, v.z) > 22 * 22) continue;
-      if (!u.sect) monks++;
-      if (u.path === 20) war++;
-    }
+    const cand = [];
+    for (const u of this.units) { if (u.alive && u.race !== 1 && u.realm >= 1 && !u.sect && d2(u.x, u.z, v.x, v.z) <= 22 * 22) cand.push(u); }
+    const monks = cand.filter(u => u.race === 0), yaos = cand.filter(u => u.race === 2);
+    const war = monks.filter(u => u.path === 20).length;
     const gd = (v.jobs && v.jobs.guard) || 0;
-    let kind = '';
-    if (war > 0 && gd >= 3 && v.members.size >= 24) kind = 'kingdom';
-    else if (monks >= 2) kind = 'sect';
-    if (!kind) return null;
+    // 由城中修士的门类决定去向：妖修聚众→妖庭；魔修盘踞→魔门；兵修+武勇成军→王朝；余者按最强者之道开宗
+    let kind = '', lead = null;
+    if (yaos.length) { kind = 'yao'; lead = yaos[0]; }
+    else if (monks.some(u => u.path === 6)) { kind = 'demon'; lead = monks.find(u => u.path === 6); }
+    else if (war > 0 && gd >= 3 && v.members.size >= 24) { kind = 'kingdom'; lead = monks.find(u => u.path === 20); }
+    else if (monks.length >= 2) { kind = 'sect'; lead = monks.slice().sort((a, b) => b.realm - a.realm || b.comp - a.comp)[0]; }
+    else return null;
+    const SECT_SCHOOL = { 1: '剑宗', 2: '法门', 3: '体门', 4: '御兽宗', 5: '佛寺', 8: '刀门', 9: '枪门', 10: '音阁', 11: '偃门', 12: '鬼宗', 13: '蛊门', 14: '书院', 15: '星宫', 16: '天机阁', 17: '画院', 18: '影楼', 19: '尸门', 20: '兵家' };
+    const base = v.name.replace(/(村|镇|城|庄|寨|集|屯|坊)$/, '') || v.name;
+    let nm = '';
+    if (kind === 'sect') nm = base + (SECT_SCHOOL[lead.path] || '宗');
+    else if (kind === 'demon') nm = base + '魔宗';
+    else if (kind === 'yao') nm = base + '妖庭';
+    if (nm && M.usedNames && M.usedNames.has(nm)) nm = '';
+    const align = kind === 'yao' ? 3 : kind === 'demon' || M.kind === 'demon' ? 2 : 1;
     const site = this.findHallSite(v.x, v.z, 9) || this.findHallSite(v.x, v.z, 20) || this.findHallSite(v.x, v.z, 32);
     if (!site) return null;
-    const F = M.makeFaction(kind, h.i, { align: M.kind === 'demon' ? 2 : 1 });
+    const F = M.makeFaction(kind, h.i, { align, name: nm || undefined });
     if (!F) return null;
     M.genMem(F, 0.3);
     for (const o of M.factions) if (o !== F) F.rel[o.id] = o.rel[F.id] = M.baseRel(o, F) + M.rng.range(-10, 10);
@@ -23924,7 +23932,7 @@ Object.assign(Sim.prototype, {
     F.royalHall = [h.i, site.x0, site.z0];
     const away = F.away = new Array(RMAX + 1).fill(0);
     (L.fac || (L.fac = {}))[F.id] = { sect: s2, away };
-    const advisor = royalPerson(M, h, F, { path: kind === 'sect' ? 1 : 14, title: M.leadTitle(F), realm: RB[M.key].lead[0] });
+    const advisor = royalPerson(M, h, F, { path: kind === 'sect' && lead ? (lead.path || 1) : kind === 'kingdom' ? 20 : 14, title: M.leadTitle(F), realm: RB[M.key].lead[0] });
     F.leader = advisor.id;
     const u = royalPlace(L, advisor, s2.door.x, s2.door.z);
     s2.leader = u; u.rank = 3; s2.founder = this.dn(u);
