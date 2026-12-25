@@ -47377,6 +47377,29 @@ Object.assign(Macro.prototype, {
 const _yrMile = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrMile.call(this); this.yearMilestone(); };
 
+// ---- 44ao_sim_temple.js ----
+// ===== 庙会：村中祠庙香火鼎盛，四乡来赶庙会 =====
+Object.assign(Sim.prototype, {
+  villageTemple() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || !v.members.size) continue;
+      if (!(v.civic || []).some(b => b && b.type === B.TEMPLE)) continue;
+      if (!r.chance(0.08)) continue;
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, u.comp + 1);
+      v.fame = Math.min(100, (v.fame || 0) + 2);
+      this.templeN = (this.templeN || 0) + 1;
+      this.log(`${v.name}祠庙香火鼎盛，四乡来赶庙会，孩童听书识礼，村中气象为之一新`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrTemple = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrTemple.call(this); this.villageTemple(); };
+
+ACHS.push(
+  { id: 'temple', g: '天地', n: '庙会香火', d: '村中祠庙香火鼎盛，四乡来赶庙会', ic: 'temple', ck: C => C.keys().some(k => (C.realms[k].sim.templeN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
