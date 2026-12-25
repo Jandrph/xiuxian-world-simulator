@@ -47651,6 +47651,81 @@ ACHS.push(
   { id: 'migrate', g: '天地', n: '迁徙落户', d: '衰落村落的百姓迁往兴旺之村', ic: 'pop', ck: C => C.keys().some(k => (C.realms[k].sim.migrateN || 0) > 0) }
 );
 
+// ---- 45f_macro_veinboost.js ----
+// ===== 据灵脉者强：灵脉之地上的修士与宗门得其地利 =====
+Object.assign(Macro.prototype, {
+  yearVeinHold() {
+    const H = this.hexes;
+    if (!H.length) return;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      const h = H[c.loc];
+      if (h && h.vein >= 1) c.cult = Math.min(1, c.cult + 0.02 * h.vein + (h.fudi ? 0.05 : 0));
+    }
+    for (const F of this.factions) {
+      if (!F.alive) continue;
+      let n = 0;
+      for (const h of this.hexesOf(F)) if (h && h.vein >= 1) n += h.vein;
+      if (n) F.stones = (F.stones || 0) + n * 2;
+    }
+  },
+});
+const _yrVeinHold = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrVeinHold.call(this); this.yearVeinHold(); };
+
+// ---- 45g_macro_recruit.js ----
+// ===== 宗门招徒：名门开山收徒，四方少年应考 =====
+Object.assign(Macro.prototype, {
+  yearRecruit() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift') continue;
+      if ((F.fame || 0) < 45 || !r.chance(0.08)) continue;
+      const n = r.int(1, 2);
+      let got = 0;
+      for (let k = 0; k < n; k++) {
+        const c = this.mkChar({ realm: 1, loc: F.cap, align: F.align, fid: F.id });
+        if (r.chance(0.15)) { c.comp = Math.min(100, c.comp + 15); c.root = Math.max(c.root, 4); }
+        this.deed(c, '应考入门，拜入' + F.name);
+        got++;
+      }
+      if (got) {
+        this.recruitN = (this.recruitN || 0) + 1;
+        if (r.chance(0.4)) this.log(`${F.name}开山收徒，四方少年应考，${got}人入门`, 2, F.cap, null, F.id);
+      }
+    }
+  },
+});
+const _yrRecruit = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRecruit.call(this); this.yearRecruit(); };
+
+ACHS.push(
+  { id: 'recruit', g: '宗门', n: '开山收徒', d: '名门开山收徒，四方少年应考入门', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.recruitN || 0) > 0) }
+);
+
+// ---- 45h_macro_roam.js ----
+// ===== 散修游历：无宗无门者行脚四方，遇山则居，遇水则渡 =====
+Object.assign(Macro.prototype, {
+  yearRoam() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.fid || c.trib || !r.chance(0.06)) continue;
+      const nbs = (this.nb[c.loc] || []).filter(j => j >= 0 && this.hexes[j]);
+      if (!nbs.length) continue;
+      const to = r.pick(nbs);
+      c.loc = to;
+      c.cult = Math.min(1, c.cult + 0.05);
+      c.comp = Math.min(100, (c.comp || 50) + 1);
+      if (r.chance(0.05)) {
+        this.roamN = (this.roamN || 0) + 1;
+        this.log(`散修${this.dn(c)}行脚至${this.hexes[to].name}，一路见闻皆入胸中`, 1, to, c, 0);
+      }
+    }
+  },
+});
+const _yrRoam = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRoam.call(this); this.yearRoam(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
