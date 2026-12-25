@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34789,6 +34789,7 @@ Object.assign(UI.prototype, {
       body.scrollTop=0;return
     }
     if (i === 17) { body.innerHTML = this.guideV17(); body.scrollTop = 0; return; }
+    if (i === 18) { body.innerHTML = this.guideV18(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -46245,6 +46246,188 @@ const GuFX=(()=>{
  return {draw,paper,play,chime}
 })();
 
+
+// ---- 44q_macro_pathworld.js ----
+// ===== 道途天下：二十门道途各有法会、各有天时；前辈坐化前传下衣钵；偶有人散功重修 =====
+Object.assign(Macro.prototype, {
+  pathMem(p) { const out = []; for (const c of this.chars) if (c.alive && !c.inLocal && c.race === 0 && c.path === p) out.push(c); return out; },
+  pathFest(p, mem) {
+    const r = this.rng, at = r.pick(this.hexes).i, H = this.hexes[at];
+    const lead = mem.length ? mem.slice().sort((a, b) => b.realm - a.realm || b.comp - a.comp)[0] : null;
+    const bump = (v, fn) => { for (const c of mem) { c.cult = Math.min(1, c.cult + v); if (fn) fn(c); } };
+    const seed = lead ? lead.fid : 0;
+    this.pathFestN = (this.pathFestN || 0) + 1;
+    let s = '', lv = 2;
+    switch (p) {
+      case 1:
+        if (!lead) { s = '剑修散落四方，剑试大会无人应擂'; break; }
+        bump(0.18, null); this.deed(lead, '剑试夺魁');
+        s = `${H.name}开剑试大会，四方剑修以剑论道，${this.dn(lead)}一剑破万法，夺魁而去`;
+        break;
+      case 2:
+        if (!lead) { s = '百家论法之日，法修寥寥，坛上无人'; break; }
+        bump(0.16, c => { c.comp = Math.min(100, c.comp + 3); });
+        s = `${H.name}设百家法坛，${this.dn(lead)}登坛论法，五行术法各出机杼，旁听者皆有所悟`;
+        break;
+      case 3:
+        if (!lead) { s = '炼体擂台空悬，无体修敢上'; break; }
+        bump(0.16, c => { c.temper = Math.min(100, c.temper + 4); });
+        s = `${H.name}筑起炼体擂台，${this.dn(lead)}赤手接擂三十场，气血如海，观者骇然`;
+        break;
+      case 4:
+        if (!lead) { s = '万兽出笼之日，却无人驭兽'; break; }
+        bump(0.16, null); this.deed(lead, '御兽大会夺魁');
+        s = `${H.name}万兽出笼，御兽师们驱灵兽角力，${this.dn(lead)}所驭灵兽一声长啸，百兽俯首`;
+        break;
+      case 5:
+        bump(0.12, c => { c.temper = Math.min(100, c.temper + 5); });
+        for (const c of this.chars) if (c.alive && !c.inLocal && c.align === 2 && r.chance(0.06)) { c.align = 1; c.robe = LOOSE_ROBE.slice(); this.deed(c, '受水陆法会感化，弃魔从正'); }
+        s = `${H.name}启水陆法会，钟磬齐鸣，见闻者心境澄明，有魔修当场解刀受戒`;
+        break;
+      case 6:
+        if (!lead) { s = '血祭之夜，魔道无人主持'; break; }
+        lv = 3; bump(0.2, null); for (const h of this.hexes) if (h.pop > 0 && this.tick % 1 === 0 && r.chance(0.004)) h.pop *= 0.94;
+        s = `${H.name}血月之下开坛血祭，${this.dn(lead)}魔功大进，左近村野一夜之间人畜俱寂`;
+        break;
+      case 7:
+        if (!lead) { s = '万妖来朝之日，妖庭空悬'; break; }
+        bump(0.18, null); this.deed(lead, '万妖来朝之主');
+        s = `${H.name}万妖来朝，诸妖修伏地称主，${this.dn(lead)}血脉冲霄`;
+        break;
+      case 8:
+        if (!lead) { s = '刀山会无人登台'; break; }
+        bump(0.18, null); this.deed(lead, '刀山会夺魁');
+        s = `${H.name}刀山会上，${this.dn(lead)}一刀劈开三层刀山，天下刀修皆服`;
+        break;
+      case 9:
+        if (!lead) { s = '枪阵无人可列'; break; }
+        bump(0.18, null); this.deed(lead, '一骑当千');
+        s = `${H.name}校场之上，${this.dn(lead)}单枪冲阵，一骑当千`;
+        break;
+      case 10:
+        bump(0.1, c => { c.temper = Math.min(100, c.temper + 3); });
+        s = `${H.name}流水琴会上，琴音绕梁三日，此界修士闻之皆道心清明`;
+        break;
+      case 11:
+        if (!lead) { s = '偃术博览会，机关无人能造'; break; }
+        bump(0.16, null); this.deed(lead, '偃术夺魁');
+        if (!lead.trea || lead.trea.grade < 3) lead.trea = genTreasure(r, 3);
+        s = `${H.name}偃术博览会，${this.dn(lead)}所造机关傀儡行走如生，得一枚${lead.trea.name}`;
+        break;
+      case 12:
+        if (!lead) { s = '百鬼夜行，却无人驱鬼'; break; }
+        lv = 3; bump(0.18, null); for (const h of this.hexes) if (h.pop > 0 && r.chance(0.003)) h.pop *= 0.95;
+        s = `${H.name}阴气翻涌，百鬼夜行，${this.dn(lead)}手执一幡，引群鬼过境`;
+        break;
+      case 13:
+        if (!lead) { s = '百蛊宴无人赴席'; break; }
+        bump(0.2, null); this.deed(lead, '百蛊宴夺魁');
+        s = `${H.name}百蛊宴开，蛊虫相斗七日，${this.dn(lead)}所养本命蛊终成蛊王`;
+        break;
+      case 14:
+        bump(0.14, c => { c.comp = Math.min(100, c.comp + 4); });
+        for (const c of this.chars) if (c.alive && !c.inLocal && r.chance(0.05)) c.comp = Math.min(100, c.comp + 5);
+        s = `${H.name}书院开讲，${lead ? this.dn(lead) + '登台' : '诸生'}诵书三日，四方稚子闻声而悟`;
+        break;
+      case 15:
+        if (!lead) { s = '观星台夜话，无人观星'; break; }
+        bump(0.18, null);
+        s = `${H.name}观星台夜话，${this.dn(lead)}引周天星力入体，星光入地三日不散`;
+        break;
+      case 16:
+        bump(0.12, null);
+        { const h2 = this.pickHex(x => x.owner ? 0.3 : 1); if (h2) this.spawnTreasure(h2.i, r.int(2, 4)); }
+        s = `天机阁开坛泄机，卦象所指之处宝光冲宵——天机不可尽泄，只道一句「往${H.name}去」`;
+        break;
+      case 17:
+        if (!lead) { s = '丹青笔会，纸上无痕'; break; }
+        bump(0.16, c => { c.comp = Math.min(100, c.comp + 3); });
+        s = `${H.name}丹青笔会，${this.dn(lead)}落笔生龙虎，画成而风雨至`;
+        break;
+      case 18:
+        if (!lead) { s = '月黑之夜，影修未曾现世'; break; }
+        bump(0.2, null); this.deed(lead, '无影之夜');
+        s = `月黑风高，${this.dn(lead)}立于一城高楼之顶，城中竟无人知他来过`;
+        break;
+      case 19:
+        if (!lead) { s = '赶尸大会无人引尸'; break; }
+        lv = 3; bump(0.18, null); for (const h of this.hexes) if (h.pop > 0 && r.chance(0.003)) h.pop *= 0.95;
+        s = `${H.name}赶尸大会，${this.dn(lead)}摇铃过道，僵尸成队而行`;
+        break;
+      case 20:
+        if (!lead) { s = '点将台上无将可点'; break; }
+        bump(0.16, null); this.deed(lead, '点将台首将');
+        { const F = lead.fid ? this.fById.get(lead.fid) : null; if (F && F.alive) F.fame = Math.min(100, (F.fame || 0) + 4); }
+        s = `${H.name}点将台旗鼓大张，${this.dn(lead)}登台点将，三军肃然，兵家声威大涨`;
+        break;
+    }
+    if (s) this.log(s, lv, at, lead, seed);
+  },
+  yearPathWorld() {
+    const r = this.rng;
+    if (!this.chars.length || !this.hexes.length) return;
+    const tide = this.pathTide;
+    if (tide && tide.until > this.tick) {
+      for (const c of this.chars) if (c.alive && !c.inLocal && c.path === tide.p) c.cult = Math.min(1, c.cult + 0.07);
+    } else if (r.chance(0.1)) {
+      const p = r.int(1, PATHS.length - 1);
+      this.pathTide = { p, until: this.tick + TPY * (4 + r.int(0, 5)) };
+      this.log(`${PATHS[p].dao}得天时——此后数年，${PATHS[p].n}修行事半功倍`, 2, r.pick(this.hexes).i);
+    }
+    if (!r.chance(0.3)) return;
+    const cnt = new Array(PATHS.length).fill(0);
+    for (const c of this.chars) if (c.alive && !c.inLocal && c.race === 0 && c.path > 0) cnt[c.path]++;
+    const p = r.weighted(cnt.map(v => v ? v + 0.6 : 0));
+    if (p) this.pathFest(p, this.pathMem(p));
+  },
+  yearHeir() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 3 || (c.heirT || 0) > this.tick) continue;
+      if (c.life - (this.tick - c.birth) / TPY > 12 || !r.chance(0.25)) continue;
+      const tg = this.chars.filter(o => o.alive && !o.inLocal && o.id !== c.id && o.race === 0 && o.fid === c.fid && o.path === c.path && o.realm < c.realm);
+      if (!tg.length) continue;
+      const y = r.pick(tg);
+      y.cult = Math.min(1, y.cult + 0.25);
+      if (c.tech && (!y.tech || y.tech.grade < c.tech.grade)) y.tech = { name: c.tech.name, grade: c.tech.grade };
+      c.heirT = this.tick + TPY * 30; this.heirN = (this.heirN || 0) + 1;
+      this.deed(c, '将衣钵传于' + y.name); this.deed(y, '受' + this.dn(c) + '衣钵');
+      this.log(`${this.dn(c)}寿元将尽，将毕生所学与衣钵传于${y.name}`, 2, y.loc, y, y.fid);
+    }
+  },
+  yearConvert() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.realm > 2 || c.comp < 76 || c.path < 1 || !r.chance(0.004)) continue;
+      const p = r.int(1, PATHS.length - 1); if (p === c.path) continue;
+      const old = PATHS[c.path];
+      c.path = p; c.cult = Math.min(c.cult, 0.2);
+      if (p === 5 && c.race === 0) { c.hair = BALD.slice(); c.robe = BUD_ROBE.slice(); }
+      this.deed(c, `弃${old.n}散功重修，改修${PATHS[p].n}`);
+      this.log(`${this.dn(c)}自觉${old.dao}难成，散功重修，改换门庭入${PATHS[p].n}`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrPathWorld = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPathWorld.call(this); this.yearPathWorld(); this.yearHeir(); this.yearConvert(); };
+
+ACHS.push(
+  { id: 'pathfest', g: '天地', n: '百家争鸣', d: '一界之中有宗门法会开坛（剑试、法坛、百蛊宴……）', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.pathFestN || 0) > 0) },
+  { id: 'heir', g: '天地', n: '薪火相传', d: '一位前辈坐化之前，将衣钵传于后辈', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.heirN || 0) > 0) }
+);
+
+
+Object.assign(UI.prototype, {
+  guideV18() {
+    return `<h3 class="sec">道途天下</h3><p class="gp">二十门道途各有各的名场面，散在大地图的每一年里。</p>
+      <div class="flowlist">
+        <div><b>道途法会</b>剑试大会、百家法坛、炼体擂台、万兽出笼、水陆法会、血祭之夜、万妖来朝、刀山会、一骑当千、流水琴会、偃术博览、百鬼夜行、百蛊宴、书院讲学、观星台夜话、天机阁泄机、丹青笔会、无影之夜、赶尸大会、点将台——一岁一掷，谁人登台便入编年史。</div>
+        <div><b>道途天时</b>某门道途会得天时数年，这期间该道途修士修行事半功倍。天时轮转，人各有时。</div>
+        <div><b>衣钵传承</b>境界高的前辈寿元将尽，会把毕生所学与功法传于同门后辈，后者修为与功法一并受惠。</div>
+        <div><b>散功重修</b>悟性高的低境修士偶会自认此道难成，散功改换门庭。去「道途」一卷可看二十门各自的讲究。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
