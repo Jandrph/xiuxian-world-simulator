@@ -47622,6 +47622,35 @@ ACHS.push(
   { id: 'mine', g: '天地', n: '灵石矿脉', d: '深山之中探出一处灵石矿脉', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].macro.mineN || 0) > 0) }
 );
 
+// ---- 45e_sim_migrate.js ----
+// ===== 村民迁徙：生计艰难者迁往兴旺之村 =====
+Object.assign(Sim.prototype, {
+  villageMigrate() {
+    const r = this.rng;
+    const live = this.villages.filter(v => v.alive && v.members.size);
+    if (live.length < 2 || !r.chance(0.12)) return;
+    live.sort((a, b) => (b.fame || 0) - (a.fame || 0));
+    const rich = live[0], poor = live[live.length - 1];
+    if (rich === poor || (poor.fame || 0) >= (rich.fame || 0) - 8) return;
+    const movers = [...poor.members].filter(u => u.alive && u.race === 0 && u.realm === 0);
+    if (movers.length < 3) return;
+    const u = r.pick(movers);
+    poor.members.delete(u);
+    rich.members.add(u);
+    u.home = rich; u.origin = rich.name;
+    u.x = u.px = rich.x + r.range(-2, 2); u.z = u.pz = rich.z + r.range(-2, 2);
+    this.fixPos(u);
+    this.migrateN = (this.migrateN || 0) + 1;
+    this.log(`${poor.name}生计艰难，${u.name}一户迁往${rich.name}落户`, 1, rich.x, rich.z, u);
+  },
+});
+const _yrMig = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrMig.call(this); this.villageMigrate(); };
+
+ACHS.push(
+  { id: 'migrate', g: '天地', n: '迁徙落户', d: '衰落村落的百姓迁往兴旺之村', ic: 'pop', ck: C => C.keys().some(k => (C.realms[k].sim.migrateN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
