@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34790,6 +34790,7 @@ Object.assign(UI.prototype, {
     }
     if (i === 17) { body.innerHTML = this.guideV17(); body.scrollTop = 0; return; }
     if (i === 18) { body.innerHTML = this.guideV18(); body.scrollTop = 0; return; }
+    if (i === 19) { body.innerHTML = this.guideV19(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -46591,6 +46592,91 @@ Macro.prototype.yearly = function () { _yrSectLife.call(this); this.yearSectLife
 ACHS.push(
   { id: 'sectgen', g: '宗门', n: '香火五世', d: '某一宗门传到第五代掌门', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.sectGen || 0) >= 5) }
 );
+
+// ---- 44t_sim_villagelife.js ----
+// ===== 村落诸事：村中名望、集市、灵草、山匪、时疫、子弟入道 =====
+Object.assign(Sim.prototype, {
+  villageLife() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive) continue;
+      const J = v.jobs || {}, pop = v.members.size;
+      if (!pop) continue;
+      const qi = this.world.qiXZ ? this.world.qiXZ(v.x, v.z) : 1;
+      let ns = 0;
+      for (const s of this.sects) if (s.alive && !s.sea && d2(s.hq.x, s.hq.z, v.x, v.z) < 28 * 28) ns++;
+      // 村中名望：商贾、文教、近旁仙门与灵地都会抬升名望
+      v.fame = clamp((v.fame || 0) + 0.22 + (J.trade || 0) * 0.3 + (J.teach || 0) * 0.3 + ns * 0.45 + v.tier * 0.6 + (J.guard || 0) * 0.15 - 0.15, 0, 100);
+      // 集市：商贾多则成集，行商云集，村中添屋
+      if ((J.trade || 0) >= 1 && r.chance(0.1 + 0.06 * (J.trade || 0))) {
+        this.addHouse(v);
+        if (r.chance(0.25)) this.log(`${v.name}集市开张，四方行商云集，摊贩一直摆到井口`, 1, v.x, v.z);
+      }
+      // 灵草：近灵脉之地的灵田偶生灵草，村中因此富庶
+      if (qi > 1.3 && r.chance(0.05)) {
+        this.addHouse(v); v.fame = Math.min(100, (v.fame || 0) + 3);
+        if (r.chance(0.35)) this.log(`${v.name}灵田里生出一株老药，行商以重金收去，村人皆喜`, 1, v.x, v.z);
+      }
+      // 山匪：无武夫守御的村子夜遭劫掠
+      if ((J.guard || 0) < 2 && pop >= 12 && r.chance(0.035)) {
+        const arr = [...v.members].filter(u => u.alive && u.race === 0 && u.realm === 0);
+        if (arr.length) {
+          const u = r.pick(arr);
+          this.kill(u, '为山匪所害', null);
+          this.log(`${v.name}无武夫守夜，山匪破门而入，${u.name}遇害`, 2, v.x, v.z, u);
+        }
+      }
+      // 时疫：村中无医者则难以压制
+      if ((J.heal || 0) === 0 && pop >= 18 && r.chance(0.02)) {
+        let n = 0;
+        for (const u of [...v.members]) {
+          if (n >= 3) break;
+          if (u.alive && u.race === 0 && u.realm === 0 && r.chance(0.22)) { this.kill(u, '染疫而亡', null); n++; }
+        }
+        if (n) this.log(`${v.name}时疫流行，苦无良医，${n}人不治而亡`, 2, v.x, v.z);
+      }
+      // 村中子弟入道：文教盛则出儒生，武勇盛则出兵家，近仙门则多拜师
+      const chance = 0.012 + (J.teach || 0) * 0.006 + (J.guard || 0) * 0.004 + ns * 0.006;
+      if (r.chance(chance)) {
+        const kids = [...v.members].filter(u => u.alive && u.race === 0 && u.realm === 0 && this.age(u) <= 26);
+        if (kids.length) {
+          const u = r.pick(kids);
+          u.root = Math.max(u.root, this.rollRoot(0.25)); u.els = this.rootEls(u.root);
+          const why = ns ? `被${this.sects.filter(s => s.alive && !s.sea && d2(s.hq.x, s.hq.z, v.x, v.z) < 28 * 28)[0].name}收入门墙`
+            : (J.teach || 0) >= 2 ? '寒窗十年，书声上达于天' : (J.guard || 0) >= 3 ? '从军入伍，因武勇得授兵家心法' : '偶得机缘，引气入体';
+          this.awaken(u, null, why, true);
+          if ((J.teach || 0) >= 2 && !ns && r.chance(0.5)) u.path = 14;
+          else if ((J.guard || 0) >= 3 && !ns && r.chance(0.5)) u.path = 20;
+          this.log(`${v.name}的${u.name}${why}，自此踏上仙途`, 2, u.x, u.z, u);
+        }
+      }
+    }
+  },
+});
+const _yrVillageLife = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrVillageLife.call(this); this.villageLife(); };
+
+ACHS.push(
+  { id: 'vfame', g: '天地', n: '名村名镇', d: '一村之名望达八十以上', ic: 'pop', ck: C => C.keys().some(k => (C.realms[k].sim.villages || []).some(v => v.alive && (v.fame || 0) >= 80)) },
+  { id: 'vfate', g: '天地', n: '村中子弟', d: '凡村少年入道，踏上仙途', ic: 'enlighten', ck: C => C.keys().some(k => (C.realms[k].macro.vfateN || 0) > 0) }
+);
+
+
+Object.assign(UI.prototype, {
+  guideV19() {
+    return `<h3 class="sec">宗门与乡野</h3><p class="gp">天降灾祸、宗门内务、村落烟火，都在这一卷里。</p>
+      <div class="flowlist">
+        <div><b>天灾人祸</b>水、旱、蝗、震、疫、匪、兵祸轮番降世，以落点为中心波及附近一至两格，折损人丁。属有「天帝庙」或国运昌隆的王朝受损减半。</div>
+        <div><b>祥瑞</b>丰年、甘露、白鹿衔芝——落点一带人丁滋生。</div>
+        <div><b>门内职司</b>外门弟子→内门弟子→真传弟子→长老，掌门在其上；境界到了自会升迁，升长老记入编年史。</div>
+        <div><b>掌门代际</b>一宗每换一任掌门记一代，编年史写「第 N 代掌门继位」。传到第五代便是「香火五世」。</div>
+        <div><b>护山大阵</b>底蕴够厚的宗门耗灵石立起山门大阵；另有<b>任务榜</b>张榜历练与<b>客卿</b>礼聘散修。</div>
+        <div><b>村中名望</b>商贾、文教、近旁仙门与风水都会抬升一村名望，名望高者更易成集、吸引子弟入道。</div>
+        <div><b>集市与灵草</b>商贾足则成集添屋；近灵脉之地的灵田偶生老药。无武夫守夜则遭山匪，无医者则难压时疫。</div>
+        <div><b>村中子弟</b>文教盛出儒生，武勇盛出兵家，近仙门者被收入门墙——少年入道皆入编年史。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
