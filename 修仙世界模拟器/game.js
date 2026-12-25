@@ -47203,6 +47203,72 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 44ai_macro_diplomacy.js ----
+// ===== 邦交往来：遣使修好，王朝改元 =====
+const REIGN_NAMES = ['太初', '天启', '永昌', '景明', '嘉祐', '元丰', '承光', '永安', '建元', '开泰', '龙兴', '神武', '宣和', '泰和', '崇宁', '大顺'];
+Object.assign(Macro.prototype, {
+  yearDiplomacy() {
+    const r = this.rng;
+    const live = this.factions.filter(F => F.alive && F.kind !== 'rift');
+    if (live.length >= 2 && r.chance(0.25)) {
+      const A = r.pick(live), B = r.pick(live);
+      if (A !== B && A.rel && B.rel && !(A.wars && A.wars.has(B.id))) {
+        const cur = A.rel[B.id] === undefined ? 0 : A.rel[B.id];
+        if (cur > -30) {
+          A.rel[B.id] = cur + r.int(3, 8);
+          B.rel[A.id] = (B.rel[A.id] === undefined ? 0 : B.rel[A.id]) + r.int(3, 8);
+          this.envoyN = (this.envoyN || 0) + 1;
+          this.log(`${A.name}遣使至${B.name}，献上灵材法器，两方交情渐厚`, 1, A.cap, null, A.id);
+        }
+      }
+    }
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'kingdom') continue;
+      if (this.tick - (F.reignT || 0) < TPY * 20 || !r.chance(0.5)) continue;
+      F.reignT = this.tick; F.reign = r.pick(REIGN_NAMES);
+      this.log(`${F.name}新君登基，改元「${F.reign}」，大赦天下`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrDip = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDip.call(this); this.yearDiplomacy(); };
+
+ACHS.push(
+  { id: 'envoy', g: '宗门', n: '遣使修好', d: '一方势力遣使献礼，与他方交情渐厚', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.envoyN || 0) > 0) }
+);
+
+// ---- 44aj_sim_tide.js ----
+// ===== 兽潮：山林震动，妖兽结群下山 =====
+Object.assign(Sim.prototype, {
+  yearBeastTide() {
+    const r = this.rng;
+    const live = this.villages.filter(x => x.alive);
+    if (!live.length || !r.chance(0.05)) return;
+    const v = r.pick(live);
+    const n = 2 + r.int(0, 3);
+    let spawned = 0;
+    for (let k = 0; k < n; k++) {
+      const a = r.next() * TAU, d = r.range(8, 14);
+      const x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
+      if (this.world.waterAt(x, z)) continue;
+      try {
+        const b = this.makeBeast(x, z, r.int(0, SPECIES.length - 1), r.int(1, 2));
+        this.fixPos(b); spawned++;
+      } catch (e) { /* 落点无效：跳过头兽 */ }
+    }
+    if (spawned) {
+      this.tideN = (this.tideN || 0) + 1;
+      this.log(`${v.name}外山林震动，${spawned}头妖兽结群下山，村人闭门不出`, 3, v.x, v.z);
+    }
+  },
+});
+const _yrTide = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrTide.call(this); this.yearBeastTide(); };
+
+ACHS.push(
+  { id: 'tide', g: '天地', n: '兽潮下山', d: '妖兽结群下山，逼近村落', ic: 'beast', ck: C => C.keys().some(k => (C.realms[k].sim.tideN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
