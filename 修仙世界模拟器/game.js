@@ -46678,6 +46678,70 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 44u_macro_chars.js ----
+// ===== 修士百态：顿悟、走火入魔、大能遗偈、结为道侣 =====
+Object.assign(Macro.prototype, {
+  yearChars() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length) return;
+    const live = this.chars.filter(c => c.alive && !c.inLocal && c.race === 0);
+    if (!live.length) return;
+    // 顿悟
+    for (const c of live) {
+      if (c.realm < 2 || c.comp < 82 || !r.chance(0.01)) continue;
+      c.cult = Math.min(1, c.cult + 0.2); c.comp = Math.min(100, c.comp + 1);
+      this.enlightenN = (this.enlightenN || 0) + 1;
+      this.deed(c, '于' + H[c.loc].name + '顿悟');
+      this.log(`${this.dn(c)}于${H[c.loc].name}观物见性，豁然顿悟，一身修为水到渠成`, 2, c.loc, c, c.fid);
+    }
+    // 走火入魔
+    for (const c of live) {
+      if (!c.alive || c.realm < 3 || c.temper > 35 || !r.chance(0.005)) continue;
+      if (r.chance(0.3)) {
+        this.charDie(c, '练功岔气，走火入魔，自焚而亡', null);
+        this.log(`${this.dn(c)}急于求成，行功岔气，走火入魔，自焚于${H[c.loc].name}，只余一地焦土`, 3, c.loc, c, c.fid);
+      } else {
+        c.cult = Math.max(0, c.cult * 0.5); c.temper = Math.min(100, c.temper + 4);
+        this.deed(c, '走火入魔，侥幸保命');
+        this.log(`${this.dn(c)}行功走岔，真气逆行，虽侥幸保命，修为却折去大半`, 2, c.loc, c, c.fid);
+      }
+    }
+    // 大能遗偈
+    for (const c of live) {
+      if (!c.alive || c.realm < 4 || c.life - this.age(c) > 8 || !r.chance(0.08)) continue;
+      const F = c.fid ? this.fById.get(c.fid) : null;
+      const heir = live.filter(o => o.alive && o.id !== c.id && o.fid === c.fid && o.realm < c.realm).sort((a, b) => b.comp - a.comp)[0];
+      this.deed(c, '留偈语于石壁');
+      if (heir) {
+        heir.cult = Math.min(1, heir.cult + 0.15); heir.temper = Math.min(100, heir.temper + 3);
+        this.deed(heir, '得' + this.dn(c) + '遗偈指点');
+        this.log(`${this.dn(c)}自感大限将至，于${H[c.loc].name}石壁留偈三行，${heir.name}读之良久，掩面而退`, 2, c.loc, c, c.fid);
+      } else {
+        this.log(`${this.dn(c)}自感大限将至，于${H[c.loc].name}石壁题下一偈，字大如斗，风过不散`, 2, c.loc, c, c.fid);
+      }
+    }
+    // 结为道侣：同宗两人情投意合，此后修行互为臂助
+    if (r.chance(0.1)) {
+      const cand = live.filter(c => !c.mate && c.realm >= 1 && c.fid);
+      for (const a of cand) {
+        const b = cand.find(o => o.id > a.id && o.fid === a.fid && o.sex !== a.sex && Math.abs(o.realm - a.realm) <= 1);
+        if (!b) continue;
+        a.mate = b.id; b.mate = a.id;
+        a.cult = Math.min(1, a.cult + 0.1); b.cult = Math.min(1, b.cult + 0.1);
+        this.deed(a, '与' + b.name + '结为道侣'); this.deed(b, '与' + a.name + '结为道侣');
+        this.log(`${this.dn(a)}与${this.dn(b)}于${H[a.loc].name}双修合契，结为道侣，从此性命交关`, 2, a.loc, a, a.fid);
+        break;
+      }
+    }
+  },
+});
+const _yrChars = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrChars.call(this); this.yearChars(); };
+
+ACHS.push(
+  { id: 'enlighten', g: '天地', n: '豁然顿悟', d: '有修士观物见性，一朝顿悟', ic: 'enlighten', ck: C => C.keys().some(k => (C.realms[k].macro.enlightenN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
