@@ -47114,6 +47114,77 @@ Object.assign(Macro.prototype, {
 const _yrSeclude = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrSeclude.call(this); this.yearSeclude(); };
 
+// ---- 44af_sim_shop.js ----
+// ===== 坊市：商贾凑资的村子会起一间铺面，南来北往皆来歇脚 =====
+Object.assign(Sim.prototype, {
+  villageShop() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.shopBuilt) continue;
+      const J = v.jobs || {};
+      if ((J.trade || 0) + (J.craft || 0) < 2 || v.members.size < 12 || !r.chance(0.1)) continue;
+      for (let k = 0; k < 12; k++) {
+        const a = r.next() * TAU, d = r.range(3, 8);
+        const x0 = Math.round(v.x + Math.cos(a) * d), z0 = Math.round(v.z + Math.sin(a) * d);
+        const b = this.addCivic(v, B.SHOP, x0, z0, 3, 3, 0);
+        if (b) {
+          v.shopBuilt = 1; v.fame = Math.min(100, (v.fame || 0) + 4);
+          this.deed && 0;
+          this.log(`${v.name}商贾凑资，在村口起了一间铺面，南来北往的客商皆在此歇脚`, 1, v.x, v.z);
+          break;
+        }
+      }
+    }
+  },
+});
+const _yrShop = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrShop.call(this); this.villageShop(); };
+
+ACHS.push(
+  { id: 'vshop', g: '天地', n: '村口铺面', d: '村落商贾凑资，在村口起了第一间铺面', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].sim.villages || []).some(v => v.shopBuilt)) }
+);
+
+// ---- 44ag_macro_blood.js ----
+// ===== 血脉返祖：妖族与有血脉者的血统偶会自行醒转 =====
+Object.assign(Macro.prototype, {
+  yearBlood() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || !c.blood || !r.chance(0.006)) continue;
+      this.bloodWake(c, r.int(3, 9), '血脉返祖，');
+      this.bloodN = (this.bloodN || 0) + 1;
+      if (r.chance(0.3)) this.log(`${this.dn(c)}血中沉睡的血脉自行醒转，${BLOOD[c.blood].n}之力更胜往昔`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrBlood = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrBlood.call(this); this.yearBlood(); };
+
+ACHS.push(
+  { id: 'blood', g: '天地', n: '血脉返祖', d: '有血脉的修士血统自行醒转', ic: 'blood', ck: C => C.keys().some(k => (C.realms[k].macro.bloodN || 0) > 0) }
+);
+
+// ---- 44ah_macro_eye.js ----
+// ===== 天地灵眼：地脉忽裂，灵气如泉喷涌，一方灵气大盛 =====
+Object.assign(Macro.prototype, {
+  yearEye() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.02)) return;
+    const h = this.pickHex(x => HTD[x.t].water || x.owner ? 0 : 1) || r.pick(H);
+    const g = r.chance(0.4) ? 3 : 2;
+    this.veinPut(h, g);
+    this.eyeN = (this.eyeN || 0) + 1;
+    for (let k = 0; k < 2; k++) this.spawnTreasure(h.i, r.int(3, 5));
+    this.log(`${h.name}地脉忽裂，灵气如泉喷涌——天地灵眼开于此地（${VEIN_GRADE[g]}灵脉），四野草木一夜长青`, 3, h.i);
+  },
+});
+const _yrEye = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrEye.call(this); this.yearEye(); };
+
+ACHS.push(
+  { id: 'eye', g: '天地', n: '天地灵眼', d: '地脉忽裂，灵气喷涌成一条上品以上灵脉', ic: 'vein', ck: C => C.keys().some(k => (C.realms[k].macro.eyeN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
