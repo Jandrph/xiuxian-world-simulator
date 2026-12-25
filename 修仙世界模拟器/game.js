@@ -47329,6 +47329,34 @@ UI.prototype.applyRankFilter = function () {
   });
 };
 
+// ---- 44am_macro_disciple.js ----
+// ===== 师徒：高人收徒，后辈拜师，薪火代代 =====
+Object.assign(Macro.prototype, {
+  yearDisciple() {
+    const r = this.rng;
+    const live = this.chars.filter(c => c.alive && !c.inLocal && c.race === 0);
+    if (live.length < 4) return;
+    for (const c of live) {
+      if (c.realm < 2 || !r.chance(0.008)) continue;
+      if (c.discs && c.discs.length >= 6) continue;
+      const cand = live.filter(o => o.id !== c.id && !o.master && o.realm < c.realm && (c.fid ? o.fid === c.fid : true) && o.realm >= 1);
+      if (!cand.length) continue;
+      const d = r.pick(cand);
+      (c.discs || (c.discs = [])).push(d.id);
+      d.master = c.id; d.cult = Math.min(1, d.cult + 0.1); d.comp = Math.min(100, (d.comp || 50) + 2);
+      this.deed(c, '收' + d.name + '为徒'); this.deed(d, '拜' + this.dn(c) + '为师');
+      this.discN = (this.discN || 0) + 1;
+      if (r.chance(0.3)) this.log(`${this.dn(c)}收${d.name}为徒，于${(this.hexes[c.loc] || {}).name || '山门'}设下拜师茶`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrDisc = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDisc.call(this); this.yearDisciple(); };
+
+ACHS.push(
+  { id: 'master', g: '天地', n: '开枝散叶', d: '有修士收下第一位弟子', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.discN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
