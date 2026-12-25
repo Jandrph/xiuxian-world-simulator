@@ -17936,7 +17936,7 @@ Object.assign(Sim.prototype, {
     this.foundSect(u, site, vein);
     return true;
   },
-  foundSect(u, site, vein, offshore=false) {
+  foundSect(u, site, vein, offshore=false, nm='') {
     if(!offshore&&PeakLaw.busy(this))return null;
     const w = this.world, r = this.rng;
     const align = u.align === 3 ? 3 : u.align === 2 ? 2 : 1;
@@ -17954,7 +17954,7 @@ Object.assign(Sim.prototype, {
     else if (this.realm === 'spirit' && align === 1) { wall = [0.93, 0.95, 0.93]; roof = color.map((c, i) => lerp(c * 0.5, [0.2, 0.6, 0.58][i], 0.45)); }
     else if (this.realm === 'demon') { wall = [0.2, 0.14, 0.16]; roof = color.map(c => c * 0.35 + 0.04); }
     const s = {
-      id: this.nextSid++, name: u.path === 5 && align === 1 ? (BUD_SECT.find(n => !this.usedNames.has(n)) || genSectName(r, align, this.usedNames)) : genSectName(r, align, this.usedNames), align, cidx, color, robe: u.path === 5 && align === 1 ? BUD_ROBE.slice() : robe, wall, roof, style: u.path === 5 && align === 1 ? 'bud' : u.path === 1 ? 'sword' : '',
+      id: this.nextSid++, name: nm || (u.path === 5 && align === 1 ? (BUD_SECT.find(n => !this.usedNames.has(n)) || genSectName(r, align, this.usedNames)) : genSectName(r, align, this.usedNames)), align, cidx, color, robe: u.path === 5 && align === 1 ? BUD_ROBE.slice() : robe, wall, roof, style: u.path === 5 && align === 1 ? 'bud' : u.path === 1 ? 'sword' : '',
       hq: { x: site.cx, z: site.cz }, door: { x: site.x0 + 3, z: site.z0 + 9 }, vein: vein ? vein.id : 0, founder: this.dn(u), leader: u, members: new Set(), buildings: [],
       founded: this.tick, level: 1, prestige: 0, r: 12, wars: new Set(), alive: true, tech: null, underAttack: 0, unguarded: 0, ascended: 0, kills: 0, peak: 1,
     };
@@ -19228,6 +19228,9 @@ Object.assign(Sim.prototype, {
         u._gm = null;
       }
       if (out.length === 0 && o.nm && kind !== 'mortal') u.name = String(o.nm).slice(0, 8);
+      if (o.comp > 0) u.comp = clamp(o.comp, 1, 100);
+      if (o.temper > 0) u.temper = clamp(o.temper, 5, 100);
+      if (o.root >= 0) { u.root = clamp(o.root, 0, 6); u.els = this.rootEls(u.root); }
       this.recalc(u); u.hp = u.maxHp; this.fixPos(u);
       this.deed(u, kind === 'mortal' ? '奉天道降生于此' : kind === 'beast' ? '自虚空中降生' : '自虚空中现身');
       // 降下的修士、妖修记入大地图名修，离开小世界后依旧在
@@ -23842,6 +23845,33 @@ Object.assign(Sim.prototype, {
   },
   famTag(u) { const M = this.macro, c = u && u.cid && M ? M.cById.get(u.cid) : null, F = c && M.famOf ? M.famOf(c) : null; return F ? F.name : ''; },
 });
+// ---- 41z_sim_custom.js ----
+// ===== 天道自定造物（小世界）：自建宗门、自定人物 =====
+Object.assign(Sim.prototype, {
+  customSect(x, z, o) {
+    o = o || {};
+    const w = this.world; if (w.waterAt(x, z)) return 'water';
+    const align = o.align === 2 ? 2 : 1;
+    const cap = this.capOf({ align });
+    const realm = o.realm > 0 ? clamp(o.realm, 1, cap) : clamp(3, 1, cap);
+    const site = this.findHallSite(x, z, 16);
+    if (!site) return 'noside';
+    const u = this.makeCultivator(site.cx, site.cz, realm, align);
+    if (o.nm) u.name = String(o.nm).trim().slice(0, 8);
+    if (o.path > 0) {
+      u.path = o.path === 7 ? 1 : o.path;
+      if (u.path === 5 && u.race === 0) { u.hair = BALD.slice(); u.robe = BUD_ROBE.slice(); if (u.align === 2) u.align = 1; }
+      else if (u.path === 6 && u.race === 0) { u.align = 2; u.robe = DEMON_ROBE.slice(); }
+    }
+    if (o.comp > 0) u.comp = clamp(o.comp, 1, 100);
+    if (o.temper > 0) u.temper = clamp(o.temper, 5, 100);
+    if (o.root >= 0) { u.root = clamp(o.root, 0, 6); u.els = this.rootEls(u.root); }
+    this.recalc(u); u.hp = u.maxHp; this.fixPos(u);
+    const s = this.foundSect(u, site, null, false, (o.name || '').trim().slice(0, 10));
+    return s || 'busy';
+  },
+});
+
 // ---- 42_cosmos.js ----
 // ===== 诸界：人界、灵界、仙界、魔界各是一张大地图；点开某一格，才降临其中的小世界 =====
 const REALM_ORDER = ['immortal', 'spirit', 'human', 'demon','gu'];
@@ -33002,6 +33032,8 @@ const POWERS = [
   { id: 'enlighten', cat: 1, ic: 'enlighten', name: '点化', target: true, hint: '点击生灵：凡人觉醒灵根，修士修为精进，妖兽开启灵智' },
   { id: 'bless', cat: 1, ic: 'bless', name: '赐福', radius: true, r: 3, hint: '点击赐福：疗伤护体；正在渡劫者可借此扛过天劫' },
   { id: 'guide', cat: 1, ic: 'guide', name: '接引', target: true, hint: '点击修为已达本界巅峰的修士，天道接引其渡劫飞升上界' },
+  { id: 'cfac', cat: 1, ic: 'sect', name: '自建势力', hint: '点一处空地，自定宗门之名、阵营与宗主，在此开宗立派' },
+  { id: 'cchar', cat: 1, ic: 'human', name: '自定人物', hint: '点一处空地，自定一位修士的姓名、境界、主修、灵根、悟性与心性' },
   { id: 'bolt', cat: 2, ic: 'bolt', name: '天雷', hint: '点击降下天雷；劈向正在渡劫的修士，则天劫更烈' },
   { id: 'meteor', cat: 2, ic: 'meteor', name: '陨星', hint: '点击召唤天外陨星，砸出巨坑，或遗下陨铁' },
   { id: 'fire', cat: 2, ic: 'fire', name: '地火', brush: true, r: 3, hint: '按住拖动引燃草木，火势会沿林木蔓延' },
@@ -35856,6 +35888,64 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 65c_ui_custom_local.js ----
+// ===== 天道自定造物（小世界）：自建宗门 / 自定人物 对话框 =====
+Object.assign(UI.prototype, {
+  customSect(x, z) {
+    const g = this.g, sim = g.sim, M = g.macro; if (!sim) return;
+    if (sim.world.waterAt(x, z)) { this.note('水面之上立不得宗门'); return; }
+    const cap = sim.capOf({ align: 1 });
+    let realmOpts = '';
+    for (let r = 1; r <= cap; r++) realmOpts += `<option value="${r}"${r === Math.min(3, cap) ? ' selected' : ''}>${escHtml(Gu.turned(M, r))}</option>`;
+    const pathOpts = PATHS.map((P, i) => P && i !== 7 ? `<option value="${i}">${escHtml(i === 4 ? '御兽' : P.n)}</option>` : '').join('');
+    this.modal(`<div class="dlg names"><h2 class="bfont">自建势力</h2><p>在此处空地开宗立派。留空的名字，由天命随机取。</p>
+      <label class="f">宗门之名<input type="text" data-inscribe readonly aria-haspopup="dialog" autocomplete="off" id="sfName" maxlength="10" placeholder="留空随机"></label>
+      <div class="frow2"><label class="f">阵营<select id="sfAlign"><option value="1">正道</option><option value="2">魔道</option></select></label>
+      <label class="f">宗主境界<select id="sfRealm">${realmOpts}</select></label></div>
+      <div class="frow2"><label class="f">宗主姓名<input type="text" data-inscribe readonly aria-haspopup="dialog" autocomplete="off" id="sfLead" maxlength="8" placeholder="留空随机"></label>
+      <label class="f">宗主主修<select id="sfPath"><option value="0">随机</option>${pathOpts}</select></label></div>
+      <div class="dlg-acts"><button type="button" class="btn" data-n="close">取消</button><button type="button" class="btn primary" data-n="ok">立派</button></div></div>`);
+    const m = this.el.modal, $ = s => m.querySelector(s);
+    $('[data-n=close]').onclick = () => this.closeModal();
+    $('[data-n=ok]').onclick = () => {
+      const o = { name: $('#sfName').value.trim().slice(0, 10), align: +$('#sfAlign').value, realm: +$('#sfRealm').value, nm: $('#sfLead').value.trim().slice(0, 8), path: +$('#sfPath').value };
+      const res = sim.customSect(x, z, o);
+      this.closeModal();
+      if (res && typeof res === 'object') { this.note(`开宗立派：「${res.name}」立于此地`); this.select('sect', res, false); }
+      else this.note({ water: '水面之上立不得宗门', noside: '此处地狭，寻一处开阔平地再立山门', busy: '此域宗门已满，另寻一地开山' }[res] || '此处立不得宗门');
+    };
+  },
+  customUnit(x, z) {
+    const g = this.g, sim = g.sim, M = g.macro; if (!sim) return;
+    if (sim.world.waterAt(x, z)) { this.note('水面之上降生不得'); return; }
+    const cap = sim.capOf({ align: 1 });
+    let realmOpts = '<option value="0">随机</option>';
+    for (let r = 1; r <= cap; r++) realmOpts += `<option value="${r}">${escHtml(Gu.turned(M, r))}</option>`;
+    const pathOpts = PATHS.map((P, i) => P && i !== 7 ? `<option value="${i}">${escHtml(i === 4 ? '御兽' : P.n)}</option>` : '').join('');
+    const rootOpts = '<option value="-1">随机</option>' + ROOT_DEF.map((R, i) => `<option value="${i}">${R.n}</option>`).join('');
+    this.modal(`<div class="dlg names"><h2 class="bfont">自定人物</h2><p>在此处空地上降下一位由你定制的修士。留空的姓名与未选的项，由天命随机定。</p>
+      <label class="f">姓名<input type="text" data-inscribe readonly aria-haspopup="dialog" autocomplete="off" id="suName" maxlength="8" placeholder="留空随机"></label>
+      <div class="frow2"><label class="f">种类<select id="suKind"><option value="xian">修士</option><option value="yao">妖修</option></select></label>
+      <label class="f">境界<select id="suRealm">${realmOpts}</select></label></div>
+      <div class="frow2"><label class="f">主修<select id="suPath"><option value="0">随机</option>${pathOpts}</select></label>
+      <label class="f">灵根<select id="suRoot">${rootOpts}</select></label></div>
+      <div class="frow2"><label class="f">性别<select id="suSex"><option value="-1">随机</option><option value="0">男</option><option value="1">女</option></select></label>
+      <label class="f">正邪<select id="suAlign"><option value="-1">随机</option><option value="1">正道</option><option value="0">散修</option><option value="2">魔道</option></select></label></div>
+      <div class="frow2"><label class="f">悟性<input type="number" id="suComp" min="1" max="100" value="70"></label>
+      <label class="f">心性<input type="number" id="suTemper" min="5" max="100" value="60"></label></div>
+      <div class="dlg-acts"><button type="button" class="btn" data-n="close">取消</button><button type="button" class="btn primary" data-n="ok">降下</button></div></div>`);
+    const m = this.el.modal, $ = s => m.querySelector(s);
+    $('[data-n=close]').onclick = () => this.closeModal();
+    $('[data-n=ok]').onclick = () => {
+      const o = { kind: $('#suKind').value, nm: $('#suName').value.trim().slice(0, 8), realm: +$('#suRealm').value, path: +$('#suPath').value, root: +$('#suRoot').value, sex: +$('#suSex').value, align: +$('#suAlign').value, comp: +$('#suComp').value, temper: +$('#suTemper').value };
+      const res = sim.spawnPick(x, z, o);
+      this.closeModal();
+      if (res && !Array.isArray(res) && res.alive) { this.note(`天道造物：${sim.dn(res)}现身此地`); this.select('unit', res, false); }
+      else this.note('此处降生不得');
+    };
+  },
+});
+
 // ---- 66_ui_fx.js ----
 // ===== 斗法演出的界面层：招式名浮字、闪屏（逐帧推进，浮字随出手者移动） =====
 Object.assign(UI.prototype, {
@@ -37929,6 +38019,8 @@ class Game {
     { const L = this.cosmos && this.cosmos.local; if (L && L.M && L.M.ttCursed && L.M.ttCursed() && Math.random() < 0.35 * L.M.meritMul()) { this.ui.note('锁天大阵未破，神通之力被引偏了'); return; } }
     if (id === 'meteor') { const L = this.cosmos && this.cosmos.local; if (L && L.M && L.M.addGrud) L.M.addGrud(TT_W.meteor); this.renderer.dropMeteor(x, z, (mx, mz) => sim.meteorImpact(mx, mz)); return; }
     if (this.useToy(id, x, z, unit)) { if (this.ui.sel) this.ui.tInsp = 0; return; }
+    if (id === 'cfac') { this.ui.customSect(x, z); return; }
+    if (id === 'cchar') { this.ui.customUnit(x, z); return; }
     const res = sim.power(id, x, z, this.brushR, unit, id === 'spawn' ? this.ui.spawnUse() : undefined);
     { const L = this.cosmos && this.cosmos.local; if (L && L.M && L.M.addGrud && res && res !== 'none' && res !== 'busy' && TT_W[id]) L.M.addGrud(TT_W[id]); }
     { const L = this.cosmos && this.cosmos.local; if (L && L.M && L.M.addMerit && res && res !== 'none' && res !== 'busy' && TT_M[id]) L.M.addMerit(TT_M[id]); }
