@@ -47269,6 +47269,40 @@ ACHS.push(
   { id: 'tide', g: '天地', n: '兽潮下山', d: '妖兽结群下山，逼近村落', ic: 'beast', ck: C => C.keys().some(k => (C.realms[k].sim.tideN || 0) > 0) }
 );
 
+// ---- 44ak_ui_chronsearch.js ----
+// ===== 编年史搜索：在编年史面板里按关键字筛条目 =====
+const _macroChron0 = UI.prototype.macroChron;
+UI.prototype.macroChron = function (force) {
+  _macroChron0.call(this, force);
+  const tools = this.el.tools, body = this.el.body;
+  if (!tools || !body) return;
+  let inp = tools.querySelector('#chronQ');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.id = 'chronQ'; inp.type = 'search'; inp.placeholder = '搜编年史…'; inp.className = 'chip';
+    inp.style.cssText = 'width:104px;padding:2px 8px;border-radius:12px;margin-left:6px;font-size:12px';
+    inp.oninput = () => { this.chronQ = inp.value; this.applyChronFilter(); };
+    tools.appendChild(inp);
+  }
+  inp.value = this.chronQ || '';
+  this.applyChronFilter();
+};
+UI.prototype.applyChronFilter = function () {
+  const body = this.el && this.el.body; if (!body) return;
+  const q = (this.chronQ || '').trim();
+  let n = 0;
+  body.querySelectorAll('.ev').forEach(el => {
+    const ok = !q || el.textContent.indexOf(q) >= 0;
+    el.style.display = ok ? '' : 'none';
+    if (ok) n++;
+  });
+  let tip = body.querySelector('#chronCnt');
+  if (q) {
+    if (!tip) { tip = document.createElement('div'); tip.id = 'chronCnt'; tip.className = 'gp'; body.prepend(tip); }
+    tip.textContent = `搜索「${q}」：命中 ${n} 条`;
+  } else if (tip) tip.remove();
+};
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
