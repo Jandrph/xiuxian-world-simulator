@@ -50752,6 +50752,21 @@ Object.assign(Sim.prototype, {
 const _yrZ13d = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ13d.call(this); this.yearDragonBoat(); };
 
+// ===== 村中灯会：一灯照到天明 =====
+Object.assign(Sim.prototype, {
+  yearLantern() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.members.size < 8 || !r.chance(0.04)) continue;
+      v.fame = Math.min(100, (v.fame || 0) + 2);
+      this.lanternN = (this.lanternN || 0) + 1;
+      this.log(`${v.name}上元夜办了灯会，纸糊的兔子灯一路排到桥头，家家门口都挂着灯笼`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ13e = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ13e.call(this); this.yearLantern(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
