@@ -50405,6 +50405,24 @@ Object.assign(Macro.prototype, {
 const _yrZ9c = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ9c.call(this); this.yearXingTai(); };
 
+// ===== 天机预言：掐指一算，明日有雨 =====
+Object.assign(Macro.prototype, {
+  yearProphecy() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 16 || c.realm < 2 || !r.chance(0.025)) continue;
+      c.temper = Math.min(100, (c.temper || 50) + 3);
+      const omen = r.pick(['东南有劫', '龙气西移', '三年大旱', '紫微垣暗', '妖星犯斗']);
+      this.prophecyN = (this.prophecyN || 0) + 1;
+      this.log(`${this.dn(c)}夜观星象，掐指一算，只道四字：「${omen}」`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ9d = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ9d.call(this); this.yearProphecy(); };
+
+ACHS.push({ id: 'prophecy', g: '道途', n: '天机预言', d: '天机师夜观星象，掐指一算', ic: 'star', ck: C => C.keys().some(k => (C.realms[k].macro.prophecyN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
