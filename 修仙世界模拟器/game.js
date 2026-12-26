@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34797,6 +34797,7 @@ Object.assign(UI.prototype, {
     if (i === 23) { body.innerHTML = this.guideV23(); body.scrollTop = 0; return; }
     if (i === 24) { body.innerHTML = this.guideV24(); body.scrollTop = 0; return; }
     if (i === 25) { body.innerHTML = this.guideV25(); body.scrollTop = 0; return; }
+    if (i === 26) { body.innerHTML = this.guideV26(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -48034,7 +48035,7 @@ Object.assign(Macro.prototype, {
       if (L && L.alive) { if (!L.trea || L.trea.grade < g) L.trea = F.treasure; }
       F.fame = Math.min(100, (F.fame || 0) + 4);
       this.treasureN = (this.treasureN || 0) + 1;
-      this.deed(L || F, '得镇派之宝「' + F.treasure.name + '」');
+      if (L) this.deed(L, '得镇派之宝「' + F.treasure.name + '」');
       this.log(`${F.name}历经数代搜寻，终得一件${TREA_GRADE[g]}「${F.treasure.name}」，奉为镇派之宝`, 3, F.cap, L || null, F.id);
     }
   },
@@ -48162,6 +48163,19 @@ Macro.prototype.yearly = function () { _yrDefect.call(this); this.yearDefect(); 
 ACHS.push(
   { id: 'defect', g: '宗门', n: '叛出师门', d: '有弟子与宗门不合，削籍而去', ic: 'demon', ck: C => C.keys().some(k => (C.realms[k].macro.defectN || 0) > 0) }
 );
+
+
+Object.assign(UI.prototype, {
+  guideV26() {
+    return `<h3 class="sec">刀兵录</h3><p class="gp">世间不止风月，亦有刀兵。</p>
+      <div class="flowlist">
+        <div><b>正魔大战</b>正道与魔修各自成阵者，会于某地摆开两阵大战一场，两方各折人手；陨落者名字入列传。</div>
+        <div><b>妖潮</b>妖修结群下山，掠劫近旁村落——妖修越多，所过之处折损越重。</div>
+        <div><b>灵脉之争</b>两方势力为争一处灵脉会互相放话，关系骤冷，久则成仇。</div>
+        <div><b>叛出师门</b>境界高的弟子偶与宗门不合，削籍而去，自此做个散修。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
