@@ -49935,6 +49935,26 @@ Object.assign(Macro.prototype, {
 const _yrAH = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrAH.call(this); this.yearAuctionHost(); };
 
+// ===== 闭关走火：闭死关者走火入魔 =====
+Object.assign(Macro.prototype, {
+  yearSecludeFail() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 2) continue;
+      const sk = c.seclude || (c.deadSeclude ? 1 : 0);
+      if (!sk || !r.chance(0.05)) continue;
+      c.seclude = 0;
+      c.cult = Math.max(0, c.cult - 0.12); c.temper = Math.max(0, (c.temper || 50) - 6);
+      this.secludeFailN = (this.secludeFailN || 0) + 1;
+      this.log(`${this.dn(c)}闭关之际心火逆冲，一口血喷在蒲团上，走火入魔，道行倒退`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrSF = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSF.call(this); this.yearSecludeFail(); };
+
+ACHS.push({ id: 'zouhuo', g: '修士', n: '走火入魔', d: '闭关者心火逆冲，道行倒退', ic: 'fire', ck: C => C.keys().some(k => (C.realms[k].macro.secludeFailN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
