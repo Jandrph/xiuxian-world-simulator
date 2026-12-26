@@ -48667,6 +48667,75 @@ ACHS.push(
   { id: 'trade', g: '宗门', n: '商路互市', d: '两家势力互通商路，各得其利', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].macro.tradeN || 0) > 0) }
 );
 
+// ---- 46q_macro_cold.js ----
+// ===== 寒潮：北风卷地，滴水成冰 =====
+Object.assign(Macro.prototype, {
+  yearColdWave() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.05)) return;
+    const hit = this.pickHex(x => (HTD[x.t].water || (x.pop || 0) < 8) ? 0 : 1) || r.pick(H);
+    const hi = hit.i;
+    let lost = 0;
+    for (const i of this.nbNear(hi, 1)) {
+      const x = H[i]; if (!x || HTD[x.t].water) continue;
+      const before = x.pop || 0;
+      x.pop = Math.max(0, before * 0.96);
+      lost += before - x.pop;
+    }
+    this.coldN = (this.coldN || 0) + 1;
+    this.log(`寒潮南下，${hit.name}一带滴水成冰，牛羊冻毙、老弱难支，折损人丁约${Math.round(lost)}口`, 2, hi);
+  },
+});
+const _yrCold = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrCold.call(this); this.yearColdWave(); };
+
+ACHS.push(
+  { id: 'coldwave', g: '天地', n: '寒潮南下', d: '一场寒潮南下，滴水成冰', ic: 'snow', ck: C => C.keys().some(k => (C.realms[k].macro.coldN || 0) > 0) }
+);
+
+// ---- 46r_macro_dharma.js ----
+// ===== 演法大会：宗门登台演法，门人皆有所得 =====
+Object.assign(Macro.prototype, {
+  yearDharma() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || (F.level || 0) < 2 || !r.chance(0.08)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (mem.length < 2) continue;
+      for (const c of mem) c.cult = Math.min(1, c.cult + 0.06);
+      F.fame = Math.min(100, (F.fame || 0) + 1);
+      this.dharmaN = (this.dharmaN || 0) + 1;
+      if (r.chance(0.35)) this.log(`${F.name}登台演法，门人列坐听讲三日，皆有所得`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrDharma = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDharma.call(this); this.yearDharma(); };
+
+// ---- 46s_macro_petbaby.js ----
+// ===== 灵兽幼崽：御兽师偶得一只幼崽 =====
+Object.assign(Macro.prototype, {
+  yearPetBaby() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.pet || c.path !== 4 || !r.chance(0.05)) continue;
+      try {
+        c.pet = this.mkPet(c);
+        const nm = c.pet.n || SPECIES[c.pet.sp].name;
+        this.petBabyN = (this.petBabyN || 0) + 1;
+        this.deed(c, '得灵兽幼崽「' + nm + '」');
+        this.log(`${this.dn(c)}于山中捡到一只灵兽幼崽「${nm}」，抱回山门悉心喂养，自此结契`, 2, c.loc, c, c.fid);
+      } catch (e) { /* 结契失败：跳过 */ }
+    }
+  },
+});
+const _yrPB = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPB.call(this); this.yearPetBaby(); };
+
+ACHS.push(
+  { id: 'petbaby', g: '天地', n: '灵兽幼崽', d: '御兽师捡到一只灵兽幼崽结契', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.petBabyN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
