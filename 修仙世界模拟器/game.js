@@ -49870,6 +49870,25 @@ Object.assign(Macro.prototype, {
 const _yrZZ = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZZ.call(this); this.yearZhizi(); };
 
+// ===== 宣战理由：旧怨难消 =====
+Object.assign(Macro.prototype, {
+  yearCasus() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'rift' || !F.rel || !r.chance(0.04)) continue;
+      const bad = Object.keys(F.rel).filter(id => (F.rel[id] || 0) < -25);
+      if (!bad.length) continue;
+      const O = this.fById.get(+bad[r.int(0, bad.length - 1)]);
+      if (!O || !O.alive) continue;
+      const why = r.pick(['争地', '争矿', '世仇', '夺徒']);
+      this.casusN = (this.casusN || 0) + 1;
+      this.log(`${F.name}与${O.name}因${why}再起龃龉，檄文已拟，战鼓待鸣`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrCaus = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrCaus.call(this); this.yearCasus(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
