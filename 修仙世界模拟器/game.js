@@ -50988,6 +50988,19 @@ Macro.prototype.yearly = function () { _yrZ16c.call(this); this.yearBloodMoon();
 
 ACHS.push({ id: 'bloodmoon', g: '天地', n: '血月之夜', d: '血月当空，邪修气机大盛', ic: 'moon', ck: C => C.keys().some(k => (C.realms[k].macro.bloodMoonN || 0) > 0) });
 
+// ===== 大雾弥天：三日不见山 =====
+Object.assign(Macro.prototype, {
+  yearFog() {
+    const r = this.rng;
+    if (!r.chance(0.04)) return;
+    const at = r.pick(this.hexes).i;
+    this.fogN = (this.fogN || 0) + 1;
+    this.log(`一场大雾自水泽漫起，三日不散，山门钟声都传不出半里`, 1, at);
+  },
+});
+const _yrZ16d = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ16d.call(this); this.yearFog(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
