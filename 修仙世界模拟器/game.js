@@ -48461,6 +48461,52 @@ Object.assign(Macro.prototype, {
 const _yrDH = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrDH.call(this); this.yearDaoHao(); };
 
+// ---- 46i_macro_rival.js ----
+// ===== 宿怨相斗：约战一场，恩怨了结 =====
+Object.assign(Macro.prototype, {
+  yearRivalDuel() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || !c.rival || !r.chance(0.03)) continue;
+      const t = this.cById.get(c.rival);
+      if (!t || !t.alive) { c.rival = 0; continue; }
+      const cw = 0.5 + (c.realm - t.realm) * 0.12 + ((c.comp || 50) - (t.comp || 50)) * 0.002;
+      const win = r.chance(clamp(cw, 0.1, 0.9));
+      const winner = win ? c : t, loser = win ? t : c;
+      if (!loser.alive) continue;
+      this.charDie(loser, '与' + winner.name + '宿怨相斗，落败而亡', winner);
+      this.deed(winner, '了结与' + loser.name + '的宿怨');
+      this.rivalN = (this.rivalN || 0) + 1;
+      this.log(`${this.dn(c)}与${this.dn(t)}宿怨难解，约战于${(this.hexes[c.loc] || {}).name || '荒野'}——${winner.name}胜出，${loser.name}力竭而亡`, 3, c.loc, winner, winner.fid);
+    }
+  },
+});
+const _yrRival = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRival.call(this); this.yearRivalDuel(); };
+
+ACHS.push(
+  { id: 'rival', g: '天地', n: '宿怨了结', d: '仇家约战一场，恩怨就此了结', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.rivalN || 0) > 0) }
+);
+
+// ---- 46j_macro_widow.js ----
+// ===== 失侣：道侣陨落，余生独行 =====
+Object.assign(Macro.prototype, {
+  yearWidow() {
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || !c.mate || c.widow) continue;
+      const m = this.cById.get(c.mate);
+      if (!m || m.alive) continue;
+      c.widow = 1;
+      c.temper = Math.max(0, (c.temper || 50) - 5);
+      this.widowN = (this.widowN || 0) + 1;
+      this.deed(c, '道侣陨落，自此独行');
+      this.log(`${this.dn(c)}闻道侣${m.name}陨落，闭门三日不出，此后性情愈发沉静`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrWidow = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrWidow.call(this); this.yearWidow(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
