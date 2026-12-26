@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34802,6 +34802,7 @@ Object.assign(UI.prototype, {
     if (i === 28) { body.innerHTML = this.guideV28(); body.scrollTop = 0; return; }
     if (i === 29) { body.innerHTML = this.guideV29(); body.scrollTop = 0; return; }
     if (i === 30) { body.innerHTML = this.guideV30(); body.scrollTop = 0; return; }
+    if (i === 31) { body.innerHTML = this.guideV31(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -49642,6 +49643,23 @@ Object.assign(Macro.prototype, {
 });
 const _yrElder = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrElder.call(this); this.yearElderSeclude(); };
+
+
+Object.assign(UI.prototype, {
+  guideV31() {
+    return `<h3 class="sec">驻守与丹房</h3><p class="gp">守脉、讲法、月华、丹房，琐处见宗门气象。</p>
+      <div class="flowlist">
+        <div><b>驻守灵脉</b>有灵脉的势力会遣门人驻守，就地结庐修行。</div>
+        <div><b>开坛讲法</b>高人说经，四邻听者修为悟性俱进；<b>悟道</b>则是行住坐卧间忽然有得。</div>
+        <div><b>月圆之夜</b>妖修与鬼修尸修对月吐纳，气机大盛。</div>
+        <div><b>开山大典</b>新立宗门会办一场大典昭告四方；<b>他宗来客</b>则叙礼三日。</div>
+        <div><b>兴修水利</b>村人开渠引水，旱涝有备；<b>狩猎丰收</b>猎户入山分肉；<b>村中械斗</b>失了武夫压不住会闹出人命。</div>
+        <div><b>丹房</b>宗门筑丹房，门人各添寿元；<b>长老闭关</b>时不再过问俗务。</div>
+        <div><b>日晕</b>日晕三环，观者悟性微增；<b>村中闹鬼</b>无祠庙镇着则人心惶惶——有庙自安。</div>
+        <div><b>筛选项</b>榜单多了「道途」下拉框，可与名字搜索叠加——只看剑修、只看儒生都行。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
