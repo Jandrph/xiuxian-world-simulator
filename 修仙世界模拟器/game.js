@@ -50848,6 +50848,21 @@ Object.assign(Macro.prototype, {
 const _yrZ14e = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ14e.call(this); this.yearTalisman(); };
 
+// ===== 名医施诊：一村无病 =====
+Object.assign(Sim.prototype, {
+  yearMedicCare() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || !v.medic || !r.chance(0.06)) continue;
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.life += 1;
+      this.medicCareN = (this.medicCareN || 0) + 1;
+      this.log(`${v.name}名医施诊，四乡排队候诊，一季下来村中竟无一人卧病`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ15a = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ15a.call(this); this.yearMedicCare(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
