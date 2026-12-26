@@ -48803,6 +48803,66 @@ ACHS.push(
   { id: 'school', g: '天地', n: '村中学塾', d: '村中开起一间学塾，书声琅琅', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].sim.schoolN || 0) > 0) }
 );
 
+// ---- 46w_macro_trial.js ----
+// ===== 宗门试炼：新入门弟子入山历练 =====
+Object.assign(Macro.prototype, {
+  yearTrial() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || !r.chance(0.1)) continue;
+      const young = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm <= 2);
+      if (young.length < 2) continue;
+      for (const c of young) { c.cult = Math.min(1, c.cult + 0.1); c.temper = Math.min(100, (c.temper || 50) + 2); }
+      this.trialN = (this.trialN || 0) + 1;
+      if (r.chance(0.25)) this.log(`${F.name}遣新入门弟子入山试炼，归来时人人带伤，却都长了几分见识`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrTrial = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrTrial.call(this); this.yearTrial(); };
+
+// ---- 46x_macro_battlefield.js ----
+// ===== 古战场：旧年血战之地，偶有人掘出遗物 =====
+Object.assign(Macro.prototype, {
+  yearBattlefield() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.05)) return;
+    const h = this.pickHex(x => (HTD[x.t].water || (x.pop || 0) < 20) ? 0 : 1) || r.pick(H);
+    const hi = h.i;
+    this.spawnTreasure(hi, r.int(2, 4));
+    let n = 0;
+    for (const c of this.chars) if (c.alive && !c.inLocal && this.nbNear(hi, 1).indexOf(c.loc) >= 0 && r.chance(0.3)) { c.cult = Math.min(1, c.cult + 0.08); c.temper = Math.min(100, (c.temper || 50) + 2); n++; }
+    this.battleN = (this.battleN || 0) + 1;
+    this.log(`旧年古战场为雨水冲开，${h.name}一带露出断戟残甲，${n ? n + '位修士' : '路人'}循迹而来，各有所得`, 2, hi);
+  },
+});
+const _yrBF = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrBF.call(this); this.yearBattlefield(); };
+
+ACHS.push(
+  { id: 'battlefield', g: '天地', n: '古战场遗物', d: '古战场为雨水冲开，露出遗物', ic: 'sword', ck: C => C.keys().some(k => (C.realms[k].macro.battleN || 0) > 0) }
+);
+
+// ---- 46y_sim_road.js ----
+// ===== 修桥铺路：村人集资，铺一条石板路 =====
+Object.assign(Sim.prototype, {
+  yearVillageRoad() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.road || (v.fame || 0) < 20 || !r.chance(0.05)) continue;
+      v.road = 1; v.fame = Math.min(100, (v.fame || 0) + 5);
+      this.roadN = (this.roadN || 0) + 1;
+      this.log(`${v.name}村人集资修桥铺路，一条石板路直通村外，往来行旅皆称其便`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrRoad = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrRoad.call(this); this.yearVillageRoad(); };
+
+ACHS.push(
+  { id: 'vroad', g: '天地', n: '修桥铺路', d: '村人集资铺成一条石板路', ic: 'path', ck: C => C.keys().some(k => (C.realms[k].sim.roadN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
