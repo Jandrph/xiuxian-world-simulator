@@ -49777,6 +49777,24 @@ Object.assign(Macro.prototype, {
 const _yrForbid = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrForbid.call(this); this.yearForbid(); };
 
+// ===== 魔门分洞：一宗分作诸洞 =====
+Object.assign(Macro.prototype, {
+  yearDong() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || F.align !== 3 || F.dong || !r.chance(0.05)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (mem.length < 6) continue;
+      F.dong = 1;
+      const nm = r.pick(['血','骨','阴','毒','幽','赤','噬','怨']);
+      this.dongN = (this.dongN || 0) + 1;
+      this.log(`${F.name}门内分立七洞，各洞主门下弟子自成一脉，血洞、${nm}洞相争不下`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrDong = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDong.call(this); this.yearDong(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
