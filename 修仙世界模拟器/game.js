@@ -48177,6 +48177,41 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 45x_ui_chronyear.js ----
+// ===== 编年史按年份筛：与关键字一起用的第二个筛子 =====
+const _macroChron1 = UI.prototype.macroChron;
+UI.prototype.macroChron = function (force) {
+  _macroChron1.call(this, force);
+  const tools = this.el.tools, body = this.el.body;
+  if (!tools || !body) return;
+  let inp = tools.querySelector('#chronY');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.id = 'chronY'; inp.type = 'number'; inp.placeholder = '年份'; inp.className = 'chip';
+    inp.style.cssText = 'width:66px;padding:2px 8px;border-radius:12px;margin-left:6px;font-size:12px';
+    inp.oninput = () => { this.chronY = inp.value; this.applyChronFilter(); };
+    tools.appendChild(inp);
+  }
+  inp.value = this.chronY || '';
+  this.applyChronFilter();
+};
+UI.prototype.applyChronFilter = function () {
+  const body = this.el && this.el.body; if (!body) return;
+  const q = (this.chronQ || '').trim(), y = (this.chronY || '').trim();
+  let n = 0;
+  body.querySelectorAll('.ev').forEach(el => {
+    const t = el.textContent || '';
+    const ok = (!q || t.indexOf(q) >= 0) && (!y || t.indexOf(y + '年') >= 0 || (el.querySelector('.t') && (el.querySelector('.t').textContent || '').indexOf(y + '年') === 0));
+    el.style.display = ok ? '' : 'none';
+    if (ok) n++;
+  });
+  let tip = body.querySelector('#chronCnt');
+  if (q || y) {
+    if (!tip) { tip = document.createElement('div'); tip.id = 'chronCnt'; tip.className = 'gp'; body.prepend(tip); }
+    tip.textContent = `筛选${q ? '「' + q + '」' : ''}${y ? (q ? '，' : '') + y + '年' : ''}：命中 ${n} 条`;
+  } else if (tip) tip.remove();
+};
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
