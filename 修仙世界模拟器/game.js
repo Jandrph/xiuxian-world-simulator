@@ -49850,6 +49850,26 @@ Object.assign(Macro.prototype, {
 const _yrZT = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZT.call(this); this.yearZhetu(); };
 
+// ===== 质子制度：两国各遣质子 =====
+Object.assign(Macro.prototype, {
+  yearZhizi() {
+    const r = this.rng;
+    const ks = this.factions.filter(F => F.alive && F.kind === 'kingdom');
+    for (const F of ks) {
+      if (!r.chance(0.04)) continue;
+      const other = ks.filter(O => O.id !== F.id && O.alive && ((F.rel || {})[O.id] || 0) > 10);
+      if (!other.length) continue;
+      const O = r.pick(other);
+      const kids = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm <= 2);
+      const c = kids.length ? r.pick(kids) : null;
+      this.zhiziN = (this.zhiziN || 0) + 1;
+      this.log(`${F.name}遣${c ? this.dn(c) : '宗室子弟'}入${O.name}为质，两国盟约稍固`, 1, O.cap, c, F.id);
+    }
+  },
+});
+const _yrZZ = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZZ.call(this); this.yearZhizi(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
