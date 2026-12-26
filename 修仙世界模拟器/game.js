@@ -48112,6 +48112,57 @@ ACHS.push(
   { id: 'yaoraid', g: '天地', n: '妖潮下山', d: '妖修结群下山，村落遭劫', ic: 'beast', ck: C => C.keys().some(k => (C.realms[k].macro.yaoRaidN || 0) > 0) }
 );
 
+// ---- 45v_macro_veinfeud.js ----
+// ===== 灵脉之争：为争一处灵脉，两方剑拔弩张 =====
+Object.assign(Macro.prototype, {
+  yearVeinFeud() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || !r.chance(0.15)) return;
+    for (const h of H) {
+      if (!(h.vein >= 1) || !h.owner) continue;
+      const A = this.fById.get(h.owner); if (!A || !A.alive) continue;
+      for (const j of (this.nb[h.i] || [])) {
+        const o = H[j]; if (!o || !o.owner || o.owner === h.owner) continue;
+        const B = this.fById.get(o.owner); if (!B || !B.alive) continue;
+        if (!r.chance(0.08)) continue;
+        if (A.rel && B.rel) { A.rel[B.id] = (A.rel[B.id] || 0) - 8; B.rel[A.id] = (B.rel[A.id] || 0) - 8; }
+        this.veinFeudN = (this.veinFeudN || 0) + 1;
+        this.log(`${A.name}与${B.name}为争${h.name}灵脉，两方剑拔弩张，几欲动武`, 2, h.i, null, A.id);
+        return;
+      }
+    }
+  },
+});
+const _yrVF = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrVF.call(this); this.yearVeinFeud(); };
+
+ACHS.push(
+  { id: 'veinfeud', g: '宗门', n: '灵脉之争', d: '两方势力为争一处灵脉剑拔弩张', ic: 'vein', ck: C => C.keys().some(k => (C.realms[k].macro.veinFeudN || 0) > 0) }
+);
+
+// ---- 45w_macro_defect.js ----
+// ===== 叛出师门：与宗门不合，一怒之下削籍而去 =====
+Object.assign(Macro.prototype, {
+  yearDefect() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || !c.fid || c.realm < 3 || !r.chance(0.004)) continue;
+      const F = this.fById.get(c.fid);
+      if (!F || !F.alive || F.leader === c.id) continue;
+      c.fid = 0; c.title = ''; c.post = 0;
+      this.defectN = (this.defectN || 0) + 1;
+      this.deed(c, '叛出' + F.name);
+      this.log(`${this.dn(c)}与${F.name}不合，一怒之下削籍而去，自此做个散修`, 2, c.loc, c, 0);
+    }
+  },
+});
+const _yrDefect = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDefect.call(this); this.yearDefect(); };
+
+ACHS.push(
+  { id: 'defect', g: '宗门', n: '叛出师门', d: '有弟子与宗门不合，削籍而去', ic: 'demon', ck: C => C.keys().some(k => (C.realms[k].macro.defectN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
