@@ -48380,6 +48380,27 @@ ACHS.push(
   { id: 'sacrifice', g: '天地', n: '郊祭天地', d: '王朝立坛祭天，四方来观', ic: 'temple', ck: C => C.keys().some(k => (C.realms[k].macro.sacrificeN || 0) > 0) }
 );
 
+// ---- 46f_sim_night.js ----
+// ===== 夜市：有了铺面的村子入夜不歇 =====
+Object.assign(Sim.prototype, {
+  yearNightMarket() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || !v.shopBuilt || !r.chance(0.1)) continue;
+      v.fame = Math.min(100, (v.fame || 0) + 2);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, u.comp + 1);
+      this.nightN = (this.nightN || 0) + 1;
+      if (r.chance(0.3)) this.log(`${v.name}入夜不歇，铺面挂起灯笼，夜市上人来人往直到三更`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrNight = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrNight.call(this); this.yearNightMarket(); };
+
+ACHS.push(
+  { id: 'night', g: '天地', n: '夜市灯火', d: '铺面开张的村子办起夜市', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].sim.nightN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
