@@ -48256,6 +48256,87 @@ Object.assign(Macro.prototype, {
 const _yrLast = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrLast.call(this); this.yearLastWord(); };
 
+// ---- 46a_macro_meet.js ----
+// ===== 江湖小聚：散修路上偶遇，煮酒论道 =====
+Object.assign(Macro.prototype, {
+  yearLooseMeet() {
+    const r = this.rng;
+    if (!r.chance(0.08)) return;
+    const byHex = new Map();
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.fid) continue;
+      if (!byHex.has(c.loc)) byHex.set(c.loc, []);
+      byHex.get(c.loc).push(c);
+    }
+    for (const [hi, arr] of byHex) {
+      if (arr.length < 2) continue;
+      const a = arr[0], b = arr[1];
+      a.cult = Math.min(1, a.cult + 0.05); b.cult = Math.min(1, b.cult + 0.05);
+      a.temper = Math.min(100, (a.temper || 50) + 2); b.temper = Math.min(100, (b.temper || 50) + 2);
+      this.looseMeetN = (this.looseMeetN || 0) + 1;
+      this.deed(a, '与' + b.name + '江湖小聚'); this.deed(b, '与' + a.name + '江湖小聚');
+      const h = this.hexes[hi];
+      this.log(`${this.dn(a)}与${this.dn(b)}于${h ? h.name : '野店'}偶遇，煮酒论道，各有所得`, 1, hi);
+      break;
+    }
+  },
+});
+const _yrLM = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrLM.call(this); this.yearLooseMeet(); };
+
+ACHS.push(
+  { id: 'loosemeet', g: '天地', n: '江湖小聚', d: '两位散修偶遇，煮酒论道', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.looseMeetN || 0) > 0) }
+);
+
+// ---- 46b_sim_vstele.js ----
+// ===== 村碑：村落立碑，记其名之由来 =====
+const VSTELE_TXT = [
+  '相传当年有位老者挑担至此，见山水形胜，遂结庐而居，后人以地名名村',
+  '据说此地曾有一株古树，花开如雪，过路之人皆驻足，村名由此而来',
+  '旧年有军屯于此，兵卒解甲归田，渐渐成了一处村落',
+  '先民避乱至此，见水土丰美，相约定居，村名取「安宁」之意',
+];
+Object.assign(Sim.prototype, {
+  yearVillageStele() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.stele || v.members.size < 8 || !r.chance(0.03)) continue;
+      v.stele = 1; v.fame = Math.min(100, (v.fame || 0) + 3);
+      this.steleN = (this.steleN || 0) + 1;
+      this.log(`${v.name}村中立起一块石碑，碑上刻着村名由来：${r.pick(VSTELE_TXT)}`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrVS = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrVS.call(this); this.yearVillageStele(); };
+
+ACHS.push(
+  { id: 'vstele', g: '天地', n: '立碑纪名', d: '村中立碑，记其村名之由来', ic: 'stele', ck: C => C.keys().some(k => (C.realms[k].sim.steleN || 0) > 0) }
+);
+
+// ---- 46c_macro_famine.js ----
+// ===== 开仓赈灾：国运昌隆之朝岁岁有余粮 =====
+Object.assign(Macro.prototype, {
+  yearFamine() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'kingdom' || (F.guoyun || 0) < 55 || !r.chance(0.08)) continue;
+      const hs = this.hexesOf(F);
+      let gain = 0;
+      for (const h of hs) { if (HTD[h.t].water) continue; h.pop = (h.pop || 0) * 1.02 + 3; gain++; }
+      if (!gain) continue;
+      this.famineN = (this.famineN || 0) + 1;
+      if (r.chance(0.4)) this.log(`${F.name}府库充盈，开仓赈济、减免赋税，治下${gain}处地方人人感念`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrFam = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrFam.call(this); this.yearFamine(); };
+
+ACHS.push(
+  { id: 'famine', g: '天地', n: '开仓赈灾', d: '富庶王朝开仓赈济、减免赋税', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].macro.famineN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
