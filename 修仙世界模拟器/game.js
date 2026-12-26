@@ -48623,6 +48623,50 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 46o_sim_pact.js ----
+// ===== 村中乡约：村人立约石刻，民风为之一变 =====
+Object.assign(Sim.prototype, {
+  yearVillagePact() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || !v.members.size || v.pact || !r.chance(0.03)) continue;
+      v.pact = 1; v.fame = Math.min(100, (v.fame || 0) + 4);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, u.comp + 2);
+      this.pactN = (this.pactN || 0) + 1;
+      this.log(`${v.name}村人立下乡约石刻：不得斗殴、不得盗田、有难同当。自此民风为之一变`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrPact = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrPact.call(this); this.yearVillagePact(); };
+
+ACHS.push(
+  { id: 'pact', g: '天地', n: '乡约石刻', d: '村人立下乡约，民风为之一变', ic: 'stele', ck: C => C.keys().some(k => (C.realms[k].sim.pactN || 0) > 0) }
+);
+
+// ---- 46p_macro_trade.js ----
+// ===== 商路互市：两家通商，各得其利 =====
+Object.assign(Macro.prototype, {
+  yearTrade() {
+    const r = this.rng;
+    const live = this.factions.filter(F => F.alive && F.kind !== 'rift');
+    if (live.length < 2 || !r.chance(0.12)) return;
+    const A = r.pick(live), B = r.pick(live.filter(F => F !== A));
+    if (!B || !A.rel || !B.rel) return;
+    if ((A.rel[B.id] || 0) < 0 || (A.wars && A.wars.has(B.id))) return;
+    A.stones = (A.stones || 0) + 8; B.stones = (B.stones || 0) + 8;
+    A.rel[B.id] = (A.rel[B.id] || 0) + 6; B.rel[A.id] = (B.rel[A.id] || 0) + 6;
+    this.tradeN = (this.tradeN || 0) + 1;
+    if (r.chance(0.4)) this.log(`${A.name}与${B.name}互开商路，灵石灵材往来不绝，两家皆得其利`, 1, A.cap, null, A.id);
+  },
+});
+const _yrTrade = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrTrade.call(this); this.yearTrade(); };
+
+ACHS.push(
+  { id: 'trade', g: '宗门', n: '商路互市', d: '两家势力互通商路，各得其利', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].macro.tradeN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
