@@ -49023,6 +49023,75 @@ ACHS.push(
   { id: 'expand', g: '宗门', n: '开疆辟土', d: '一方势力将邻近无主之地收入版图', ic: 'flag', ck: C => C.keys().some(k => (C.realms[k].macro.expandN || 0) > 0) }
 );
 
+// ---- 47f_macro_cave.js ----
+// ===== 洞府：择一处灵地开府而居 =====
+Object.assign(Macro.prototype, {
+  yearCave() {
+    const r = this.rng, H = this.hexes;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.cave || c.realm < 3 || !r.chance(0.01)) continue;
+      const h = H[c.loc];
+      if (!h || HTD[h.t].water) continue;
+      c.cave = h.i; c.cult = Math.min(1, c.cult + 0.05);
+      this.caveN = (this.caveN || 0) + 1;
+      this.deed(c, '于' + h.name + '开府而居');
+      if (r.chance(0.4)) this.log(`${this.dn(c)}于${h.name}择一处灵地开府而居，门额自题，自此潜心问道`, 1, h.i, c, c.fid);
+    }
+  },
+});
+const _yrCave = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrCave.call(this); this.yearCave(); };
+
+// ---- 47g_macro_demonize.js ----
+// ===== 堕入魔道：心志一散，此身已非 =====
+Object.assign(Macro.prototype, {
+  yearDemonize() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.align === 2 || c.align === 3 || !r.chance(0.002)) continue;
+      if ((c.temper || 50) > 30) continue;
+      if (c.path === 5 || c.path === 14) continue;      // 佛修儒修不入魔
+      c.align = 2;
+      if (typeof DEMON_ROBE !== 'undefined' && !c.fid) c.robe = DEMON_ROBE.slice();
+      c.temper = Math.min(100, (c.temper || 50) + 8);
+      this.demonizeN = (this.demonizeN || 0) + 1;
+      this.deed(c, '堕入魔道');
+      this.log(`${this.dn(c)}心志一散，堕入魔道，自此杀人夺宝如饮水——正邪两途，只在一念`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrDem = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDem.call(this); this.yearDemonize(); };
+
+ACHS.push(
+  { id: 'demonize', g: '天地', n: '一念入魔', d: '一位修士心志失守，堕入魔道', ic: 'demon', ck: C => C.keys().some(k => (C.realms[k].macro.demonizeN || 0) > 0) }
+);
+
+// ---- 47h_macro_reform.js ----
+// ===== 改邪归正：佛法感化，弃刀受戒 =====
+Object.assign(Macro.prototype, {
+  yearReform() {
+    const r = this.rng;
+    const holy = this.chars.filter(c => c.alive && !c.inLocal && c.race === 0 && (c.path === 5 || c.path === 14)).length;
+    if (!holy) return;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.align !== 2 || !r.chance(0.0025)) continue;
+      if ((c.temper || 50) < 60) continue;
+      c.align = 1;
+      if (typeof LOOSE_ROBE !== 'undefined') c.robe = LOOSE_ROBE.slice();
+      this.reformN = (this.reformN || 0) + 1;
+      this.deed(c, '受佛法感化，弃魔从正');
+      this.log(`${this.dn(c)}听讲三日，忽然掷刀于地，长跪不起——从此弃魔从正`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrRef = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRef.call(this); this.yearReform(); };
+
+ACHS.push(
+  { id: 'reform', g: '天地', n: '改邪归正', d: '一位魔修受感化弃魔从正', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.reformN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
