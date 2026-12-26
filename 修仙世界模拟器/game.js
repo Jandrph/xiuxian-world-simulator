@@ -48736,6 +48736,73 @@ ACHS.push(
   { id: 'petbaby', g: '天地', n: '灵兽幼崽', d: '御兽师捡到一只灵兽幼崽结契', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.petBabyN || 0) > 0) }
 );
 
+// ---- 46t_macro_chief.js ----
+// ===== 盟主：诸宗推举，共尊一家 =====
+Object.assign(Macro.prototype, {
+  yearChief() {
+    const r = this.rng;
+    const live = this.factions.filter(F => F.alive && F.kind === 'sect');
+    if (live.length < 3 || !r.chance(0.05)) return;
+    live.sort((a, b) => (b.level || 0) - (a.level || 0) || (b.fame || 0) - (a.fame || 0));
+    const F = live[0];
+    if (this.chiefId === F.id) return;
+    this.chiefId = F.id; this.chiefN = (this.chiefN || 0) + 1;
+    F.fame = Math.min(100, (F.fame || 0) + 5);
+    for (const o of live) if (o !== F && o.rel) { o.rel[F.id] = Math.min(80, (o.rel[F.id] || 0) + 10); }
+    this.log(`诸宗会于一处，共推${F.name}为盟主，此后一方有难、八方来援`, 3, F.cap, null, F.id);
+  },
+});
+const _yrChief = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrChief.call(this); this.yearChief(); };
+
+ACHS.push(
+  { id: 'chief', g: '宗门', n: '共推盟主', d: '诸宗共推一方为盟主', ic: 'flag', ck: C => C.keys().some(k => (C.realms[k].macro.chiefN || 0) > 0) }
+);
+
+// ---- 46u_sim_yaojiang.js ----
+// ===== 妖将：小世界里道行深的妖兽也成了气候 =====
+Object.assign(Sim.prototype, {
+  yearYaoJiang() {
+    const r = this.rng;
+    for (const u of this.units) {
+      if (!u.alive || u.race !== 1 || u.yaojiang || u.realm < 3 || !r.chance(0.02)) continue;
+      u.yaojiang = 1;
+      u.scale = (u.scale || 1) * 1.15;
+      this.yaojiangN = (this.yaojiangN || 0) + 1;
+      this.log(`${this.placeName(u.x, u.z)}山中有一头${SPECIES[u.sp].name}成了气候，此后再无人敢独自入山`, 2, u.x, u.z);
+    }
+  },
+});
+const _yrYJ = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrYJ.call(this); this.yearYaoJiang(); };
+
+ACHS.push(
+  { id: 'yaojiang', g: '天地', n: '妖兽成精', d: '一头道行深的妖兽成了气候', ic: 'beast', ck: C => C.keys().some(k => (C.realms[k].sim.yaojiangN || 0) > 0) }
+);
+
+// ---- 46v_sim_school.js ----
+// ===== 村中学堂：文教之家开起学塾 =====
+Object.assign(Sim.prototype, {
+  yearSchool() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.school || v.members.size < 10) continue;
+      const J = v.jobs || {};
+      if ((J.teach || 0) < 1 || !r.chance(0.06)) continue;
+      v.school = 1; v.fame = Math.min(100, (v.fame || 0) + 4);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0 && this.age(u) <= 16) u.comp = Math.min(100, u.comp + 5);
+      this.schoolN = (this.schoolN || 0) + 1;
+      this.log(`${v.name}村中开起一间学塾，琅琅书声从早到晚，村人皆以送子入学为荣`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrSchool = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrSchool.call(this); this.yearSchool(); };
+
+ACHS.push(
+  { id: 'school', g: '天地', n: '村中学塾', d: '村中开起一间学塾，书声琅琅', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].sim.schoolN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
