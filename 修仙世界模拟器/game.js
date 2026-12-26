@@ -49795,6 +49795,24 @@ Object.assign(Macro.prototype, {
 const _yrDong = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrDong.call(this); this.yearDong(); };
 
+// ===== 妖庭分族：按血脉分立诸部 =====
+Object.assign(Macro.prototype, {
+  yearTribeSplit() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'yao' || (F.level || 0) < 2 || F.tribes || !r.chance(0.05)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (mem.length < 5) continue;
+      F.tribes = 1;
+      const nm = r.pick(['狼','虎','蛇','狐','鹰','蛛','蛟']);
+      this.tribeSplitN = (this.tribeSplitN || 0) + 1;
+      this.log(`妖庭按血脉分立诸部：${nm}部与余部各有所归，兽王帐下自此不再一声令下`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrTribe = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrTribe.call(this); this.yearTribeSplit(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
