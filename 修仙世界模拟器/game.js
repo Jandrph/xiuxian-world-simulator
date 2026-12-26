@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34796,6 +34796,7 @@ Object.assign(UI.prototype, {
     if (i === 22) { body.innerHTML = this.guideV22(); body.scrollTop = 0; return; }
     if (i === 23) { body.innerHTML = this.guideV23(); body.scrollTop = 0; return; }
     if (i === 24) { body.innerHTML = this.guideV24(); body.scrollTop = 0; return; }
+    if (i === 25) { body.innerHTML = this.guideV25(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -48044,6 +48045,20 @@ Macro.prototype.yearly = function () { _yrTG.call(this); this.yearTreasureGuard(
 ACHS.push(
   { id: 'zpb', g: '宗门', n: '镇派之宝', d: '一方宗门供起一件镇派法宝', ic: 'treasure', ck: C => C.keys().some(k => (C.realms[k].macro.treasureN || 0) > 0) }
 );
+
+
+Object.assign(UI.prototype, {
+  guideV25() {
+    return `<h3 class="sec">逸闻与盟约</h3><p class="gp">江湖上流传的小事，与宗门之间的大事。</p>
+      <div class="flowlist">
+        <div><b>天地逸闻</b>每年约四成概率有一则小事件，编年史以【逸闻】起头：仙鹤衔书、古墓冲开、山火、渔人得珠、天外陨铁、老树开花、海市蜃楼、异兽出没、雷雨淬体、文人题壁、商队遇劫、路见不平、井水变甘、古碑现世、游方郎中。</div>
+        <div><b>歃血为盟</b>关系 ≥40 且未交战的两方势力会结盟，此后互不侵扰、一方有难另一方来援。</div>
+        <div><b>自创功法</b>境界 ≥4 的高人偶会观想有成，自创一门功法（二至五阶），悟性小增。</div>
+        <div><b>镇派之宝</b>底蕴深厚的宗门会寻得一件镇派法宝，声威随之大涨。</div>
+        <div><b>双修数值</b>道侣双修的修为加成已按玩家意愿还原为每岁 4%。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
