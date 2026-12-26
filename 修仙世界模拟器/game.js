@@ -50455,6 +50455,23 @@ Object.assign(Macro.prototype, {
 const _yrZ10a = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ10a.call(this); this.yearNightRaid(); };
 
+// ===== 炼尸：白僵渐成飞僵 =====
+Object.assign(Macro.prototype, {
+  yearLianShi() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 19 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.1);
+      this.lianShiN = (this.lianShiN || 0) + 1;
+      this.log(`${this.dn(c)}所炼之尸额上符纸无风自动，僵直的手指微微一屈——是白僵将成飞僵了`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ10b = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ10b.call(this); this.yearLianShi(); };
+
+ACHS.push({ id: 'lianzhi', g: '道途', n: '炼尸', d: '尸修所炼之尸渐成飞僵', ic: 'skull', ck: C => C.keys().some(k => (C.realms[k].macro.lianShiN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
