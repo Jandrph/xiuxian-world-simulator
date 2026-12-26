@@ -49990,6 +49990,23 @@ Object.assign(Macro.prototype, {
 const _yrTX = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrTX.call(this); this.yearToxin(); };
 
+// ===== 心魔：道心不稳，魔念乘隙 =====
+Object.assign(Macro.prototype, {
+  yearHeartDemon() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 4 || (c.temper || 50) > 40 || !r.chance(0.05)) continue;
+      c.cult = Math.max(0, c.cult - 0.1); c.temper = Math.max(0, (c.temper || 50) - 4);
+      this.heartDemonN = (this.heartDemonN || 0) + 1;
+      this.log(`${this.dn(c)}闭关入定时心魔陡生，眼前皆是旧日仇怨，好不容易才醒过神来`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrHD = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrHD.call(this); this.yearHeartDemon(); };
+
+ACHS.push({ id: 'xinmo', g: '修士', n: '心魔', d: '道心不稳者入定遇心魔', ic: 'demon', ck: C => C.keys().some(k => (C.realms[k].macro.heartDemonN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
