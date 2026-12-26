@@ -50814,6 +50814,21 @@ Macro.prototype.yearly = function () { _yrZ14c.call(this); this.yearFurnace(); }
 
 ACHS.push({ id: 'furnace', g: '宗门', n: '炼丹炸炉', d: '丹房一声闷响，一炉好丹成渣', ic: 'fire', ck: C => C.keys().some(k => (C.realms[k].macro.furnaceN || 0) > 0) });
 
+// ===== 炼器失败：法宝成了一块废铁 =====
+Object.assign(Macro.prototype, {
+  yearForge() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || (F.stones || 0) < 20 || !r.chance(0.04)) continue;
+      F.stones = Math.max(0, F.stones - 10);
+      this.forgeN = (this.forgeN || 0) + 1;
+      this.log(`${F.name}炼器堂连熬三月，开炉却只得一块废铁，长老气得三日不说话`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrZ14d = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ14d.call(this); this.yearForge(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
