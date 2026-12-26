@@ -50058,6 +50058,22 @@ Macro.prototype.yearly = function () { _yrKa.call(this); this.yearKarma(); };
 
 ACHS.push({ id: 'yinguo', g: '修士', n: '因果报应', d: '魔道修士终遭旧怨寻仇', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.karmaN || 0) > 0) });
 
+// ===== 大限将至：榻前话别 =====
+Object.assign(Macro.prototype, {
+  yearDeathbed() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 3 || !r.chance(0.02)) continue;
+      const heir = this.chars.find(o => o.alive && !o.inLocal && o.fid === c.fid && o.realm < c.realm);
+      if (heir) { heir.cult = Math.min(1, heir.cult + 0.05); heir.temper = Math.min(100, (heir.temper || 50) + 2); }
+      this.deathbedN = (this.deathbedN || 0) + 1;
+      this.log(`${this.dn(c)}自知大限将至，唤${heir ? this.dn(heir) : '弟子'}至榻前，只留下一句「守好山门」`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrDb = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDb.call(this); this.yearDeathbed(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
