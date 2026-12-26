@@ -50604,6 +50604,21 @@ Object.assign(Sim.prototype, {
 const _yrZ11e = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ11e.call(this); this.yearArena(); };
 
+// ===== 渔村船庄：船坞落成，渔舟往来 =====
+Object.assign(Sim.prototype, {
+  yearDock() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.dock || v.members.size < 9 || !r.chance(0.04)) continue;
+      v.dock = 1; v.fame = Math.min(100, (v.fame || 0) + 3);
+      this.dockN = (this.dockN || 0) + 1;
+      this.log(`${v.name}村口修起船坞，渔舟早出晚归，船板上的鱼鳞晒得发白`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ12a = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ12a.call(this); this.yearDock(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
