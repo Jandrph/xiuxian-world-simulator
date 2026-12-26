@@ -50261,6 +50261,24 @@ Object.assign(Macro.prototype, {
 const _yrWX = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrWX.call(this); this.yearWuxing(); };
 
+// ===== 人兽同修：契定生死 =====
+Object.assign(Macro.prototype, {
+  yearPetBond() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 4 || !c.pet || !r.chance(0.04)) continue;
+      const p = c.pet;
+      const nm = p.n || '灵兽';
+      c.cult = Math.min(1, c.cult + 0.08);
+      if (typeof p.cult === 'number') p.cult = Math.min(1, p.cult + 0.08);
+      this.petBondN = (this.petBondN || 0) + 1;
+      this.log(`${this.dn(c)}与灵兽「${nm}」并肩吐纳，人兽气机相连，同进同退`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrPBd = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPBd.call(this); this.yearPetBond(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
