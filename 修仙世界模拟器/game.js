@@ -50313,6 +50313,23 @@ Object.assign(Macro.prototype, {
 const _yrDv8 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrDv8.call(this); this.yearDevour(); };
 
+// ===== 血脉返祖：妖修听见远古的呼号 =====
+Object.assign(Macro.prototype, {
+  yearBloodBack() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || (c.race !== 2 && c.path !== 7) || c.realm < 2 || !r.chance(0.025)) continue;
+      c.cult = Math.min(1, c.cult + 0.15); c.temper = Math.min(100, (c.temper || 50) + 3);
+      this.bloodBackN = (this.bloodBackN || 0) + 1;
+      this.log(`${this.dn(c)}血月之下忽然长啸不止，血脉深处传来远古的呼号——返祖了`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrBB8 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrBB8.call(this); this.yearBloodBack(); };
+
+ACHS.push({ id: 'fanzu', g: '道途', n: '血脉返祖', d: '妖修血脉返祖，长啸不止', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.bloodBackN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
