@@ -50927,6 +50927,25 @@ Object.assign(Macro.prototype, {
 const _yrZ15e = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ15e.call(this); this.yearRareMat(); };
 
+// ===== 街头斗殴：一言不合就动手 =====
+Object.assign(Macro.prototype, {
+  yearQuarrel() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.03)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm >= 1 && c.realm <= 3);
+      if (mem.length < 2) continue;
+      const a = r.pick(mem), b = r.pick(mem);
+      if (a.id === b.id) continue;
+      a.temper = Math.max(0, (a.temper || 50) - 2); b.temper = Math.max(0, (b.temper || 50) - 2);
+      this.quarrelN = (this.quarrelN || 0) + 1;
+      this.log(`${F.name}山门口，${this.dn(a)}与${this.dn(b)}因一句闲话动了手，被执事各罚三月扫地`, 1, a.loc, a, F.id);
+    }
+  },
+});
+const _yrZ16a = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ16a.call(this); this.yearQuarrel(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
