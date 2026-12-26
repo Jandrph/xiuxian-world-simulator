@@ -48212,6 +48212,50 @@ UI.prototype.applyChronFilter = function () {
   } else if (tip) tip.remove();
 };
 
+// ---- 45y_macro_petdie.js ----
+// ===== 灵兽战死：灵兽随主历险，亦有一去不返时 =====
+Object.assign(Macro.prototype, {
+  yearPetDie() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || !c.pet || !r.chance(0.01)) continue;
+      const p = c.pet, nm = p.n || SPECIES[p.sp].name;
+      c.pet = null;
+      this.petDieN = (this.petDieN || 0) + 1;
+      this.deed(c, '灵兽' + nm + '战死');
+      this.log(`${this.dn(c)}的灵兽「${nm}」为护主与妖兽相搏，力战而亡，${c.name}立碑葬之于山前`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrPetDie = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPetDie.call(this); this.yearPetDie(); };
+
+ACHS.push(
+  { id: 'petdie', g: '天地', n: '灵兽战死', d: '灵兽为护主力战而亡', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.petDieN || 0) > 0) }
+);
+
+// ---- 45z_macro_lastword.js ----
+// ===== 大限将至：自知大去不远，各自安排后事 =====
+Object.assign(Macro.prototype, {
+  yearLastWord() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.realm < 2 || c.lastSeen) continue;
+      if (c.life - this.age(c) > 3 || !r.chance(0.3)) continue;
+      c.lastSeen = 1;
+      this.lastWordN = (this.lastWordN || 0) + 1;
+      const F = c.fid ? this.fById.get(c.fid) : null;
+      const txt = r.chance(0.5)
+        ? `${this.dn(c)}自觉大限将至，闭门谢客，将随身法器分赠后辈`
+        : `${this.dn(c)}夜观星象，自知时日无多，独坐山巅三日不语`;
+      this.deed(c, '自知大限将至');
+      this.log(`${txt}${F ? '，' + F.name + '门人皆来问安' : ''}`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrLast = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrLast.call(this); this.yearLastWord(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
