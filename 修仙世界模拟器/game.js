@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34803,6 +34803,7 @@ Object.assign(UI.prototype, {
     if (i === 29) { body.innerHTML = this.guideV29(); body.scrollTop = 0; return; }
     if (i === 30) { body.innerHTML = this.guideV30(); body.scrollTop = 0; return; }
     if (i === 31) { body.innerHTML = this.guideV31(); body.scrollTop = 0; return; }
+    if (i === 32) { body.innerHTML = this.guideV32(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -51000,6 +51001,21 @@ Object.assign(Macro.prototype, {
 });
 const _yrZ16d = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ16d.call(this); this.yearFog(); };
+
+
+Object.assign(UI.prototype, {
+  guideV32() {
+    return `<h3 class="sec">百艺与村社</h3><p class="gp">宗门有百工，乡野有百事，天时有百变。</p>
+      <div class="flowlist">
+        <div><b>宗门百工</b>大比、下山历练、藏经阁夜读、传功堂、功德碑、山门三试、禁地、灵田灵草、丹房炸炉、炼器、制符、代办拍卖、库房失窃。</div>
+        <div><b>宗门世故</b>魔门分洞、妖庭分族、世家联姻、两国互质、旧怨生檄。</div>
+        <div><b>修士际遇</b>走火入魔、道基损伤、丹毒、心魔、夺舍、转世重来、因果报应、大限话别、化凡归隐、渡劫护法、尸解、飞升遗训、斗法伤势、同门情谊、天榜换榜。</div>
+        <div><b>道途各显</b>剑冢认主、刀意入魔、雷池炼体、五行合术、人兽同修、佛前度化、吞噬夺道、血脉返祖、琴音护心、阴魂随行、蛊转、书院、观星台、天机预言、落笔成真、影修夜袭、炼尸、戍边、冲阵、偃术。</div>
+        <div><b>村社百事</b>互市、义仓、打井、村塾、擂台、船坞、猎户、添屋、名医施诊、打更、县衙理讼、铁匠铺、庙会、龙舟、灯会、壁画。</div>
+        <div><b>天时之变</b>星陨之夜、血月之夜、大雾弥天。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
