@@ -49833,6 +49833,23 @@ Object.assign(Macro.prototype, {
 const _yrLY = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrLY.call(this); this.yearLianYin(); };
 
+// ===== 宗门择徒：山门外三试 =====
+Object.assign(Macro.prototype, {
+  yearZhetu() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.06)) continue;
+      const mem = this.charsOf(F).length;
+      if (mem < 3 || mem > 14) continue;
+      const c = this.mkChar({ realm: 1, align: F.align, race: F.kind === 'yao' ? 2 : 0, fid: F.id, loc: F.cap, title: '弟子' });
+      this.zhetuN = (this.zhetuN || 0) + 1;
+      this.log(`${F.name}山门外开三试，数百少年应试，${c.name}过关入门，叩首拜师`, 1, F.cap, c, F.id);
+    }
+  },
+});
+const _yrZT = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZT.call(this); this.yearZhetu(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
