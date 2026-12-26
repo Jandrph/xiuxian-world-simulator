@@ -49813,6 +49813,26 @@ Object.assign(Macro.prototype, {
 const _yrTribe = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrTribe.call(this); this.yearTribeSplit(); };
 
+// ===== 世家联姻：两姓结为姻亲 =====
+Object.assign(Macro.prototype, {
+  yearLianYin() {
+    const r = this.rng;
+    const cl = this.factions.filter(F => F.alive && F.kind === 'clan');
+    for (const F of cl) {
+      if (!r.chance(0.04)) continue;
+      const other = cl.filter(O => O.id !== F.id && O.alive && (F.rel ? (F.rel[O.id] || 0) > -20 : true));
+      if (!other.length) continue;
+      const O = r.pick(other);
+      try { F.rel[O.id] = (F.rel[O.id] || 0) + 8; O.rel[F.id] = (O.rel[F.id] || 0) + 8; } catch (e) {}
+      F.fame = Math.min(100, (F.fame || 0) + 2);
+      this.lianYinN = (this.lianYinN || 0) + 1;
+      this.log(`${F.name}与${O.name}缔姻，红烛三日，两姓自此互为奥援`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrLY = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrLY.call(this); this.yearLianYin(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
