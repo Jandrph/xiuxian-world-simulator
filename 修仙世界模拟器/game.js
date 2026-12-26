@@ -49092,6 +49092,77 @@ ACHS.push(
   { id: 'reform', g: '天地', n: '改邪归正', d: '一位魔修受感化弃魔从正', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.reformN || 0) > 0) }
 );
 
+// ---- 47i_macro_smith.js ----
+// ===== 铸剑堂：宗门开炉炼器，新成一宝 =====
+Object.assign(Macro.prototype, {
+  yearSmith() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || F.smith || (F.level || 0) < 2 || !r.chance(0.06)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (!mem.length) continue;
+      F.smith = 1;
+      const c = r.pick(mem), g = r.int(2, 4);
+      const tr = genTreasure(r, g);
+      if (!c.trea || c.trea.grade < g) c.trea = tr;
+      F.fame = Math.min(100, (F.fame || 0) + 2);
+      this.smithN = (this.smithN || 0) + 1;
+      this.log(`${F.name}筑起铸剑堂，炉火三日不熄——新炼成${TREA_GRADE[g]}「${tr.name}」，归${c.name}执掌`, 2, F.cap, c, F.id);
+    }
+  },
+});
+const _yrSmith = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSmith.call(this); this.yearSmith(); };
+
+ACHS.push(
+  { id: 'smith', g: '宗门', n: '铸剑堂开炉', d: '宗门筑起铸剑堂，新炼成一宝', ic: 'sword', ck: C => C.keys().some(k => (C.realms[k].macro.smithN || 0) > 0) }
+);
+
+// ---- 47j_macro_ceremony.js ----
+// ===== 晋升大典：宗门为真传弟子设宴赐服 =====
+Object.assign(Macro.prototype, {
+  yearCeremony() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || (F.level || 0) < 2 || !r.chance(0.06)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm >= 2 && c.post < 2);
+      if (!mem.length) continue;
+      const c = r.pick(mem);
+      c.post = 2; c.cult = Math.min(1, c.cult + 0.1);
+      this.deed(c, '晋升真传弟子');
+      this.ceremonyN = (this.ceremonyN || 0) + 1;
+      if (r.chance(0.5)) this.log(`${F.name}为${this.dn(c)}设晋升大典，赐道服、授真传，同门数百人观礼`, 2, F.cap, c, F.id);
+    }
+  },
+});
+const _yrCer = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrCer.call(this); this.yearCeremony(); };
+
+// ---- 47k_sim_wedding.js ----
+// ===== 村中喜事：凡人成亲，添丁进口 =====
+Object.assign(Sim.prototype, {
+  yearWedding() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.members.size < 8 || !r.chance(0.08)) continue;
+      const mortals = [...v.members].filter(u => u.alive && u.race === 0 && u.realm === 0 && this.age(u) >= 16 && this.age(u) <= 40);
+      if (mortals.length < 2) continue;
+      const a = r.pick(mortals);
+      const b = mortals.find(u => u.id !== a.id && u.sex !== a.sex);
+      if (!b) continue;
+      v.fame = Math.min(100, (v.fame || 0) + 1);
+      this.weddingN = (this.weddingN || 0) + 1;
+      if (r.chance(0.25)) this.log(`${v.name}${a.name}与${b.name}成亲，村人凑钱摆了流水席，热闹了一整日`, 1, v.x, v.z, a);
+    }
+  },
+});
+const _yrWed = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrWed.call(this); this.yearWedding(); };
+
+ACHS.push(
+  { id: 'wedding', g: '天地', n: '村中喜事', d: '村中凡人造喜，摆了几桌酒', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].sim.weddingN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
