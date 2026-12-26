@@ -50440,6 +50440,21 @@ Macro.prototype.yearly = function () { _yrZ9e.call(this); this.yearHuaZhen(); };
 
 ACHS.push({ id: 'huazhen', g: '道途', n: '落笔成真', d: '画修笔下之物竟自走出', ic: 'brush', ck: C => C.keys().some(k => (C.realms[k].macro.huaZhenN || 0) > 0) });
 
+// ===== 影修夜袭：月黑风高 =====
+Object.assign(Macro.prototype, {
+  yearNightRaid() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 18 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.1);
+      this.nightRaidN = (this.nightRaidN || 0) + 1;
+      this.log(`夜半三更，${this.dn(c)}一身黑衣掠墙而过，事毕无痕，只余一地残灯`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ10a = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ10a.call(this); this.yearNightRaid(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
