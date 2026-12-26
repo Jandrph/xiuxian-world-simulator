@@ -50423,6 +50423,23 @@ Macro.prototype.yearly = function () { _yrZ9d.call(this); this.yearProphecy(); }
 
 ACHS.push({ id: 'prophecy', g: '道途', n: '天机预言', d: '天机师夜观星象，掐指一算', ic: 'star', ck: C => C.keys().some(k => (C.realms[k].macro.prophecyN || 0) > 0) });
 
+// ===== 落笔成真：画中物竟自走出 =====
+Object.assign(Macro.prototype, {
+  yearHuaZhen() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 17 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.1);
+      this.huaZhenN = (this.huaZhenN || 0) + 1;
+      this.log(`${this.dn(c)}画了一尾鲤，泼墨处水光一动，那鱼竟自纸上摆尾游入池中`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ9e = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ9e.call(this); this.yearHuaZhen(); };
+
+ACHS.push({ id: 'huazhen', g: '道途', n: '落笔成真', d: '画修笔下之物竟自走出', ic: 'brush', ck: C => C.keys().some(k => (C.realms[k].macro.huaZhenN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
