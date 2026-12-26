@@ -50487,6 +50487,21 @@ Object.assign(Macro.prototype, {
 const _yrZ10c = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ10c.call(this); this.yearBian(); };
 
+// ===== 枪修冲阵：一骑当先 =====
+Object.assign(Macro.prototype, {
+  yearSpear() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 9 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.1);
+      this.spearN = (this.spearN || 0) + 1;
+      this.log(`${this.dn(c)}单枪冲阵，枪尖连点三人，回身一抖，枪缨滴血未沾`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ10d = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ10d.call(this); this.yearSpear(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
