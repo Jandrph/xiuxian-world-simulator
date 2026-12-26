@@ -50199,6 +50199,23 @@ Object.assign(Macro.prototype, {
 const _yrRC = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrRC.call(this); this.yearRankChange(); };
 
+// ===== 剑冢认主：古剑自鸣 =====
+Object.assign(Macro.prototype, {
+  yearSwordTomb() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 1 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.12); c.temper = Math.min(100, (c.temper || 50) + 2);
+      this.swordTombN = (this.swordTombN || 0) + 1;
+      this.log(`${this.dn(c)}误入山中剑冢，万剑齐鸣，一柄古剑自行出鞘落入其手——是认主了`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrST = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrST.call(this); this.yearSwordTomb(); };
+
+ACHS.push({ id: 'jianzhong', g: '道途', n: '剑冢认主', d: '剑修入剑冢，古剑自鸣认主', ic: 'sword', ck: C => C.keys().some(k => (C.realms[k].macro.swordTombN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
