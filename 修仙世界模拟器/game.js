@@ -49386,6 +49386,91 @@ ACHS.push(
   { id: 'mind', g: '天地', n: '行住坐卧皆有悟', d: '有修士在日常中忽然有得', ic: 'enlighten', ck: C => C.keys().some(k => (C.realms[k].macro.mindN || 0) > 0) }
 );
 
+// ---- 47t_ui_rankscreen.js ----
+// ===== 榜单道途筛选：只看某一门的修士 =====
+const _macroRank1 = UI.prototype.macroRank;
+UI.prototype.macroRank = function () {
+  _macroRank1.call(this);
+  const tools = this.el.tools, body = this.el.body;
+  if (!tools || !body) return;
+  let sel = tools.querySelector('#rankPath');
+  if (!sel) {
+    sel = document.createElement('select');
+    sel.id = 'rankPath'; sel.className = 'chip';
+    sel.style.cssText = 'padding:2px 6px;border-radius:12px;margin-left:6px;font-size:12px';
+    let html = '<option value="0">道途</option>';
+    if (typeof PATHS !== 'undefined') for (let i = 1; i < PATHS.length; i++) if (PATHS[i]) html += `<option value="${i}">${PATHS[i].n}</option>`;
+    sel.innerHTML = html;
+    sel.onchange = () => { this.rankPath = +sel.value || 0; this.applyRankFilter(); };
+    tools.appendChild(sel);
+  }
+  sel.value = String(this.rankPath || 0);
+  this.applyRankFilter();
+};
+const _applyRankFilter0 = UI.prototype.applyRankFilter;
+UI.prototype.applyRankFilter = function () {
+  const body = this.el && this.el.body; if (!body) return;
+  const q = (this.rankQ || '').trim(), pf = this.rankPath || 0;
+  const M = this.g && this.g.macro;
+  body.querySelectorAll('.row, .sect-card').forEach(el => {
+    let ok = !q || (el.textContent || '').indexOf(q) >= 0;
+    if (ok && pf && M && el.classList.contains('row')) {
+      const id = +el.dataset.cid;
+      const c = M.cById ? M.cById.get(id) : null;
+      ok = !!(c && c.path === pf);
+    }
+    el.style.display = ok ? '' : 'none';
+  });
+};
+
+// ---- 47u_sim_brawl.js ----
+// ===== 村中械斗：一时气起，闹出人命 =====
+Object.assign(Sim.prototype, {
+  yearBrawl() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.pact || v.members.size < 10 || !r.chance(0.03)) continue;
+      const ms = [...v.members].filter(u => u.alive && u.race === 0 && u.realm === 0);
+      if (ms.length < 4) continue;
+      const a = r.pick(ms);
+      const job = ((v.jobs || {}).guard || 0) >= 2;
+      this.brawlN = (this.brawlN || 0) + 1;
+      if (!job && r.chance(0.4)) {
+        this.kill(a, '为村中械斗误伤致死', null);
+        this.log(`${v.name}两户人家因水口起争执，一言不合动了手，${a.name}竟被误伤致死`, 2, v.x, v.z, a);
+      } else {
+        a.comp = Math.max(0, a.comp - 1);
+        if (r.chance(0.3)) this.log(`${v.name}两户人家因水口起争执，动了扁担扁担，终被里正喝止`, 1, v.x, v.z);
+      }
+    }
+  },
+});
+const _yrBrawl = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrBrawl.call(this); this.yearBrawl(); };
+
+ACHS.push(
+  { id: 'brawl', g: '天地', n: '村中械斗', d: '村里两户人家动了手', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].sim.brawlN || 0) > 0) }
+);
+
+// ---- 47v_macro_visit.js ----
+// ===== 他宗来客：远处宗门遣人上门拜访 =====
+Object.assign(Macro.prototype, {
+  yearVisit() {
+    const r = this.rng;
+    const live = this.factions.filter(F => F.alive && F.kind !== 'rift');
+    if (live.length < 2 || !r.chance(0.1)) return;
+    const A = r.pick(live), B = r.pick(live.filter(F => F !== A));
+    if (!B || !A.rel || !B.rel || (A.rel[B.id] || 0) < 0) return;
+    A.rel[B.id] = (A.rel[B.id] || 0) + 5; B.rel[A.id] = (B.rel[A.id] || 0) + 5;
+    const a = this.charsOf(A).filter(c => c.alive && !c.inLocal);
+    const c = a.length ? r.pick(a) : null;
+    this.visitN = (this.visitN || 0) + 1;
+    if (r.chance(0.35)) this.log(`${B.name}遣${c ? this.dn(c) : '一位长老'}登门拜访${A.name}，两家叙礼三日，皆称受益`, 1, A.cap, c, A.id);
+  },
+});
+const _yrVisit = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrVisit.call(this); this.yearVisit(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
