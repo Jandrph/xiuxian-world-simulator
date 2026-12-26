@@ -50216,6 +50216,21 @@ Macro.prototype.yearly = function () { _yrST.call(this); this.yearSwordTomb(); }
 
 ACHS.push({ id: 'jianzhong', g: '道途', n: '剑冢认主', d: '剑修入剑冢，古剑自鸣认主', ic: 'sword', ck: C => C.keys().some(k => (C.realms[k].macro.swordTombN || 0) > 0) });
 
+// ===== 刀意入魔：一刀劈不开心头火 =====
+Object.assign(Macro.prototype, {
+  yearDaoMo() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 8 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.13); c.temper = Math.max(0, (c.temper || 50) - 5);
+      this.daoMoN = (this.daoMoN || 0) + 1;
+      this.log(`${this.dn(c)}练刀至夜半，忽觉刀意反噬，双目尽赤，一刀劈碎半面石壁`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrDM = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDM.call(this); this.yearDaoMo(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
