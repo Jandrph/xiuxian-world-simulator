@@ -50879,6 +50879,21 @@ Object.assign(Macro.prototype, {
 const _yrZ15b = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ15b.call(this); this.yearDivine(); };
 
+// ===== 村中壁画：丹青画上墙 =====
+Object.assign(Sim.prototype, {
+  yearMural() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.mural || v.members.size < 10 || !r.chance(0.03)) continue;
+      v.mural = 1; v.fame = Math.min(100, (v.fame || 0) + 2);
+      this.muralN = (this.muralN || 0) + 1;
+      this.log(`${v.name}戏台墙上画了二十四孝，画匠画了整整一月，红绿颜色经年不褪`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ15c = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ15c.call(this); this.yearMural(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
