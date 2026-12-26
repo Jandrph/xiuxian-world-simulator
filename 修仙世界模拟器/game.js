@@ -50231,6 +50231,21 @@ Object.assign(Macro.prototype, {
 const _yrDM = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrDM.call(this); this.yearDaoMo(); };
 
+// ===== 雷池炼体：以雷霆淬骨 =====
+Object.assign(Macro.prototype, {
+  yearLeichi() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 3 || c.realm < 2 || !r.chance(0.025)) continue;
+      c.cult = Math.min(1, c.cult + 0.15); c.temper = Math.min(100, (c.temper || 50) + 2);
+      this.leichiN = (this.leichiN || 0) + 1;
+      this.log(`${this.dn(c)}立身雷池之中，任霹雳加身三个时辰——皮开肉绽，骨头却更硬了`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrLC = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrLC.call(this); this.yearLeichi(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
