@@ -49699,6 +49699,25 @@ Object.assign(Macro.prototype, {
 const _yrTravel = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrTravel.call(this); this.yearTravel(); };
 
+// ===== 藏经阁夜读：灯下抄经 =====
+Object.assign(Macro.prototype, {
+  yearLib() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || (F.level || 0) < 2 || !r.chance(0.04)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm <= 4);
+      if (mem.length < 3) continue;
+      let n = 0;
+      for (const c of mem) if (r.chance(0.35)) { c.cult = Math.min(1, c.cult + 0.05); c.temper = Math.min(100, (c.temper || 50) + 1); n++; }
+      if (!n) continue;
+      this.libN = (this.libN || 0) + 1;
+      this.log(`${F.name}藏经阁彻夜灯火，${n}名弟子伏案抄经，墨香混着檀香`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrLib = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrLib.call(this); this.yearLib(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
