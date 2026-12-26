@@ -50180,6 +50180,25 @@ Object.assign(Macro.prototype, {
 const _yrSX = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrSX.call(this); this.yearShixiong(); };
 
+// ===== 天榜换榜：榜首更易 =====
+Object.assign(Macro.prototype, {
+  yearRankChange() {
+    const r = this.rng;
+    if (!r.chance(0.15)) return;
+    let top = null;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 4) continue;
+      if (!top || c.cult > top.cult) top = c;
+    }
+    if (!top || top.id === this.topCharId) return;
+    this.topCharId = top.id;
+    this.rankChangeN = (this.rankChangeN || 0) + 1;
+    this.log(`天榜换人：${this.dn(top)}登顶，四方修士议论纷纷`, 2, top.loc, top, top.fid);
+  },
+});
+const _yrRC = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRC.call(this); this.yearRankChange(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
