@@ -49905,6 +49905,21 @@ Object.assign(Macro.prototype, {
 const _yrSteal = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrSteal.call(this); this.yearSteal(); };
 
+// ===== 灵田开垦：宗门后山辟出灵田 =====
+Object.assign(Macro.prototype, {
+  yearLingtian() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || F.lingtian || !r.chance(0.04)) continue;
+      F.lingtian = 1; F.stones = (F.stones || 0) + 15;
+      this.lingtianN = (this.lingtianN || 0) + 1;
+      this.log(`${F.name}后山辟出十亩灵田，引灵泉灌溉，一年两熟，宗门库藏渐丰`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrLT = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrLT.call(this); this.yearLingtian(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
