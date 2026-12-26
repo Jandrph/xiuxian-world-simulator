@@ -50107,6 +50107,21 @@ Object.assign(Macro.prototype, {
 const _yrGT = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrGT.call(this); this.yearGuardTrib(); };
 
+// ===== 尸解仙：兵解而不死 =====
+Object.assign(Macro.prototype, {
+  yearShijie() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 5 || !r.chance(0.015)) continue;
+      c.temper = Math.min(100, (c.temper || 50) + 3);
+      this.shijieN = (this.shijieN || 0) + 1;
+      this.log(`${this.dn(c)}于山中兵解，只留一袭旧衣在石上——世人说他成了尸解仙`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrSJ = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSJ.call(this); this.yearShijie(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
