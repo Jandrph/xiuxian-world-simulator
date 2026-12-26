@@ -48337,6 +48337,49 @@ ACHS.push(
   { id: 'famine', g: '天地', n: '开仓赈灾', d: '富庶王朝开仓赈济、减免赋税', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].macro.famineN || 0) > 0) }
 );
 
+// ---- 46d_sim_herb.js ----
+// ===== 药圃：村外开出几畦药圃，孩童也识得几味 =====
+Object.assign(Sim.prototype, {
+  yearHerb() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.herb || !r.chance(0.04)) continue;
+      const qi = this.world.qiXZ ? this.world.qiXZ(v.x, v.z) : 1;
+      if (qi < 1.1) continue;
+      v.herb = 1; v.fame = Math.min(100, (v.fame || 0) + 3);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, u.comp + 2);
+      this.herbN = (this.herbN || 0) + 1;
+      this.log(`${v.name}村外开出几畦药圃，种些寻常草药，村里孩童也跟着识得几味`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrHerb = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrHerb.call(this); this.yearHerb(); };
+
+ACHS.push(
+  { id: 'herbplot', g: '天地', n: '村外药圃', d: '村外开出几畦药圃，村人识得药性', ic: 'herb', ck: C => C.keys().some(k => (C.realms[k].sim.herbN || 0) > 0) }
+);
+
+// ---- 46e_macro_sacrifice.js ----
+// ===== 郊祭天地：王朝立坛告庙，四方来观 =====
+Object.assign(Macro.prototype, {
+  yearSacrifice() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'kingdom' || !r.chance(0.05)) continue;
+      F.fame = Math.min(100, (F.fame || 0) + 2); F.shrine = 1;
+      this.sacrificeN = (this.sacrificeN || 0) + 1;
+      this.log(`${F.name}郊祭天地，立坛告庙，四方来观，国中民心大安`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrSac = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSac.call(this); this.yearSacrifice(); };
+
+ACHS.push(
+  { id: 'sacrifice', g: '天地', n: '郊祭天地', d: '王朝立坛祭天，四方来观', ic: 'temple', ck: C => C.keys().some(k => (C.realms[k].macro.sacrificeN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
