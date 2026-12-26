@@ -49920,6 +49920,21 @@ Object.assign(Macro.prototype, {
 const _yrLT = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrLT.call(this); this.yearLingtian(); };
 
+// ===== 拍卖承办：一方主持万宝大会 =====
+Object.assign(Macro.prototype, {
+  yearAuctionHost() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || (F.level || 0) < 2 || !r.chance(0.03)) continue;
+      F.stones = (F.stones || 0) + 20; F.fame = Math.min(100, (F.fame || 0) + 3);
+      this.auctionHostN = (this.auctionHostN || 0) + 1;
+      this.log(`${F.name}替四方承办拍卖大会，抽成分文不少，山门车马塞道`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrAH = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrAH.call(this); this.yearAuctionHost(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
