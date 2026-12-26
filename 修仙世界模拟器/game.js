@@ -48558,6 +48558,53 @@ ACHS.push(
   { id: 'guest', g: '天地', n: '村中来客', d: '行脚之人过村，留下些故事', ic: 'pop', ck: C => C.keys().some(k => (C.realms[k].sim.guestN || 0) > 0) }
 );
 
+// ---- 46m_sim_beastmig.js ----
+// ===== 妖兽迁徙：林中兽群换了地方 =====
+Object.assign(Sim.prototype, {
+  yearBeastMigrate() {
+    const r = this.rng;
+    const beasts = this.units.filter(u => u.alive && u.race === 1 && !u.boss && !u.jiang && !u.owner);
+    if (beasts.length < 6 || !r.chance(0.1)) return;
+    const b = r.pick(beasts);
+    const a = r.next() * TAU, d = r.range(6, 16);
+    const x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d;
+    if (!this.world || this.world.waterAt(x, z)) return;
+    b.x = b.tx = x; b.z = b.tz = z;
+    this.beastMigN = (this.beastMigN || 0) + 1;
+    if (r.chance(0.25)) this.log(`${this.placeName(x, z)}一带林中妖兽成群迁徙，猎户皆避道而行`, 1, x, z);
+  },
+});
+const _yrBM = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrBM.call(this); this.yearBeastMigrate(); };
+
+ACHS.push(
+  { id: 'beastmig', g: '天地', n: '妖兽迁徙', d: '林中妖兽成群迁徙，换了地方', ic: 'beast', ck: C => C.keys().some(k => (C.realms[k].sim.beastMigN || 0) > 0) }
+);
+
+// ---- 46n_macro_heir.js ----
+// ===== 储位之争：王朝立储，国朝上下各有心思 =====
+Object.assign(Macro.prototype, {
+  yearHeir() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'kingdom' || !r.chance(0.06)) continue;
+      if (this.tick - (F.heirT || 0) < TPY * 30) continue;
+      F.heirT = this.tick;
+      const names = ['长子', '次子', '三子', '嫡孙', '皇弟'];
+      F.heirName = r.pick(names);
+      F.fame = Math.min(100, (F.fame || 0) + 1);
+      this.heirN = (this.heirN || 0) + 1;
+      this.log(`${F.name}昭告天下立${F.heirName}为储，宗室朝臣各有心思，国中私议纷然`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrHeir = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrHeir.call(this); this.yearHeir(); };
+
+ACHS.push(
+  { id: 'crown', g: '天地', n: '立储大典', d: '一国王朝昭告天下立储', ic: 'crown', ck: C => C.keys().some(k => (C.realms[k].macro.heirN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
