@@ -50533,6 +50533,24 @@ Object.assign(Sim.prototype, {
 const _yrZ11a = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ11a.call(this); this.yearVMarket(); };
 
+// ===== 村中义仓：丰年积谷，荒年施粥 =====
+Object.assign(Sim.prototype, {
+  yearYicang() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.yicang || v.members.size < 12 || !r.chance(0.05)) continue;
+      v.yicang = 1; v.fame = Math.min(100, (v.fame || 0) + 3);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.life += 1;
+      this.yicangN = (this.yicangN || 0) + 1;
+      this.log(`${v.name}村人共设义仓，丰年积谷，荒年施粥，老弱自此不惧荒岁`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ11b = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ11b.call(this); this.yearYicang(); };
+
+ACHS.push({ id: 'yicang', g: '天地', n: '村中义仓', d: '村人共设义仓，丰年积谷', ic: 'box', ck: C => C.keys().some(k => (C.realms[k].sim.yicangN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
