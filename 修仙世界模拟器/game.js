@@ -50502,6 +50502,21 @@ Object.assign(Macro.prototype, {
 const _yrZ10d = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ10d.call(this); this.yearSpear(); };
 
+// ===== 偃术机关：傀儡代步 =====
+Object.assign(Macro.prototype, {
+  yearPuppet() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 11 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.09);
+      this.puppetN = (this.puppetN || 0) + 1;
+      this.log(`${this.dn(c)}新制一具木傀儡，关节处嵌了灵玉，替其挑水劈柴，行止有节`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ10e = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ10e.call(this); this.yearPuppet(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
