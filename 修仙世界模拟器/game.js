@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34795,6 +34795,7 @@ Object.assign(UI.prototype, {
     if (i === 21) { body.innerHTML = this.guideV21(); body.scrollTop = 0; return; }
     if (i === 22) { body.innerHTML = this.guideV22(); body.scrollTop = 0; return; }
     if (i === 23) { body.innerHTML = this.guideV23(); body.scrollTop = 0; return; }
+    if (i === 24) { body.innerHTML = this.guideV24(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -47915,6 +47916,22 @@ Object.assign(Macro.prototype, {
 });
 const _yrBond = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrBond.call(this); this.yearBond(); };
+
+
+Object.assign(UI.prototype, {
+  guideV24() {
+    return `<h3 class="sec">裂隙与四时</h3><p class="gp">小世界的四时农事与界壁裂隙，大地图的宗门外事。</p>
+      <div class="flowlist">
+        <div><b>界壁裂隙</b>小世界偶会撕开魔界裂隙，邪物自裂隙中涌出（同时至多两道）。</div>
+        <div><b>大阵攻防</b>护山大阵在战时会被逐层击破，和平时可耗灵石补葺。</div>
+        <div><b>世家联姻</b>关系不为负的两家世家可结为姻亲，关系大涨、声威同升。</div>
+        <div><b>四时农事</b>春耕有余粮下田、夏耘名望微增、秋收或添新屋、冬藏无粮者面有菜色。</div>
+        <div><b>灵泉</b>灵气浓处的村落会掘出灵泉，村民少病延年、名望渐长。</div>
+        <div><b>师徒同心</b>师尊在世，弟子修行有长期小幅加成。</div>
+        <div><b>数值调整</b>道侣双修与灵脉地利已调低到同量级：双修每年 0.5%，灵脉每品 0.4%、福地再 1%。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
