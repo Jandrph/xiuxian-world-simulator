@@ -48419,6 +48419,48 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 46g_macro_petform.js ----
+// ===== 灵兽化形：灵兽修到高境，亦能化作人形 =====
+Object.assign(Macro.prototype, {
+  yearPetForm() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || !c.pet) continue;
+      const p = c.pet;
+      if (p.human || p.realm < 6 || !r.chance(0.25)) continue;
+      p.human = 1;
+      c.comp = Math.min(100, (c.comp || 50) + 3);
+      this.petFormN = (this.petFormN || 0) + 1;
+      const nm = p.n || SPECIES[p.sp].name;
+      this.deed(c, '灵兽' + nm + '化形');
+      this.log(`${this.dn(c)}的灵兽「${nm}」修为圆满，一朝化形，竟是个清秀少年模样，立于主人身侧执礼甚恭`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrPF = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPF.call(this); this.yearPetForm(); };
+
+ACHS.push(
+  { id: 'petform', g: '天地', n: '灵兽化形', d: '灵兽修到高境化作人形', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.petFormN || 0) > 0) }
+);
+
+// ---- 46h_macro_daohao.js ----
+// ===== 赐道号：修行有成，同道赠以道号 =====
+Object.assign(Macro.prototype, {
+  yearDaoHao() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.dh || c.realm < 4 || !r.chance(0.1)) continue;
+      c.dh = genDaoHao(r, c.align);
+      this.dhN = (this.dhN || 0) + 1;
+      this.deed(c, '得道号「' + c.dh + '」');
+      this.log(`${this.dn(c)}道法圆融，同门尊称「${c.dh}」，自此以道号行于世间`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrDH = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDH.call(this); this.yearDaoHao(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
