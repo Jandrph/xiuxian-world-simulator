@@ -50946,6 +50946,26 @@ Object.assign(Macro.prototype, {
 const _yrZ16a = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ16a.call(this); this.yearQuarrel(); };
 
+// ===== 星陨之夜：天外火雨坠地 =====
+Object.assign(Macro.prototype, {
+  yearStarfall() {
+    const r = this.rng;
+    if (!r.chance(0.02)) return;
+    let n = 0;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (r.chance(0.3)) { c.comp = Math.min(100, (c.comp || 50) + 2); n++; }
+    }
+    const at = r.pick(this.hexes).i;
+    this.starfallN = (this.starfallN || 0) + 1;
+    this.log(`天外火雨自东北斜掠而过，坠落于野，${n}人仰头看了大半夜`, 2, at);
+  },
+});
+const _yrZ16b = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ16b.call(this); this.yearStarfall(); };
+
+ACHS.push({ id: 'starfall', g: '天地', n: '星陨之夜', d: '天外火雨坠于野', ic: 'star', ck: C => C.keys().some(k => (C.realms[k].macro.starfallN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
