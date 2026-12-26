@@ -50718,6 +50718,24 @@ Object.assign(Sim.prototype, {
 const _yrZ13b = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ13b.call(this); this.yearSmithV(); };
 
+// ===== 村中庙会：香火三日，四乡来集 =====
+Object.assign(Sim.prototype, {
+  yearVFair() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.members.size < 10 || !r.chance(0.04)) continue;
+      v.fame = Math.min(100, (v.fame || 0) + 4);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0 && r.chance(0.5)) u.comp = Math.min(100, (u.comp || 50) + 1);
+      this.vFairN = (this.vFairN || 0) + 1;
+      this.log(`${v.name}办起庙会，香火三日不断，四乡的人都来做买做卖`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ13c = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ13c.call(this); this.yearVFair(); };
+
+ACHS.push({ id: 'vfair', g: '天地', n: '村中庙会', d: '村里办起庙会，四乡来集', ic: 'temple', ck: C => C.keys().some(k => (C.realms[k].sim.vFairN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
