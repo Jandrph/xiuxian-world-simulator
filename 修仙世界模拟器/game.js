@@ -49163,6 +49163,140 @@ ACHS.push(
   { id: 'wedding', g: '天地', n: '村中喜事', d: '村中凡人造喜，摆了几桌酒', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].sim.weddingN || 0) > 0) }
 );
 
+// ---- 47l_ui_chronlv.js ----
+// ===== 编年史按重要度筛：只看三星大事 =====
+const _macroChron2 = UI.prototype.macroChron;
+UI.prototype.macroChron = function (force) {
+  _macroChron2.call(this, force);
+  const tools = this.el.tools, body = this.el.body;
+  if (!tools || !body) return;
+  let btn = tools.querySelector('#chronL3');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'chronL3'; btn.type = 'button'; btn.className = 'chip'; btn.textContent = '三星';
+    btn.onclick = () => {
+      this.chronL3 = !this.chronL3;
+      btn.classList.toggle('on', !!this.chronL3);
+      this.applyChronFilter();
+    };
+    tools.appendChild(btn);
+  }
+  btn.classList.toggle('on', !!this.chronL3);
+  this.applyChronFilter();
+};
+const _applyChronFilter0 = UI.prototype.applyChronFilter;
+UI.prototype.applyChronFilter = function () {
+  const body = this.el && this.el.body; if (!body) return;
+  const q = (this.chronQ || '').trim(), y = (this.chronY || '').trim(), l3 = !!this.chronL3;
+  let n = 0;
+  body.querySelectorAll('.ev').forEach(el => {
+    const t = el.textContent || '';
+    const ok = (!q || t.indexOf(q) >= 0) && (!y || t.indexOf(y + '年') >= 0) && (!l3 || el.classList.contains('l3'));
+    el.style.display = ok ? '' : 'none';
+    if (ok) n++;
+  });
+  let tip = body.querySelector('#chronCnt');
+  if (q || y || l3) {
+    if (!tip) { tip = document.createElement('div'); tip.id = 'chronCnt'; tip.className = 'gp'; body.prepend(tip); }
+    tip.textContent = `筛选${q ? '「' + q + '」' : ''}${y ? (q ? '，' : '') + y + '年' : ''}${l3 ? (q || y ? '，' : '') + '三星' : ''}：命中 ${n} 条`;
+  } else if (tip) tip.remove();
+};
+
+// ---- 47m_macro_pilgrim.js ----
+// ===== 散修拜山：慕名而来，愿入山门 =====
+Object.assign(Macro.prototype, {
+  yearPilgrim() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || (F.fame || 0) < 50 || !r.chance(0.1)) continue;
+      const loose = this.chars.filter(c => c.alive && !c.inLocal && !c.fid && c.race === 0 && c.realm >= 1 && this.stepDist(c.loc, F.cap) <= 3);
+      if (!loose.length) continue;
+      const c = r.pick(loose);
+      c.fid = F.id; c.post = 0;
+      this.pilgrimN = (this.pilgrimN || 0) + 1;
+      this.deed(c, '慕名拜入' + F.name);
+      if (r.chance(0.3)) this.log(`散修${this.dn(c)}慕${F.name}之名，于山门前长跪三日，终得收入门下`, 2, F.cap, c, F.id);
+    }
+  },
+});
+const _yrPil = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPil.call(this); this.yearPilgrim(); };
+
+ACHS.push(
+  { id: 'pilgrim', g: '宗门', n: '散修拜山', d: '慕名而来的散修终得入门', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.pilgrimN || 0) > 0) }
+);
+
+// ---- 47n_sim_grain.js ----
+// ===== 灵谷：田里长出灵谷，村人食之无病 =====
+Object.assign(Sim.prototype, {
+  yearSpiritGrain() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || !v.members.size || !r.chance(0.05)) continue;
+      const qi = this.world.qiXZ ? this.world.qiXZ(v.x, v.z) : 1;
+      if (qi < 1.1 || ((v.jobs || {}).food || 0) < 2) continue;
+      v.fame = Math.min(100, (v.fame || 0) + 2);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.life += 1;
+      this.grainN = (this.grainN || 0) + 1;
+      if (r.chance(0.3)) this.log(`${v.name}田里长出灵谷，粒粒饱满，村人食之无病，都说是上天赏的`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrGrain = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrGrain.call(this); this.yearSpiritGrain(); };
+
+ACHS.push(
+  { id: 'grain', g: '天地', n: '灵谷满仓', d: '田里长出灵谷，村人食之延年', ic: 'herb', ck: C => C.keys().some(k => (C.realms[k].sim.grainN || 0) > 0) }
+);
+
+// ---- 47o_sim_qitide.js ----
+// ===== 小世界灵潮：灵气忽而潮涌，草木疯长 =====
+Object.assign(Sim.prototype, {
+  yearQiTide() {
+    const r = this.rng;
+    if (this.qiTide && this.qiTide > this.tick) {
+      if (this.qiTide - this.tick === 1) this.log('灵潮渐退，此界灵气归于常态', 1, this.villages[0] ? this.villages[0].x : undefined, this.villages[0] ? this.villages[0].z : undefined);
+      return;
+    }
+    if (!r.chance(0.02)) return;
+    this.qiTide = this.tick + TPY * 3;
+    this.qiTideN = (this.qiTideN || 0) + 1;
+    const v = this.villages.filter(x => x.alive)[0];
+    this.log('此界灵气忽而潮涌，草木一夜疯长，修士吐纳一日胜过旬月', 2, v ? v.x : undefined, v ? v.z : undefined);
+  },
+});
+const _yrQT = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrQT.call(this); this.yearQiTide(); };
+
+ACHS.push(
+  { id: 'qitide', g: '天地', n: '小世界灵潮', d: '小世界灵气潮涌三年', ic: 'vein', ck: C => C.keys().some(k => (C.realms[k].sim.qiTideN || 0) > 0) }
+);
+
+// ---- 47p_macro_yaoking.js ----
+// ===== 妖庭新王：群妖大会，推一妖为王 =====
+Object.assign(Macro.prototype, {
+  yearYaoKing() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'yao' || !r.chance(0.06)) continue;
+      if (this.tick - (F.kingT || 0) < TPY * 40) continue;
+      F.kingT = this.tick;
+      const yaos = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      yaos.sort((a, b) => b.realm - a.realm);
+      const k = yaos[0] || null;
+      if (k) this.deed(k, '继妖庭王位');
+      this.yaoKingN = (this.yaoKingN || 0) + 1;
+      this.log(`${F.name}群妖大会，推${k ? this.dn(k) : '一头老妖'}为王，百兽俯首来朝`, 2, F.cap, k || null, F.id);
+    }
+  },
+});
+const _yrYK = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrYK.call(this); this.yearYaoKing(); };
+
+ACHS.push(
+  { id: 'yaoking', g: '宗门', n: '妖庭新王', d: '妖庭群妖大会，推一妖为王', ic: 'crown', ck: C => C.keys().some(k => (C.realms[k].macro.yaoKingN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
