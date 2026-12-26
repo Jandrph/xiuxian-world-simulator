@@ -49955,6 +49955,26 @@ Macro.prototype.yearly = function () { _yrSF.call(this); this.yearSecludeFail();
 
 ACHS.push({ id: 'zouhuo', g: '修士', n: '走火入魔', d: '闭关者心火逆冲，道行倒退', ic: 'fire', ck: C => C.keys().some(k => (C.realms[k].macro.secludeFailN || 0) > 0) });
 
+// ===== 道基损伤：伤在根本，或可修复 =====
+Object.assign(Macro.prototype, {
+  yearBaseDmg() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 3) continue;
+      if (c.baseHurt) {
+        if (r.chance(0.08)) { c.baseHurt = 0; c.cult = Math.min(1, c.cult + 0.06); this.baseHealN = (this.baseHealN || 0) + 1; this.log(`${this.dn(c)}闭关三月，以药石温养，道基之伤终于痊愈`, 1, c.loc, c, c.fid); }
+        continue;
+      }
+      if (!r.chance(0.02)) continue;
+      c.baseHurt = 1; c.cult = Math.max(0, c.cult - 0.15);
+      this.baseDmgN = (this.baseDmgN || 0) + 1;
+      this.log(`${this.dn(c)}与人斗法伤了道基，自此气息短了一截`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrBD = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrBD.call(this); this.yearBaseDmg(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
