@@ -49536,6 +49536,69 @@ ACHS.push(
   { id: 'canal', g: '天地', n: '兴修水利', d: '村人开渠引水，田禾倍收', ic: 'water', ck: C => C.keys().some(k => (C.realms[k].sim.canalN || 0) > 0) }
 );
 
+// ---- 47z_macro_alchemy.js ----
+// ===== 丹房：炉火一开，门人皆添寿数 =====
+Object.assign(Macro.prototype, {
+  yearAlchemy() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || F.alchemy || (F.level || 0) < 2 || !r.chance(0.05)) continue;
+      F.alchemy = 1;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      for (const c of mem) c.life += 2;
+      F.fame = Math.min(100, (F.fame || 0) + 2);
+      this.alchemyN = (this.alchemyN || 0) + 1;
+      this.log(`${F.name}筑起丹房，炉中开炼一炉丹，门人分而服之，皆添寿数`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrAlchemy = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrAlchemy.call(this); this.yearAlchemy(); };
+
+ACHS.push(
+  { id: 'alchemy', g: '宗门', n: '丹房开炉', d: '宗门筑起丹房，开炼一炉丹', ic: 'herb', ck: C => C.keys().some(k => (C.realms[k].macro.alchemyN || 0) > 0) }
+);
+
+// ---- 48a_sim_hunt.js ----
+// ===== 狩猎丰收：猎户入山，村中分肉而食 =====
+Object.assign(Sim.prototype, {
+  yearHunt() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || ((v.jobs || {}).guard || 0) < 1 || !r.chance(0.06)) continue;
+      v.fame = Math.min(100, (v.fame || 0) + 2);
+      this.addHouse(v);
+      this.huntN = (this.huntN || 0) + 1;
+      if (r.chance(0.3)) this.log(`${v.name}猎户入山，猎得野猪麂鹿数头，村中分肉而食，人人有份`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrHunt = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrHunt.call(this); this.yearHunt(); };
+
+ACHS.push(
+  { id: 'hunt', g: '天地', n: '狩猎丰收', d: '猎户入山，猎得野味分与村人', ic: 'beast', ck: C => C.keys().some(k => (C.realms[k].sim.huntN || 0) > 0) }
+);
+
+// ---- 48b_macro_halo.js ----
+// ===== 日晕：天光如轮，观者心有所感 =====
+Object.assign(Macro.prototype, {
+  yearHalo() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.05)) return;
+    let n = 0;
+    for (const c of this.chars) if (c.alive && !c.inLocal && r.chance(0.1)) { c.comp = Math.min(100, (c.comp || 50) + 2); n++; }
+    this.haloN = (this.haloN || 0) + 1;
+    this.log(`日晕三环，天光如轮，观者${n}人心有所感`, 2, r.pick(H).i);
+  },
+});
+const _yrHalo = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrHalo.call(this); this.yearHalo(); };
+
+ACHS.push(
+  { id: 'halo', g: '天地', n: '日晕三环', d: '日晕当空，观者心有所感', ic: 'sun', ck: C => C.keys().some(k => (C.realms[k].macro.haloN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
