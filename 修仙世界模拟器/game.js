@@ -50619,6 +50619,22 @@ Object.assign(Sim.prototype, {
 const _yrZ12a = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ12a.call(this); this.yearDock(); };
 
+// ===== 山民猎户：结队入山 =====
+Object.assign(Sim.prototype, {
+  yearHunters() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.hunters || v.members.size < 10 || !r.chance(0.04)) continue;
+      v.hunters = 1; v.fame = Math.min(100, (v.fame || 0) + 2);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, (u.comp || 50) + 2);
+      this.huntersN = (this.huntersN || 0) + 1;
+      this.log(`${v.name}几户人家结队入山做了猎户，兽皮兽骨换回盐米`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ12b = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ12b.call(this); this.yearHunters(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
