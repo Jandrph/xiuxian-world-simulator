@@ -50767,6 +50767,21 @@ Object.assign(Sim.prototype, {
 const _yrZ13e = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ13e.call(this); this.yearLantern(); };
 
+// ===== 灵田升级：引来灵泉，田分三品 =====
+Object.assign(Macro.prototype, {
+  yearLingtianUp() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || F.lingtian !== 1 || !r.chance(0.06)) continue;
+      F.lingtian = 2; F.stones = (F.stones || 0) + 20;
+      this.lingtianUpN = (this.lingtianUpN || 0) + 1;
+      this.log(`${F.name}引灵泉入田，十亩灵田尽成上品，亩产翻了三倍`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrZ14a = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ14a.call(this); this.yearLingtianUp(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
