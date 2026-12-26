@@ -49718,6 +49718,27 @@ Object.assign(Macro.prototype, {
 const _yrLib = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrLib.call(this); this.yearLib(); };
 
+// ===== 传功堂授艺：长老亲授 =====
+Object.assign(Macro.prototype, {
+  yearChuangong() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.05)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      const t = mem.filter(c => c.realm >= 4), s = mem.filter(c => c.realm <= 2);
+      if (!t.length || !s.length) continue;
+      const tc = r.pick(t);
+      let n = 0;
+      for (const c of s) if (r.chance(0.5)) { c.cult = Math.min(1, c.cult + 0.07); n++; }
+      if (!n) continue;
+      this.chuangongN = (this.chuangongN || 0) + 1;
+      this.log(`${F.name}传功堂开讲，${this.dn(tc)}亲自喂招拆招，${n}名小弟子获益匪浅`, 1, tc.loc, tc, F.id);
+    }
+  },
+});
+const _yrCG = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrCG.call(this); this.yearChuangong(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
