@@ -49599,6 +49599,50 @@ ACHS.push(
   { id: 'halo', g: '天地', n: '日晕三环', d: '日晕当空，观者心有所感', ic: 'sun', ck: C => C.keys().some(k => (C.realms[k].macro.haloN || 0) > 0) }
 );
 
+// ---- 48c_sim_ghost.js ----
+// ===== 村中闹鬼：夜半有鬼哭，人心惶惶 =====
+Object.assign(Sim.prototype, {
+  yearHaunt() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.members.size < 8 || !r.chance(0.02)) continue;
+      const hasTemple = (v.civic || []).some(b => b && b.type === B.TEMPLE);
+      if (hasTemple) continue;
+      v.fame = Math.max(0, (v.fame || 0) - 3);
+      let n = 0;
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0 && r.chance(0.2)) { u.comp = Math.max(0, u.comp - 2); n++; }
+      this.hauntN = (this.hauntN || 0) + 1;
+      this.log(`${v.name}夜半屡有鬼哭之声，${n}人夜不能寐——村中没有祠庙镇着，人心惶惶`, 2, v.x, v.z);
+    }
+  },
+});
+const _yrHaunt = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrHaunt.call(this); this.yearHaunt(); };
+
+ACHS.push(
+  { id: 'haunt', g: '天地', n: '夜半鬼哭', d: '无祠庙镇着的村子夜半闹鬼', ic: 'ghost', ck: C => C.keys().some(k => (C.realms[k].sim.hauntN || 0) > 0) }
+);
+
+// ---- 48d_macro_elder.js ----
+// ===== 长老闭关：宗门长辈闭关参悟 =====
+Object.assign(Macro.prototype, {
+  yearElderSeclude() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || !r.chance(0.06)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm >= 3 && !c.seclude);
+      if (!mem.length) continue;
+      const c = r.pick(mem);
+      c.seclude = this.tick + TPY * 5;
+      c.cult = Math.min(1, c.cult + 0.08);
+      this.elderN = (this.elderN || 0) + 1;
+      if (r.chance(0.3)) this.log(`${F.name}长老${this.dn(c)}闭关五年，参悟镇派功法，山门内外大小事一概不问`, 1, c.loc, c, F.id);
+    }
+  },
+});
+const _yrElder = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrElder.call(this); this.yearElderSeclude(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
