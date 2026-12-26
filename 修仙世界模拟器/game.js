@@ -47771,6 +47771,58 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 45j_sim_rift.js ----
+// ===== 界壁裂隙：魔气自裂隙涌入小世界 =====
+Object.assign(Sim.prototype, {
+  yearRift() {
+    const r = this.rng;
+    if ((this.rifts || []).length >= 2 || !r.chance(0.01)) return;
+    const p = this.world.findLand(r, null, 200);
+    if (!p) return;
+    try {
+      const rf = this.openRift(p.x, p.z, '', 0);
+      if (rf) {
+        this.riftN = (this.riftN || 0) + 1;
+        this.log(`${this.world.regionName(p.x, p.z)}界壁忽裂，魔气如潮涌出，邪物自裂隙中扑出`, 3, p.x, p.z);
+      }
+    } catch (e) { /* 裂隙落点异常：跳过 */ }
+  },
+});
+const _yrRift = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrRift.call(this); this.yearRift(); };
+
+ACHS.push(
+  { id: 'rift', g: '天地', n: '界壁裂隙', d: '小世界中界壁忽裂，魔气涌出', ic: 'portal', ck: C => C.keys().some(k => (C.realms[k].sim.riftN || 0) > 0) }
+);
+
+// ---- 45k_macro_ward.js ----
+// ===== 大阵攻防：战时为人所破，平世重修补葺 =====
+Object.assign(Macro.prototype, {
+  yearWardStrike() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive) continue;
+      if (F.wardM > 0) {
+        const atWar = F.wars && F.wars.size > 0;
+        if (atWar && r.chance(0.12)) {
+          F.wardM--;
+          this.wardBreakN = (this.wardBreakN || 0) + 1;
+          this.log(`${F.name}护山大阵为人所破，山门震动，云纹尽散${F.wardM ? '（余威尚存）' : ''}`, 3, F.cap, null, F.id);
+        } else if (!atWar && r.chance(0.06) && (F.stones || 0) >= 30) {
+          F.stones -= 30; F.wardM++;
+          this.log(`${F.name}重修补葺护山大阵，耗时三载而复旧观`, 1, F.cap, null, F.id);
+        }
+      }
+    }
+  },
+});
+const _yrWard = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrWard.call(this); this.yearWardStrike(); };
+
+ACHS.push(
+  { id: 'wardbreak', g: '宗门', n: '大阵被破', d: '一方宗门的护山大阵为人所破', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.wardBreakN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
