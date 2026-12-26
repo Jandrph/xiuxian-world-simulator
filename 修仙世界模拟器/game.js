@@ -48863,6 +48863,70 @@ ACHS.push(
   { id: 'vroad', g: '天地', n: '修桥铺路', d: '村人集资铺成一条石板路', ic: 'path', ck: C => C.keys().some(k => (C.realms[k].sim.roadN || 0) > 0) }
 );
 
+// ---- 46z_macro_seal.js ----
+// ===== 封山：宗门紧闭山门，门人专心修行 =====
+Object.assign(Macro.prototype, {
+  yearSeal() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || !r.chance(0.05)) continue;
+      if (F.sealUntil && F.sealUntil > this.tick) continue;
+      F.sealUntil = this.tick + TPY * 5;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      for (const c of mem) c.cult = Math.min(1, c.cult + 0.06);
+      this.sealN = (this.sealN || 0) + 1;
+      this.log(`${F.name}紧闭山门，宣告封山五年，门人各自闭关苦修，外客一律不见`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrSeal = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSeal.call(this); this.yearSeal(); };
+
+ACHS.push(
+  { id: 'seal', g: '宗门', n: '封山五年', d: '一方宗门紧闭山门，专心修行', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.sealN || 0) > 0) }
+);
+
+// ---- 47a_macro_phoenix.js ----
+// ===== 百鸟朝凤：祥云过境，众生心静 =====
+Object.assign(Macro.prototype, {
+  yearPhoenix() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.04)) return;
+    const h = this.pickHex(x => HTD[x.t].water ? 0 : 1) || r.pick(H);
+    let n = 0;
+    for (const c of this.chars) if (c.alive && !c.inLocal && r.chance(0.2)) { c.temper = Math.min(100, (c.temper || 50) + 3); n++; }
+    this.phoenixN = (this.phoenixN || 0) + 1;
+    this.log(`${h.name}上空祥云如盖，百鸟自四方飞来盘旋不去，见者${n}人心境澄明`, 2, h.i);
+  },
+});
+const _yrPh = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPh.call(this); this.yearPhoenix(); };
+
+ACHS.push(
+  { id: 'phoenix', g: '天地', n: '百鸟朝凤', d: '祥云过境，百鸟盘旋，见者心境澄明', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.phoenixN || 0) > 0) }
+);
+
+// ---- 47b_sim_ancestor.js ----
+// ===== 村中祭祖：春秋两祭，慎终追远 =====
+Object.assign(Sim.prototype, {
+  yearAncestor() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || (v.fame || 0) < 18 || v.members.size < 8 || !r.chance(0.07)) continue;
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, u.comp + 1);
+      v.fame = Math.min(100, (v.fame || 0) + 2);
+      this.ancestorN = (this.ancestorN || 0) + 1;
+      if (r.chance(0.3)) this.log(`${v.name}村人春秋两祭，聚于祠堂焚香告祖，老幼皆至`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrAnc = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrAnc.call(this); this.yearAncestor(); };
+
+ACHS.push(
+  { id: 'ancestor', g: '天地', n: '春秋两祭', d: '村人聚于祠堂祭祖，慎终追远', ic: 'temple', ck: C => C.keys().some(k => (C.realms[k].sim.ancestorN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
