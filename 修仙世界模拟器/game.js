@@ -49471,6 +49471,71 @@ Object.assign(Macro.prototype, {
 const _yrVisit = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrVisit.call(this); this.yearVisit(); };
 
+// ---- 47w_macro_fullmoon.js ----
+// ===== 月圆之夜：太阴当空，阴属道途皆得其益 =====
+Object.assign(Macro.prototype, {
+  yearFullMoon() {
+    const r = this.rng;
+    if (this.kind === 'gu' || !r.chance(0.05)) return;
+    let n = 0;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      const good = c.race === 2 || c.path === 7 || c.path === 12 || c.path === 19;
+      if (!good || !r.chance(0.35)) continue;
+      c.cult = Math.min(1, c.cult + 0.08); c.temper = Math.min(100, (c.temper || 50) + 2); n++;
+    }
+    if (!n) return;
+    this.fullMoonN = (this.fullMoonN || 0) + 1;
+    const at = r.pick(this.hexes).i;
+    this.log(`月圆之夜，太阴当空——${n}位鬼修尸修与妖修对月吐纳，气机大盛`, 2, at);
+  },
+});
+const _yrFM = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrFM.call(this); this.yearFullMoon(); };
+
+ACHS.push(
+  { id: 'fullmoon', g: '天地', n: '月圆之夜', d: '月圆之夜，阴属道途的修士得月华之益', ic: 'moon', ck: C => C.keys().some(k => (C.realms[k].macro.fullMoonN || 0) > 0) }
+);
+
+// ---- 47x_macro_foundceremony.js ----
+// ===== 开山大典：新立宗门昭告四方 =====
+Object.assign(Macro.prototype, {
+  yearFoundCeremony() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'rift' || F.ceremonyDone || !r.chance(0.12)) continue;
+      if (this.tick - (F.founded || 0) > TPY * 6) { F.ceremonyDone = 1; continue; }
+      F.ceremonyDone = 1;
+      F.fame = Math.min(100, (F.fame || 0) + 4);
+      this.foundCeremonyN = (this.foundCeremonyN || 0) + 1;
+      this.log(`${F.name}开山大典，广发请帖，四方宾客盈门，门人皆着新服列于山门之前`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrFC = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrFC.call(this); this.yearFoundCeremony(); };
+
+// ---- 47y_sim_canal.js ----
+// ===== 兴修水利：村人开渠引水，田禾倍收 =====
+Object.assign(Sim.prototype, {
+  yearCanal() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.canal || ((v.jobs || {}).food || 0) < 2 || v.members.size < 10 || !r.chance(0.04)) continue;
+      v.canal = 1; v.fame = Math.min(100, (v.fame || 0) + 4);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.life += 1;
+      this.canalN = (this.canalN || 0) + 1;
+      this.log(`${v.name}村人合力开渠引水，自此旱涝有备，田禾倍收`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrCanal = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrCanal.call(this); this.yearCanal(); };
+
+ACHS.push(
+  { id: 'canal', g: '天地', n: '兴修水利', d: '村人开渠引水，田禾倍收', ic: 'water', ck: C => C.keys().some(k => (C.realms[k].sim.canalN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
