@@ -50246,6 +50246,21 @@ Object.assign(Macro.prototype, {
 const _yrLC = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrLC.call(this); this.yearLeichi(); };
 
+// ===== 五行合术：术法相生 =====
+Object.assign(Macro.prototype, {
+  yearWuxing() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 2 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.1); c.comp = Math.min(100, (c.comp || 50) + 2);
+      this.wuxingN = (this.wuxingN || 0) + 1;
+      this.log(`${this.dn(c)}参研五行相生之理，金木水火土五术合于一指，术法威能陡增`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrWX = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrWX.call(this); this.yearWuxing(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
