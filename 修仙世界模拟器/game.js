@@ -47971,6 +47971,80 @@ ACHS.push(
   { id: 'rumor', g: '天地', n: '天地逸闻', d: '世间流传开一桩逸闻', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.rumorN || 0) > 0) }
 );
 
+// ---- 45q_macro_ally.js ----
+// ===== 结盟：交情够厚的两方会歃血为盟 =====
+Object.assign(Macro.prototype, {
+  yearAlly() {
+    const r = this.rng;
+    const live = this.factions.filter(F => F.alive && F.kind !== 'rift');
+    if (live.length < 2 || !r.chance(0.12)) return;
+    const A = r.pick(live);
+    const B = r.pick(live.filter(F => F !== A));
+    if (!B || !A.rel || !B.rel || !A.rel[B.id]) return;
+    if (A.rel[B.id] < 40 || (A.wars && A.wars.has(B.id))) return;
+    A.rel[B.id] += 10; B.rel[A.id] += 10;
+    A.fame = Math.min(100, (A.fame || 0) + 1); B.fame = Math.min(100, (B.fame || 0) + 1);
+    this.allyN = (this.allyN || 0) + 1;
+    this.log(`${A.name}与${B.name}歃血为盟，互不侵扰，一方有难则另一方来援`, 2, A.cap, null, A.id);
+  },
+});
+const _yrAlly = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrAlly.call(this); this.yearAlly(); };
+
+ACHS.push(
+  { id: 'ally', g: '宗门', n: '歃血为盟', d: '两方势力歃血为盟，同进同退', ic: 'flag', ck: C => C.keys().some(k => (C.realms[k].macro.allyN || 0) > 0) }
+);
+
+// ---- 45r_macro_selftech.js ----
+// ===== 自创功法：高人观想有成，另开一门 =====
+Object.assign(Macro.prototype, {
+  yearSelfTech() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.realm < 4 || !r.chance(0.004)) continue;
+      if (c.selfTech) continue;
+      const g = clamp(Math.round(c.realm * 0.6) + r.int(0, 1), 2, 5);
+      c.tech = genTech(r, g);
+      c.selfTech = 1; c.comp = Math.min(100, (c.comp || 50) + 3);
+      this.selfTechN = (this.selfTechN || 0) + 1;
+      this.deed(c, '自创功法《' + c.tech.name + '》');
+      this.log(`${this.dn(c)}闭关多年，观想有成，自创一门《${c.tech.name}》（${TECH_GRADE[g]}），此后门人皆可习之`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrSelf = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSelf.call(this); this.yearSelfTech(); };
+
+ACHS.push(
+  { id: 'selftech', g: '天地', n: '自创功法', d: '有高人自创一门功法', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.selfTechN || 0) > 0) }
+);
+
+// ---- 45s_macro_treasure.js ----
+// ===== 镇派之宝：底蕴深厚的宗门会供起一件镇派法宝 =====
+Object.assign(Macro.prototype, {
+  yearTreasureGuard() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || F.treasure) continue;
+      if ((F.level || 0) < 3 || !r.chance(0.05)) continue;
+      const L = this.cById.get(F.leader);
+      const g = r.int(3, 5);
+      F.treasure = genTreasure(r, g);
+      if (L && L.alive) { if (!L.trea || L.trea.grade < g) L.trea = F.treasure; }
+      F.fame = Math.min(100, (F.fame || 0) + 4);
+      this.treasureN = (this.treasureN || 0) + 1;
+      this.deed(L || F, '得镇派之宝「' + F.treasure.name + '」');
+      this.log(`${F.name}历经数代搜寻，终得一件${TREA_GRADE[g]}「${F.treasure.name}」，奉为镇派之宝`, 3, F.cap, L || null, F.id);
+    }
+  },
+});
+const _yrTG = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrTG.call(this); this.yearTreasureGuard(); };
+
+ACHS.push(
+  { id: 'zpb', g: '宗门', n: '镇派之宝', d: '一方宗门供起一件镇派法宝', ic: 'treasure', ck: C => C.keys().some(k => (C.realms[k].macro.treasureN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
