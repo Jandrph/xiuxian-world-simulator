@@ -48946,6 +48946,83 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 47c_macro_chosen.js ----
+// ===== 天命之子：应劫而生者，气运不同凡响 =====
+Object.assign(Macro.prototype, {
+  yearChosen() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.02)) return;
+    const h = this.pickHex(x => x.qi > 1.2 ? 1 : 0.3) || r.pick(H);
+    try {
+      const c = this.mkChar({ realm: 1, loc: h.i, align: 1, prodigy: true, age: r.range(12, 18) });
+      c.comp = Math.max(c.comp, 92);
+      c.chosen = 1;
+      c.bless = (c.bless || 0) + 1;
+      this.chosenN = (this.chosenN || 0) + 1;
+      this.deed(c, '应劫而生，天命所钟');
+      this.log(`${h.name}有一子降世，天降异香、百兽伏地——观星者曰：此子应劫而生，天命所钟`, 3, h.i, c, c.fid);
+    } catch (e) { /* 生不逢时：跳过 */ }
+  },
+});
+const _yrChosen = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrChosen.call(this); this.yearChosen(); };
+
+ACHS.push(
+  { id: 'chosen', g: '天地', n: '天命之子', d: '一界之中有应劫而生者降世', ic: 'star', ck: C => C.keys().some(k => (C.realms[k].macro.chosenN || 0) > 0) }
+);
+
+// ---- 47d_macro_marrow.js ----
+// ===== 洗髓换骨：得灵药易髓，灵根更进一层 =====
+Object.assign(Macro.prototype, {
+  yearMarrow() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.root >= 6 || !r.chance(0.002)) continue;
+      c.root++; c.els = this.rootEls ? (this.rootEls(c.root) || c.els) : c.els;
+      this.marrowN = (this.marrowN || 0) + 1;
+      this.deed(c, '洗髓换骨，灵根更进');
+      this.log(`${this.dn(c)}服下灵药又经雷火淬体，洗髓换骨，灵根竟进了一阶`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrMarrow = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrMarrow.call(this); this.yearMarrow(); };
+
+ACHS.push(
+  { id: 'marrow', g: '天地', n: '洗髓换骨', d: '有修士洗髓换骨，灵根更进一步', ic: 'enlighten', ck: C => C.keys().some(k => (C.realms[k].macro.marrowN || 0) > 0) }
+);
+
+// ---- 47e_macro_expand.js ----
+// ===== 开疆：势力渐强，便将邻近无主之地收入版图 =====
+Object.assign(Macro.prototype, {
+  yearExpand() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || !r.chance(0.2)) return;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'rift' || !r.chance(0.25)) continue;
+      const hs = this.hexesOf(F);
+      if (!hs.length || hs.length > 14) continue;
+      const cands = [];
+      for (const h of hs) for (const j of (this.nb[h.i] || [])) {
+        const o = j >= 0 ? H[j] : null;
+        if (o && !o.owner && !HTD[o.t].water) cands.push(o);
+      }
+      if (!cands.length) continue;
+      const t = r.pick(cands);
+      if (typeof this.setOwner !== 'function') return;
+      this.setOwner(t, F.id);
+      this.expandN = (this.expandN || 0) + 1;
+      if (r.chance(0.35)) this.log(`${F.name}遣人前往${t.name}开垦立寨，此地自此归其治下`, 1, t.i, null, F.id);
+    }
+  },
+});
+const _yrExpand = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrExpand.call(this); this.yearExpand(); };
+
+ACHS.push(
+  { id: 'expand', g: '宗门', n: '开疆辟土', d: '一方势力将邻近无主之地收入版图', ic: 'flag', ck: C => C.keys().some(k => (C.realms[k].macro.expandN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
