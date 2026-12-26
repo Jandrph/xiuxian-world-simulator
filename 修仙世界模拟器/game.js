@@ -50330,6 +50330,21 @@ Macro.prototype.yearly = function () { _yrBB8.call(this); this.yearBloodBack(); 
 
 ACHS.push({ id: 'fanzu', g: '道途', n: '血脉返祖', d: '妖修血脉返祖，长啸不止', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.bloodBackN || 0) > 0) });
 
+// ===== 琴音护心：曲中自有清净地 =====
+Object.assign(Macro.prototype, {
+  yearYinXin() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 10 || !r.chance(0.035)) continue;
+      c.cult = Math.min(1, c.cult + 0.08); c.temper = Math.min(100, (c.temper || 50) + 3);
+      this.yinxinN = (this.yinxinN || 0) + 1;
+      this.log(`${this.dn(c)}月下抚琴一曲，同门皆觉心静，连护山大阵的灵光都柔和了几分`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrYX8 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrYX8.call(this); this.yearYinXin(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
