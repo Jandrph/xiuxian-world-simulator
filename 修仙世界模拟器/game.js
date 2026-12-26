@@ -50966,6 +50966,28 @@ Macro.prototype.yearly = function () { _yrZ16b.call(this); this.yearStarfall(); 
 
 ACHS.push({ id: 'starfall', g: '天地', n: '星陨之夜', d: '天外火雨坠于野', ic: 'star', ck: C => C.keys().some(k => (C.realms[k].macro.starfallN || 0) > 0) });
 
+// ===== 血月之夜：邪修气机大盛 =====
+Object.assign(Macro.prototype, {
+  yearBloodMoon() {
+    const r = this.rng;
+    if (!r.chance(0.02)) return;
+    let n = 0;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (c.align !== 3 && c.race !== 2) continue;
+      if (!r.chance(0.4)) continue;
+      c.cult = Math.min(1, c.cult + 0.1); c.temper = Math.max(0, (c.temper || 50) - 2); n++;
+    }
+    const at = r.pick(this.hexes).i;
+    this.bloodMoonN = (this.bloodMoonN || 0) + 1;
+    this.log(`血月当空，赤光覆野——${n}位邪修妖修趁此夜吐纳，气机涨了一截`, 2, at);
+  },
+});
+const _yrZ16c = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ16c.call(this); this.yearBloodMoon(); };
+
+ACHS.push({ id: 'bloodmoon', g: '天地', n: '血月之夜', d: '血月当空，邪修气机大盛', ic: 'moon', ck: C => C.keys().some(k => (C.realms[k].macro.bloodMoonN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
