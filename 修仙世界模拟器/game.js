@@ -50567,6 +50567,24 @@ Object.assign(Sim.prototype, {
 const _yrZ11c = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ11c.call(this); this.yearWellDig(); };
 
+// ===== 村塾：蒙童诵读，弦歌不绝 =====
+Object.assign(Sim.prototype, {
+  yearCunshu() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.cunshu || v.members.size < 10 || !r.chance(0.05)) continue;
+      v.cunshu = 1; v.fame = Math.min(100, (v.fame || 0) + 3);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, (u.comp || 50) + 2);
+      this.cunshuN = (this.cunshuN || 0) + 1;
+      this.log(`${v.name}村里办起村塾，蒙童背书声从早到晚，过路的先生停了脚`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ11d = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ11d.call(this); this.yearCunshu(); };
+
+ACHS.push({ id: 'cunshu', g: '天地', n: '村塾', d: '村里办起村塾，蒙童诵书', ic: 'book', ck: C => C.keys().some(k => (C.realms[k].sim.cunshuN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
