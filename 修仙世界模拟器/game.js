@@ -50041,6 +50041,23 @@ Object.assign(Macro.prototype, {
 const _yrRb = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrRb.call(this); this.yearReborn(); };
 
+// ===== 因果报应：恶行终有回响 =====
+Object.assign(Macro.prototype, {
+  yearKarma() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.align !== 3 || c.realm < 2 || !r.chance(0.02)) continue;
+      c.cult = Math.max(0, c.cult - 0.08); c.temper = Math.max(0, (c.temper || 50) - 3);
+      this.karmaN = (this.karmaN || 0) + 1;
+      this.log(`${this.dn(c)}当年所害之人的旧友寻上门来，一刀劈落，因果终须偿`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrKa = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrKa.call(this); this.yearKarma(); };
+
+ACHS.push({ id: 'yinguo', g: '修士', n: '因果报应', d: '魔道修士终遭旧怨寻仇', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.karmaN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
