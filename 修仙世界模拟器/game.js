@@ -50140,6 +50140,26 @@ Macro.prototype.yearly = function () { _yrAW.call(this); this.yearAscendWord(); 
 
 ACHS.push({ id: 'feisheng', g: '修士', n: '飞升遗训', d: '登飞升台前石壁留训', ic: 'spark', ck: C => C.keys().some(k => (C.realms[k].macro.ascendWordN || 0) > 0) });
 
+// ===== 斗法伤势：负伤需静养 =====
+Object.assign(Macro.prototype, {
+  yearWound() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 2) continue;
+      if (c.wound) {
+        if (r.chance(0.25)) { c.wound = 0; this.woundHealN = (this.woundHealN || 0) + 1; }
+        continue;
+      }
+      if (!r.chance(0.03)) continue;
+      c.wound = 1; c.cult = Math.max(0, c.cult - 0.05);
+      this.woundN = (this.woundN || 0) + 1;
+      this.log(`${this.dn(c)}与人斗法受了内伤，闭门静养月余`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrWd = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrWd.call(this); this.yearWound(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
