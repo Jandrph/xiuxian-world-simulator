@@ -50703,6 +50703,21 @@ Object.assign(Sim.prototype, {
 const _yrZ13a = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ13a.call(this); this.yearLawsuit(); };
 
+// ===== 村中铁匠铺：炉火通夜 =====
+Object.assign(Sim.prototype, {
+  yearSmithV() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.smithv || v.members.size < 9 || !r.chance(0.04)) continue;
+      v.smithv = 1; v.fame = Math.min(100, (v.fame || 0) + 2);
+      this.smithvN = (this.smithvN || 0) + 1;
+      this.log(`${v.name}来了个铁匠，炉火整夜不熄，犁头锄头打得叮当响`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ13b = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ13b.call(this); this.yearSmithV(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
