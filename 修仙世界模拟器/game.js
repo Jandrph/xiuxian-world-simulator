@@ -50650,6 +50650,24 @@ Object.assign(Sim.prototype, {
 const _yrZ12c = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ12c.call(this); this.yearNewHomes(); };
 
+// ===== 村中名医：一剂汤药救一方人 =====
+Object.assign(Sim.prototype, {
+  yearMedic() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.medic || v.members.size < 10 || !r.chance(0.04)) continue;
+      v.medic = 1; v.fame = Math.min(100, (v.fame || 0) + 3);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.life += 2;
+      this.medicN = (this.medicN || 0) + 1;
+      this.log(`${v.name}来了位走方郎中，就此落脚挂牌，一村人的风寒咳嗽都归他管`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ12d = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ12d.call(this); this.yearMedic(); };
+
+ACHS.push({ id: 'medic', g: '天地', n: '村中名医', d: '走方郎中山村挂牌', ic: 'herb', ck: C => C.keys().some(k => (C.realms[k].sim.medicN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
