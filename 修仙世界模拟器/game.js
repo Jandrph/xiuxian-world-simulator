@@ -50782,6 +50782,21 @@ Object.assign(Macro.prototype, {
 const _yrZ14a = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ14a.call(this); this.yearLingtianUp(); };
 
+// ===== 灵草年份：百年老参一朝出圃 =====
+Object.assign(Macro.prototype, {
+  yearHerbYear() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.04)) continue;
+      F.stones = (F.stones || 0) + 10;
+      this.herbYearN = (this.herbYearN || 0) + 1;
+      this.log(`${F.name}药圃里几株百年灵草熟透，香气飘出半里，引来不少客商问价`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrZ14b = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ14b.call(this); this.yearHerbYear(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
