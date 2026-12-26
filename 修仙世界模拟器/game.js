@@ -48507,6 +48507,57 @@ Object.assign(Macro.prototype, {
 const _yrWidow = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrWidow.call(this); this.yearWidow(); };
 
+// ---- 46k_macro_rain.js ----
+// ===== 灵雨：一夜甘霖润万物 =====
+Object.assign(Macro.prototype, {
+  yearSpiritRain() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.05)) return;
+    const h = r.pick(H), hi = h.i;
+    let n = 0;
+    for (const i of this.nbNear(hi, 1)) {
+      const x = H[i]; if (!x || HTD[x.t].water) continue;
+      x.pop = (x.pop || 0) * 1.05 + 4; n++;
+    }
+    for (const c of this.chars) if (c.alive && !c.inLocal && c.loc === hi) { c.cult = Math.min(1, c.cult + 0.05); }
+    this.rainN = (this.rainN || 0) + 1;
+    this.log(`一场灵雨润泽${h.name}及周边${n}处地方，草木一夜抽新，田禾拔节有声`, 2, hi);
+  },
+});
+const _yrRain = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRain.call(this); this.yearSpiritRain(); };
+
+ACHS.push(
+  { id: 'spiritrain', g: '天地', n: '一夜灵雨', d: '一场灵雨润泽一方，草木一夜抽新', ic: 'water', ck: C => C.keys().some(k => (C.realms[k].macro.rainN || 0) > 0) }
+);
+
+// ---- 46l_sim_guest.js ----
+// ===== 村中来客：行脚之人过村，留下些故事 =====
+const GUEST_TXT = [
+  '一位卖艺的过客在村口打了一趟拳，引得孩童跟着比划',
+  '一个背着药篓的郎中路过，替村人诊了半日脉',
+  '一位说书人在井台边讲了半日，说的都是山外仙人的事',
+  '一个赶路的书生借宿一夜，临行留下几卷书',
+];
+Object.assign(Sim.prototype, {
+  yearGuest() {
+    const r = this.rng;
+    const live = this.villages.filter(v => v.alive && v.members.size >= 6);
+    if (!live.length || !r.chance(0.15)) return;
+    const v = r.pick(live), t = r.pick(GUEST_TXT);
+    v.fame = Math.min(100, (v.fame || 0) + 2);
+    for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0 && r.chance(0.3)) u.comp = Math.min(100, u.comp + 2);
+    this.guestN = (this.guestN || 0) + 1;
+    this.log(`${v.name}${t}`, 1, v.x, v.z);
+  },
+});
+const _yrGuest = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrGuest.call(this); this.yearGuest(); };
+
+ACHS.push(
+  { id: 'guest', g: '天地', n: '村中来客', d: '行脚之人过村，留下些故事', ic: 'pop', ck: C => C.keys().some(k => (C.realms[k].sim.guestN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
