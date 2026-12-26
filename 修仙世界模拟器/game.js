@@ -49316,6 +49316,76 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 47q_macro_station.js ----
+// ===== 驻守灵脉：宗门遣人看守灵脉要地 =====
+Object.assign(Macro.prototype, {
+  yearStation() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'kingdom' || F.kind === 'rift' || !r.chance(0.08)) continue;
+      const vh = this.hexesOf(F).filter(h => h && h.vein >= 1);
+      if (!vh.length) continue;
+      const h = r.pick(vh);
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.loc !== h.i && c.realm >= 2);
+      if (!mem.length) continue;
+      const c = r.pick(mem);
+      c.loc = h.i; c.cult = Math.min(1, c.cult + 0.05);
+      this.stationN = (this.stationN || 0) + 1;
+      if (r.chance(0.3)) this.log(`${F.name}遣${this.dn(c)}驻守${h.name}灵脉，就地结庐修行，兼顾守土`, 1, h.i, c, F.id);
+    }
+  },
+});
+const _yrStation = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrStation.call(this); this.yearStation(); };
+
+ACHS.push(
+  { id: 'station', g: '宗门', n: '驻守灵脉', d: '宗门遣人驻守灵脉要地', ic: 'vein', ck: C => C.keys().some(k => (C.realms[k].macro.stationN || 0) > 0) }
+);
+
+// ---- 47r_macro_sermon.js ----
+// ===== 开坛讲法：高人说经，四邻来听 =====
+Object.assign(Macro.prototype, {
+  yearSermon() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || c.realm < 4 || !r.chance(0.02)) continue;
+      let n = 0;
+      for (const o of this.chars) {
+        if (!o.alive || o.inLocal || o.id === c.id) continue;
+        if (this.stepDist(o.loc, c.loc) > 1 || !r.chance(0.5)) continue;
+        o.cult = Math.min(1, o.cult + 0.05); o.comp = Math.min(100, (o.comp || 50) + 1); n++;
+      }
+      if (!n) continue;
+      this.sermonN = (this.sermonN || 0) + 1;
+      this.log(`${this.dn(c)}开坛讲法，${(this.hexes[c.loc] || {}).name || ''}周围${n}人环坐听讲，如沐春风`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrSermon = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSermon.call(this); this.yearSermon(); };
+
+// ---- 47s_macro_mind.js ----
+// ===== 悟道：行住坐卧，忽然有得 =====
+Object.assign(Macro.prototype, {
+  yearMind() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 0 || (c.comp || 50) < 70 || !r.chance(0.01)) continue;
+      c.temper = Math.min(100, (c.temper || 50) + 5);
+      c.comp = Math.min(100, (c.comp || 50) + 2);
+      this.mindN = (this.mindN || 0) + 1;
+      this.deed(c, '行住坐卧间忽有所悟');
+      if (r.chance(0.25)) this.log(`${this.dn(c)}担水劈柴之余忽有所悟，含笑而立，一炷香不发一言`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrMind = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrMind.call(this); this.yearMind(); };
+
+ACHS.push(
+  { id: 'mind', g: '天地', n: '行住坐卧皆有悟', d: '有修士在日常中忽然有得', ic: 'enlighten', ck: C => C.keys().some(k => (C.realms[k].macro.mindN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
