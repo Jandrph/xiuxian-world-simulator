@@ -48060,6 +48060,58 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 45t_macro_war.js ----
+// ===== 正魔大战：正邪不两立，两阵相对各有死伤 =====
+Object.assign(Macro.prototype, {
+  yearXieWar() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.03)) return;
+    const good = this.chars.filter(c => c.alive && !c.inLocal && c.race === 0 && c.align !== 2);
+    const evil = this.chars.filter(c => c.alive && !c.inLocal && c.align === 2);
+    if (good.length < 4 || evil.length < 4) return;
+    const g = r.pick(good), e = r.pick(evil);
+    const at = g.loc;
+    let fallen = 0;
+    for (const c of [...good, ...evil]) {
+      if (!c.alive || r.chance(0.75)) continue;
+      this.charDie(c, '正魔大战之中力战而亡', null); fallen++;
+    }
+    this.xieWarN = (this.xieWarN || 0) + 1;
+    this.log(`正道与魔道于${H[at] ? H[at].name : '山野'}摆开两阵，${this.dn(g)}与${this.dn(e)}相对而立，一场大战之后，两方各折${fallen}人`, 3, at);
+  },
+});
+const _yrXie = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrXie.call(this); this.yearXieWar(); };
+
+ACHS.push(
+  { id: 'xiewar', g: '天地', n: '正魔大战', d: '正道与魔道摆开两阵，一场大战各有死伤', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.xieWarN || 0) > 0) }
+);
+
+// ---- 45u_macro_yaoraid.js ----
+// ===== 妖潮：妖族结群下山，人村遭劫 =====
+Object.assign(Macro.prototype, {
+  yearYaoRaid() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.05)) return;
+    const yaos = this.chars.filter(c => c.alive && !c.inLocal && c.race === 2);
+    if (yaos.length < 2) return;
+    const ya = r.pick(yaos);
+    const near = this.nbNear(ya.loc, 2).filter(i => { const h = H[i]; return h && !HTD[h.t].water && (h.pop || 0) > 10; });
+    if (!near.length) return;
+    const hi = r.pick(near), h = H[hi];
+    const loss = Math.min(0.2, 0.02 * yaos.length);
+    h.pop = Math.max(0, (h.pop || 0) * (1 - loss));
+    this.yaoRaidN = (this.yaoRaidN || 0) + 1;
+    this.log(`${h.name}一带妖修结群下山，村舍被焚、人畜遭掠，${this.dn(ya)}立于山头一声长啸`, 3, hi, ya, ya.fid);
+  },
+});
+const _yrYaoRaid = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrYaoRaid.call(this); this.yearYaoRaid(); };
+
+ACHS.push(
+  { id: 'yaoraid', g: '天地', n: '妖潮下山', d: '妖修结群下山，村落遭劫', ic: 'beast', ck: C => C.keys().some(k => (C.realms[k].macro.yaoRaidN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
