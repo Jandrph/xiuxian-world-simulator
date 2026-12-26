@@ -49681,6 +49681,24 @@ Macro.prototype.yearly = function () { _yrDabi.call(this); this.yearDabi(); };
 
 ACHS.push({ id: 'dabi', g: '宗门', n: '宗门大比', d: '宗门开大比，弟子登台较技', ic: 'sword', ck: C => C.keys().some(k => (C.realms[k].macro.dabiN || 0) > 0) });
 
+// ===== 门人下山历练：行万里路 =====
+Object.assign(Macro.prototype, {
+  yearTravel() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.05)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm >= 1 && c.realm <= 3);
+      if (!mem.length) continue;
+      const c = r.pick(mem);
+      c.cult = Math.min(1, c.cult + 0.06); c.temper = Math.min(100, (c.temper || 50) + 3);
+      this.travelN = (this.travelN || 0) + 1;
+      this.log(`${F.name}门人${this.dn(c)}下山历练，入世三载归来，眉宇间已见风霜`, 1, c.loc, c, F.id);
+    }
+  },
+});
+const _yrTravel = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrTravel.call(this); this.yearTravel(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
