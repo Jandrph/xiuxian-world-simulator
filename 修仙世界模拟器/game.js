@@ -50160,6 +50160,26 @@ Object.assign(Macro.prototype, {
 const _yrWd = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrWd.call(this); this.yearWound(); };
 
+// ===== 同门情谊：师兄照拂师弟 =====
+Object.assign(Macro.prototype, {
+  yearShixiong() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.05)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (mem.length < 2) continue;
+      const a = r.pick(mem);
+      const b = r.pick(mem);
+      if (a.id === b.id) continue;
+      b.cult = Math.min(1, b.cult + 0.05); a.temper = Math.min(100, (a.temper || 50) + 2);
+      this.shixiongN = (this.shixiongN || 0) + 1;
+      this.log(`${F.name}${this.dn(a)}携${this.dn(b)}同修，一并练剑、一并受罚，形影不离`, 1, a.loc, a, F.id);
+    }
+  },
+});
+const _yrSX = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSX.call(this); this.yearShixiong(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
