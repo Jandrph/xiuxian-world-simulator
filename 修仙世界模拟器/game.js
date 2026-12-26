@@ -50345,6 +50345,21 @@ Object.assign(Macro.prototype, {
 const _yrYX8 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrYX8.call(this); this.yearYinXin(); };
 
+// ===== 阴魂随行：鬼修驭鬼为伴 =====
+Object.assign(Macro.prototype, {
+  yearYinHun() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 12 || c.realm < 2 || !r.chance(0.035)) continue;
+      c.cult = Math.min(1, c.cult + 0.1); c.comp = Math.min(100, (c.comp || 50) + 2);
+      this.yinhunN = (this.yinhunN || 0) + 1;
+      this.log(`${this.dn(c)}夜行时身后跟着三两条阴魂，走一步响一声铃，路人闻之绕道`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrYH8 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrYH8.call(this); this.yearYinHun(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
