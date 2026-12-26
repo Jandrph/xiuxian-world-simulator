@@ -50635,6 +50635,21 @@ Object.assign(Sim.prototype, {
 const _yrZ12b = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ12b.call(this); this.yearHunters(); };
 
+// ===== 村中添屋：人丁渐旺 =====
+Object.assign(Sim.prototype, {
+  yearNewHomes() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.members.size < 8 || (v.houses || []).length > 22 || !r.chance(0.05)) continue;
+      v.fame = Math.min(100, (v.fame || 0) + 2);
+      this.newHomesN = (this.newHomesN || 0) + 1;
+      this.log(`${v.name}村东头添了十几间新屋，泥墙未干就有人搬了进去`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ12c = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ12c.call(this); this.yearNewHomes(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
