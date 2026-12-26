@@ -50585,6 +50585,25 @@ Sim.prototype.yearly = function () { _yrZ11d.call(this); this.yearCunshu(); };
 
 ACHS.push({ id: 'cunshu', g: '天地', n: '村塾', d: '村里办起村塾，蒙童诵书', ic: 'book', ck: C => C.keys().some(k => (C.realms[k].sim.cunshuN || 0) > 0) });
 
+// ===== 村中擂台：后生登台较技 =====
+Object.assign(Sim.prototype, {
+  yearArena() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.members.size < 12 || !r.chance(0.04)) continue;
+      const ms = [...v.members].filter(u => u.alive && u.race === 0 && u.realm === 0);
+      if (ms.length < 4) continue;
+      const a = r.pick(ms), b = r.pick(ms);
+      if (a === b) continue;
+      a.comp = Math.min(100, (a.comp || 50) + 2); b.comp = Math.min(100, (b.comp || 50) + 2);
+      this.arenaN = (this.arenaN || 0) + 1;
+      this.log(`${v.name}搭起擂台，${a.name}与${b.name}赤膊较技，围观的把嗓子都喊哑了`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ11e = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ11e.call(this); this.yearArena(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
