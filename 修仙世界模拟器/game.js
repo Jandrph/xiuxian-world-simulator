@@ -49754,6 +49754,29 @@ Object.assign(Macro.prototype, {
 const _yrGD = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrGD.call(this); this.yearGongde(); };
 
+// ===== 宗门禁地：擅入者自担生死 =====
+Object.assign(Macro.prototype, {
+  yearForbid() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || (F.level || 0) < 3 || !r.chance(0.04)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm >= 1 && c.realm <= 3);
+      if (!mem.length) continue;
+      const c = r.pick(mem);
+      this.forbidN = (this.forbidN || 0) + 1;
+      if (r.chance(0.4)) {
+        c.cult = Math.min(1, c.cult + 0.2); c.temper = Math.max(0, (c.temper || 50) - 4);
+        this.log(`${F.name}禁地里传出闷雷般的响动——${this.dn(c)}擅自闯了进去，出来时气息暴涨，却一言不发`, 2, c.loc, c, F.id);
+      } else {
+        c.cult = Math.max(0, c.cult - 0.05);
+        this.log(`${F.name}禁地石壁染血，${this.dn(c)}被守阵反噬，被人抬着出来`, 2, c.loc, c, F.id);
+      }
+    }
+  },
+});
+const _yrForbid = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrForbid.call(this); this.yearForbid(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
