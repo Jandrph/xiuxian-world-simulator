@@ -49661,6 +49661,26 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ===== 宗门大比：同门登台较技 =====
+Object.assign(Macro.prototype, {
+  yearDabi() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.05)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm >= 1 && c.realm <= 4);
+      if (mem.length < 4) continue;
+      const w = r.pick(mem);
+      w.cult = Math.min(1, w.cult + 0.06); w.comp = Math.min(100, (w.comp || 50) + 3);
+      this.dabiN = (this.dabiN || 0) + 1;
+      this.log(`${F.name}开宗门大比，${mem.length}名弟子登台较技，${this.dn(w)}独占鳌头，得赐灵丹一枚`, 1, w.loc, w, F.id);
+    }
+  },
+});
+const _yrDabi = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDabi.call(this); this.yearDabi(); };
+
+ACHS.push({ id: 'dabi', g: '宗门', n: '宗门大比', d: '宗门开大比，弟子登台较技', ic: 'sword', ck: C => C.keys().some(k => (C.realms[k].macro.dabiN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
