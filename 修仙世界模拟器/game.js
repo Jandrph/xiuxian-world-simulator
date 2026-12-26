@@ -47879,6 +47879,43 @@ Object.assign(Sim.prototype, {
 const _yrSeason = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrSeason.call(this); this.yearSeason(); };
 
+// ---- 45n_sim_spring.js ----
+// ===== 灵泉：灵气浓处的地脉中偶涌一眼灵泉 =====
+Object.assign(Sim.prototype, {
+  yearSpring() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || !v.members.size || v.spring) continue;
+      const qi = this.world.qiXZ ? this.world.qiXZ(v.x, v.z) : 1;
+      if (qi < 1.2 || !r.chance(0.08)) continue;
+      v.spring = 1; v.fame = Math.min(100, (v.fame || 0) + 5);
+      for (const u of v.members) if (u.alive && u.race === 0) u.life += 2;
+      this.springN = (this.springN || 0) + 1;
+      this.log(`${v.name}村中掘出一眼灵泉，泉水清冽终年不涸，饮者少病延年`, 2, v.x, v.z);
+    }
+  },
+});
+const _yrSpring = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrSpring.call(this); this.yearSpring(); };
+
+ACHS.push(
+  { id: 'spring', g: '天地', n: '灵泉涌出', d: '灵气浓处的村落掘出一眼灵泉', ic: 'water', ck: C => C.keys().some(k => (C.realms[k].sim.springN || 0) > 0) }
+);
+
+// ---- 45o_macro_bond.js ----
+// ===== 师徒同心：师在，徒自勤 =====
+Object.assign(Macro.prototype, {
+  yearBond() {
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || !c.master) continue;
+      const m = this.cById.get(c.master);
+      if (m && m.alive) c.cult = Math.min(1, c.cult + 0.004);
+    }
+  },
+});
+const _yrBond = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrBond.call(this); this.yearBond(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
