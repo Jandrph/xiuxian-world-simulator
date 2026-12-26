@@ -50517,6 +50517,22 @@ Object.assign(Macro.prototype, {
 const _yrZ10e = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ10e.call(this); this.yearPuppet(); };
 
+// ===== 村际互市：货郎往来 =====
+Object.assign(Sim.prototype, {
+  yearVMarket() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.vmarket || v.members.size < 10 || !r.chance(0.05)) continue;
+      v.vmarket = 1; v.fame = Math.min(100, (v.fame || 0) + 4);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, (u.comp || 50) + 1);
+      this.vMarketN = (this.vMarketN || 0) + 1;
+      this.log(`${v.name}与邻村通了互市，货郎担子往来不绝，村口渐渐热闹`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ11a = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ11a.call(this); this.yearVMarket(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
