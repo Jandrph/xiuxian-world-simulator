@@ -50024,6 +50024,23 @@ Object.assign(Macro.prototype, {
 const _yrPo = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrPo.call(this); this.yearPossess(); };
 
+// ===== 转世重来：大能一缕真灵入新胎 =====
+Object.assign(Macro.prototype, {
+  yearReborn() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'rift' || !r.chance(0.02)) continue;
+      if (this.charsOf(F).length > 16) continue;
+      const c = this.mkChar({ realm: 1, align: F.align, race: F.kind === 'yao' ? 2 : 0, fid: F.id, loc: F.cap, prodigy: true, title: '弟子' });
+      c.cult = Math.min(1, c.cult + 0.1);
+      this.rebornN = (this.rebornN || 0) + 1;
+      this.log(`${F.name}新收的孩童${c.name}开口便背出半篇古老经文——人说那是某位前辈转世重来`, 2, F.cap, c, F.id);
+    }
+  },
+});
+const _yrRb = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRb.call(this); this.yearReborn(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
