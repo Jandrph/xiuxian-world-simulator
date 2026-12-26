@@ -50279,6 +50279,25 @@ Object.assign(Macro.prototype, {
 const _yrPBd = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrPBd.call(this); this.yearPetBond(); };
 
+// ===== 度化：佛前一句，放下屠刀 =====
+Object.assign(Macro.prototype, {
+  yearDuhua() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 5 || c.realm < 3 || !r.chance(0.03)) continue;
+      const evil = this.chars.find(o => o.alive && !o.inLocal && o.path === 6 && o.align === 3 && o.id !== c.id && this.stepDist(o.loc, c.loc) <= 1);
+      if (!evil) continue;
+      evil.align = 1; evil.temper = Math.min(100, (evil.temper || 50) + 8);
+      this.duhuaN = (this.duhuaN || 0) + 1;
+      this.log(`${this.dn(c)}于佛前诵经七日夜，${this.dn(evil)}忽然掩面痛哭，弃刀于地，跪求剃度`, 3, evil.loc, evil, evil.fid);
+    }
+  },
+});
+const _yrDH8 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDH8.call(this); this.yearDuhua(); };
+
+ACHS.push({ id: 'duhua', g: '道途', n: '佛前度化', d: '佛修度化魔修为善', ic: 'buddha', ck: C => C.keys().some(k => (C.realms[k].macro.duhuaN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
