@@ -50736,6 +50736,22 @@ Sim.prototype.yearly = function () { _yrZ13c.call(this); this.yearVFair(); };
 
 ACHS.push({ id: 'vfair', g: '天地', n: '村中庙会', d: '村里办起庙会，四乡来集', ic: 'temple', ck: C => C.keys().some(k => (C.realms[k].sim.vFairN || 0) > 0) });
 
+// ===== 村中赛龙舟：号子震天 =====
+Object.assign(Sim.prototype, {
+  yearDragonBoat() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.members.size < 10 || !r.chance(0.03)) continue;
+      v.fame = Math.min(100, (v.fame || 0) + 3);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, (u.comp || 50) + 1);
+      this.dragonN = (this.dragonN || 0) + 1;
+      this.log(`${v.name}河上赛起龙舟，鼓点敲得人心里发烫，两岸号子震天`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ13d = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ13d.call(this); this.yearDragonBoat(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
