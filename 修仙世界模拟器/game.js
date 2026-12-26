@@ -49889,6 +49889,22 @@ Object.assign(Macro.prototype, {
 const _yrCaus = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrCaus.call(this); this.yearCasus(); };
 
+// ===== 宝物库遭窃：镇派之宝不翼而飞 =====
+Object.assign(Macro.prototype, {
+  yearSteal() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || !F.treasure || !r.chance(0.03)) continue;
+      const nm = F.treasure.name;
+      F.treasure = null; F.fame = Math.max(0, (F.fame || 0) - 5);
+      this.stealN = (this.stealN || 0) + 1;
+      this.log(`${F.name}宝物库失窃，「${nm}」不翼而飞，看守弟子至今说不出个所以然`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrSteal = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSteal.call(this); this.yearSteal(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
