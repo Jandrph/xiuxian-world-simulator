@@ -49975,6 +49975,21 @@ Object.assign(Macro.prototype, {
 const _yrBD = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrBD.call(this); this.yearBaseDmg(); };
 
+// ===== 丹毒：服丹过多，积毒在身 =====
+Object.assign(Macro.prototype, {
+  yearToxin() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 2 || !r.chance(0.02)) continue;
+      c.comp = Math.max(0, (c.comp || 50) - 2); c.cult = Math.max(0, c.cult - 0.05);
+      this.toxinN = (this.toxinN || 0) + 1;
+      this.log(`${this.dn(c)}常年服丹，丹毒积于经脉，指尖泛出青黑`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrTX = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrTX.call(this); this.yearToxin(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
