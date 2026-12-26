@@ -50797,6 +50797,23 @@ Object.assign(Macro.prototype, {
 const _yrZ14b = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ14b.call(this); this.yearHerbYear(); };
 
+// ===== 炼丹炸炉：丹房一声闷响 =====
+Object.assign(Macro.prototype, {
+  yearFurnace() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.04)) continue;
+      F.fame = Math.max(0, (F.fame || 0) - 2);
+      this.furnaceN = (this.furnaceN || 0) + 1;
+      this.log(`${F.name}丹房一声闷响，炉盖掀翻上梁——一炉好丹炸成了焦渣`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrZ14c = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ14c.call(this); this.yearFurnace(); };
+
+ACHS.push({ id: 'furnace', g: '宗门', n: '炼丹炸炉', d: '丹房一声闷响，一炉好丹成渣', ic: 'fire', ck: C => C.keys().some(k => (C.realms[k].macro.furnaceN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
