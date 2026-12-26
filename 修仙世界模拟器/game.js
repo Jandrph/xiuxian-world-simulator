@@ -50360,6 +50360,21 @@ Object.assign(Macro.prototype, {
 const _yrYH8 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrYH8.call(this); this.yearYinHun(); };
 
+// ===== 养蛊九转：蛊虫一转一重天 =====
+Object.assign(Macro.prototype, {
+  yearGuNine() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 13 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.1);
+      this.guNineN = (this.guNineN || 0) + 1;
+      this.log(`${this.dn(c)}养的蛊虫又蜕了一转，壳色如血玉，隐有鸣声`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ9a = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ9a.call(this); this.yearGuNine(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
