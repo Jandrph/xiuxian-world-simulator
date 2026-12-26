@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34801,6 +34801,7 @@ Object.assign(UI.prototype, {
     if (i === 27) { body.innerHTML = this.guideV27(); body.scrollTop = 0; return; }
     if (i === 28) { body.innerHTML = this.guideV28(); body.scrollTop = 0; return; }
     if (i === 29) { body.innerHTML = this.guideV29(); body.scrollTop = 0; return; }
+    if (i === 30) { body.innerHTML = this.guideV30(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -49296,6 +49297,24 @@ Macro.prototype.yearly = function () { _yrYK.call(this); this.yearYaoKing(); };
 ACHS.push(
   { id: 'yaoking', g: '宗门', n: '妖庭新王', d: '妖庭群妖大会，推一妖为王', ic: 'crown', ck: C => C.keys().some(k => (C.realms[k].macro.yaoKingN || 0) > 0) }
 );
+
+
+Object.assign(UI.prototype, {
+  guideV30() {
+    return `<h3 class="sec">天命与开疆</h3><p class="gp">应劫而生的人、洗髓换骨的根、开府立寨的地，与一念之间的正邪。</p>
+      <div class="flowlist">
+        <div><b>天命之子</b>约五十年一遇，有位身怀异香、观者伏地的孩子降生，天资、悟性、气运俱佳。</div>
+        <div><b>洗髓换骨</b>修士偶得灵药易髓，灵根凭空更进一步。</div>
+        <div><b>开疆辟土</b>势力渐强，会把邻近的无主之地纳入版图（地盘上限十四格）。</div>
+        <div><b>洞府</b>境界高的修士会择一处灵地开府而居。</div>
+        <div><b>一念入魔 / 改邪归正</b>心志失守者堕入魔道；受佛法感化者弃魔从正——两者互为表里。</div>
+        <div><b>铸剑堂</b>宗门开炉炼器，新成一宝交门人执掌；另有<b>晋升大典</b>赐服设宴。</div>
+        <div><b>村中喜事</b>凡人成亲摆流水席；<b>灵谷</b>则令村人食之延年。</div>
+        <div><b>散修拜山</b>慕名而来的散修长跪三日，终入山门；<b>妖庭新王</b>由群妖大会推举。</div>
+        <div><b>小世界灵潮</b>灵气潮涌三年，草木疯长；编年史还多了「三星」筛选与年份框。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
