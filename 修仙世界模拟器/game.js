@@ -49739,6 +49739,21 @@ Object.assign(Macro.prototype, {
 const _yrCG = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrCG.call(this); this.yearChuangong(); };
 
+// ===== 宗门功德碑：为历代掌门立碑 =====
+Object.assign(Macro.prototype, {
+  yearGongde() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || F.gongde || !r.chance(0.05)) continue;
+      F.gongde = 1; F.fame = Math.min(100, (F.fame || 0) + 4);
+      this.gongdeN = (this.gongdeN || 0) + 1;
+      this.log(`${F.name}山门前立起功德碑，历代掌门名讳一一刻上，香火缭绕`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrGD = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrGD.call(this); this.yearGongde(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
