@@ -47532,7 +47532,7 @@ Object.assign(Macro.prototype, {
       const m = this.cById.get(c.mate);
       if (!m || !m.alive || m.inLocal) continue;
       if (c.id > m.id) continue;
-      c.cult = Math.min(1, c.cult + 0.04); m.cult = Math.min(1, m.cult + 0.04);
+      c.cult = Math.min(1, c.cult + 0.005); m.cult = Math.min(1, m.cult + 0.005);
       if (r.chance(0.05)) {
         this.dualN = (this.dualN || 0) + 1;
         this.log(`${this.dn(c)}与${this.dn(m)}双修数月，两人气机交融，同进一境`, 1, c.loc, c, c.fid);
@@ -47661,7 +47661,7 @@ Object.assign(Macro.prototype, {
     for (const c of this.chars) {
       if (!c.alive || c.inLocal) continue;
       const h = H[c.loc];
-      if (h && h.vein >= 1) c.cult = Math.min(1, c.cult + 0.02 * h.vein + (h.fudi ? 0.05 : 0));
+      if (h && h.vein >= 1) c.cult = Math.min(1, c.cult + 0.004 * h.vein + (h.fudi ? 0.01 : 0));
     }
     for (const F of this.factions) {
       if (!F.alive) continue;
