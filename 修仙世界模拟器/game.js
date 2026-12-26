@@ -50074,6 +50074,21 @@ Object.assign(Macro.prototype, {
 const _yrDb = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrDb.call(this); this.yearDeathbed(); };
 
+// ===== 化凡：散功归隐 =====
+Object.assign(Macro.prototype, {
+  yearFanhua() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 4 || !r.chance(0.01)) continue;
+      c.realm = 0; c.cult = 0; c.fanhua = 1;
+      this.fanhuaN = (this.fanhuaN || 0) + 1;
+      this.log(`${this.dn(c)}一夜散尽修为，卸下道袍，在山下开了间茶铺——从此世上再无此人名号`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrFh = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrFh.call(this); this.yearFanhua(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
