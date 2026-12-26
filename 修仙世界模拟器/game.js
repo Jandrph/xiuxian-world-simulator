@@ -50089,6 +50089,24 @@ Object.assign(Macro.prototype, {
 const _yrFh = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrFh.call(this); this.yearFanhua(); };
 
+// ===== 渡劫护法：同门结阵相护 =====
+Object.assign(Macro.prototype, {
+  yearGuardTrib() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 5 || !r.chance(0.03)) continue;
+      const guards = this.chars.filter(o => o.alive && !o.inLocal && o.id !== c.id && o.fid === c.fid && o.realm >= 3);
+      if (!guards.length) continue;
+      for (const g of guards) g.temper = Math.min(100, (g.temper || 50) + 2);
+      c.cult = Math.min(1, c.cult + 0.08);
+      this.guardTribN = (this.guardTribN || 0) + 1;
+      this.log(`${this.dn(c)}引动天劫，${guards.length}名同门结阵护法，雷光三日夜不散`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrGT = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrGT.call(this); this.yearGuardTrib(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
