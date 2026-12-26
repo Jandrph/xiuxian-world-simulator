@@ -50390,6 +50390,21 @@ Object.assign(Macro.prototype, {
 const _yrZ9b = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ9b.call(this); this.yearShuyuan(); };
 
+// ===== 观星台：夜观天象，引星力入体 =====
+Object.assign(Macro.prototype, {
+  yearXingTai() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 15 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.1);
+      this.xingtaiN = (this.xingtaiN || 0) + 1;
+      this.log(`${this.dn(c)}于观星台独坐一夜，北斗垂芒落于肩头，寒气逼人`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ9c = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ9c.call(this); this.yearXingTai(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
