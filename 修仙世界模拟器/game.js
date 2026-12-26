@@ -50551,6 +50551,22 @@ Sim.prototype.yearly = function () { _yrZ11b.call(this); this.yearYicang(); };
 
 ACHS.push({ id: 'yicang', g: '天地', n: '村中义仓', d: '村人共设义仓，丰年积谷', ic: 'box', ck: C => C.keys().some(k => (C.realms[k].sim.yicangN || 0) > 0) });
 
+// ===== 村中打井：一井活一村 =====
+Object.assign(Sim.prototype, {
+  yearWellDig() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.welldig || v.members.size < 8 || !r.chance(0.05)) continue;
+      v.welldig = 1; v.fame = Math.min(100, (v.fame || 0) + 2);
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.life += 1;
+      this.welldigN = (this.welldigN || 0) + 1;
+      this.log(`${v.name}在村心掘井一口，出水清甜，自此旱时不愁饮水`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ11c = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ11c.call(this); this.yearWellDig(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
