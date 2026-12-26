@@ -50122,6 +50122,24 @@ Object.assign(Macro.prototype, {
 const _yrSJ = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrSJ.call(this); this.yearShijie(); };
 
+// ===== 飞升遗训：登台之前留一语 =====
+Object.assign(Macro.prototype, {
+  yearAscendWord() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 6 || !r.chance(0.02)) continue;
+      const mem = this.chars.filter(o => o.alive && !o.inLocal && o.fid === c.fid && o.realm < c.realm);
+      for (const o of mem.slice(0, 6)) o.temper = Math.min(100, (o.temper || 50) + 2);
+      this.ascendWordN = (this.ascendWordN || 0) + 1;
+      this.log(`${this.dn(c)}登飞升台前留遗训于石壁：「道无捷径，唯守一心」`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrAW = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrAW.call(this); this.yearAscendWord(); };
+
+ACHS.push({ id: 'feisheng', g: '修士', n: '飞升遗训', d: '登飞升台前石壁留训', ic: 'spark', ck: C => C.keys().some(k => (C.realms[k].macro.ascendWordN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
