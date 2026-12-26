@@ -50007,6 +50007,23 @@ Macro.prototype.yearly = function () { _yrHD.call(this); this.yearHeartDemon(); 
 
 ACHS.push({ id: 'xinmo', g: '修士', n: '心魔', d: '道心不稳者入定遇心魔', ic: 'demon', ck: C => C.keys().some(k => (C.realms[k].macro.heartDemonN || 0) > 0) });
 
+// ===== 夺舍：大能转生同门肩上 =====
+Object.assign(Macro.prototype, {
+  yearPossess() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 6 || !r.chance(0.006)) continue;
+      const t = this.chars.find(o => o.alive && !o.inLocal && o.id !== c.id && o.fid === c.fid && o.realm >= 1 && o.realm < c.realm);
+      if (!t) continue;
+      t.cult = Math.min(1, t.cult + 0.25); t.temper = Math.max(0, (t.temper || 50) - 3);
+      this.possessN = (this.possessN || 0) + 1;
+      this.log(`${this.dn(c)}寿元将尽，一缕元神没入${this.dn(t)}眉心——自此那人言谈举止，竟与前人无异`, 3, t.loc, t, t.fid);
+    }
+  },
+});
+const _yrPo = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrPo.call(this); this.yearPossess(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
