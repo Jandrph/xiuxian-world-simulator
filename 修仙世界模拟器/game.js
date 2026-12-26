@@ -50298,6 +50298,21 @@ Macro.prototype.yearly = function () { _yrDH8.call(this); this.yearDuhua(); };
 
 ACHS.push({ id: 'duhua', g: '道途', n: '佛前度化', d: '佛修度化魔修为善', ic: 'buddha', ck: C => C.keys().some(k => (C.realms[k].macro.duhuaN || 0) > 0) });
 
+// ===== 吞噬夺道：魔修吞噬精血 =====
+Object.assign(Macro.prototype, {
+  yearDevour() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 6 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.15); c.kills = (c.kills || 0) + 1; c.temper = Math.max(0, (c.temper || 50) - 2);
+      this.devourN = (this.devourN || 0) + 1;
+      this.log(`${this.dn(c)}擒住一名散修，吞其精血以补己身——修为大涨，眼底血光更盛`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrDv8 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrDv8.call(this); this.yearDevour(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
