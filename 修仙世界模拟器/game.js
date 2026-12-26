@@ -50894,6 +50894,23 @@ Object.assign(Sim.prototype, {
 const _yrZ15c = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ15c.call(this); this.yearMural(); };
 
+// ===== 百艺宗师：一艺通神，宗门来请 =====
+Object.assign(Macro.prototype, {
+  yearCraftMaster() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 2 || !r.chance(0.02)) continue;
+      c.cult = Math.min(1, c.cult + 0.1); c.comp = Math.min(100, (c.comp || 50) + 3);
+      this.craftMasterN = (this.craftMasterN || 0) + 1;
+      this.log(`${this.dn(c)}以一门手艺闻名一方，丹会器会皆请其上座，人称宗师`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ15d = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ15d.call(this); this.yearCraftMaster(); };
+
+ACHS.push({ id: 'craftmaster', g: '百艺', n: '百艺宗师', d: '以一门手艺闻名一方，人称宗师', ic: 'hammer', ck: C => C.keys().some(k => (C.realms[k].macro.craftMasterN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
