@@ -47933,6 +47933,44 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ---- 45p_macro_rumor.js ----
+// ===== 天地逸闻：十五种小事件，年年岁岁添些烟火气 =====
+const RUMORS = [
+  { k: 'crane', fx(m, r, hi, h) { const c = m.pickChar(p => p.alive && !p.inLocal && p.race === 0); if (!c) return ''; c.comp = Math.min(100, c.comp + 3); return `有仙鹤衔书飞至${h.name}，落于${m.dn(c)}肩头，书中所记尽是天机`; } },
+  { k: 'tomb', fx(m, r, hi, h) { m.spawnTreasure(hi, r.int(1, 3)); return `${h.name}古墓为雨水冲开，墓中旧物散落一地`; } },
+  { k: 'fire', fx(m, r, hi, h) { for (const i of m.nbNear(hi, 1)) { const x = m.hexes[i]; if (x && !HTD[x.t].water) x.pop = Math.max(0, (x.pop || 0) * 0.97); } return `${h.name}山火三日不熄，烟蔽半日天光`; } },
+  { k: 'pearl', fx(m, r, hi, h) { m.spawnTreasure(hi, r.int(1, 3)); return `${h.name}渔人撒网，网得一珠，夜能发光`; } },
+  { k: 'iron', fx(m, r, hi, h) { m.spawnTreasure(hi, r.int(2, 4)); return `夜里一道火光坠于${h.name}，拾之乃一块铁，入手犹温`; } },
+  { k: 'bloom', fx(m, r, hi, h) { h.pop = (h.pop || 0) * 1.02 + 2; return `${h.name}老树逢春开花万朵，香气十数里可闻，乡人皆以为吉兆`; } },
+  { k: 'mirage', fx(m, r, hi, h) { let n = 0; for (const c of m.chars) if (c.alive && !c.inLocal && r.chance(0.05)) { c.temper = Math.min(100, (c.temper || 50) + 3); n++; } return n ? `${h.name}上空现海市蜃楼半日，见者${n}人心境为之一开` : ''; } },
+  { k: 'beast', fx(m, r, hi, h) { let n = 0; for (const c of m.chars) if (c.alive && !c.inLocal && (c.race === 2 || c.path === 4) && r.chance(0.2)) { c.cult = Math.min(1, c.cult + 0.08); n++; } return n ? `${h.name}林中有异兽出没，见者${n}人若有所得` : ''; } },
+  { k: 'thunder', fx(m, r, hi, h) { let n = 0; for (const c of m.chars) if (c.alive && !c.inLocal && c.path === 3 && r.chance(0.3)) { c.cult = Math.min(1, c.cult + 0.08); n++; } return n ? `${h.name}雷雨大作，${n}位体修迎着雷光淬体` : ''; } },
+  { k: 'poem', fx(m, r, hi, h) { let n = 0; for (const c of m.chars) if (c.alive && !c.inLocal && r.chance(0.04)) { c.comp = Math.min(100, (c.comp || 50) + 4); n++; } return n ? `${h.name}有文人题壁，一首长句传遍四乡，${n}人读后有悟` : ''; } },
+  { k: 'rob', fx(m, r, hi, h) { const F = h.owner ? m.fById.get(h.owner) : null; if (!F || !F.alive) return ''; F.stones = Math.max(0, (F.stones || 0) - 15); return `${h.name}商队途中遇劫，${F.name}损失一笔灵石`; } },
+  { k: 'hero', fx(m, r, hi, h) { const c = m.pickChar(p => p.alive && !p.inLocal && p.race === 0); if (!c) return ''; c.temper = Math.min(100, (c.temper || 50) + 5); m.deed(c, '于' + h.name + '救人于危难'); return `${h.name}有恶霸横行，${m.dn(c)}路见不平，一剑了之`; } },
+  { k: 'well', fx(m, r, hi, h) { h.pop = (h.pop || 0) * 1.03 + 5; return `${h.name}村中井水忽变得甘冽，四邻皆来担水`; } },
+  { k: 'stele', fx(m, r, hi, h) { let n = 0; for (const c of m.chars) if (c.alive && !c.inLocal && r.chance(0.04)) { c.comp = Math.min(100, (c.comp || 50) + 3); c.temper = Math.min(100, (c.temper || 50) + 2); n++; } return n ? `${h.name}田野间塌出一块古碑，碑上文字无人能识，${n}人却看得入了神` : ''; } },
+  { k: 'doctor', fx(m, r, hi, h) { let n = 0; for (const c of m.chars) if (c.alive && !c.inLocal && r.chance(0.03)) { c.life += 1; n++; } return n ? `${h.name}来了一位游方郎中，施药济人，${n}人因此添了一岁寿元` : ''; } },
+];
+Object.assign(Macro.prototype, {
+  pickChar(fn) { for (const c of this.chars) if (fn(c)) return c; return null; },
+  yearRumor() {
+    const r = this.rng, H = this.hexes;
+    if (!H.length || this.kind === 'gu' || !r.chance(0.4)) return;
+    const h = this.pickHex(x => HTD[x.t].water ? 0 : 1) || r.pick(H), R = r.pick(RUMORS);
+    const s = R.fx(this, r, h.i, h);
+    if (!s) return;
+    this.rumorN = (this.rumorN || 0) + 1;
+    this.log(`【逸闻】${s}`, 1, h.i);
+  },
+});
+const _yrRumor = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrRumor.call(this); this.yearRumor(); };
+
+ACHS.push(
+  { id: 'rumor', g: '天地', n: '天地逸闻', d: '世间流传开一桩逸闻', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.rumorN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
