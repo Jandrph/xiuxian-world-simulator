@@ -50668,6 +50668,22 @@ Sim.prototype.yearly = function () { _yrZ12d.call(this); this.yearMedic(); };
 
 ACHS.push({ id: 'medic', g: '天地', n: '村中名医', d: '走方郎中山村挂牌', ic: 'herb', ck: C => C.keys().some(k => (C.realms[k].sim.medicN || 0) > 0) });
 
+// ===== 村中打更：夜夜平安 =====
+Object.assign(Sim.prototype, {
+  yearWatch() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.watch || v.members.size < 8 || !r.chance(0.04)) continue;
+      v.watch = 1;
+      for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0) u.comp = Math.min(100, (u.comp || 50) + 1);
+      this.watchN = (this.watchN || 0) + 1;
+      this.log(`${v.name}设了打更人，夜夜梆子声从巷头敲到巷尾，防火防盗`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ12e = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ12e.call(this); this.yearWatch(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
