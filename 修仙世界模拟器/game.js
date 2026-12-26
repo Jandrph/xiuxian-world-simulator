@@ -50863,6 +50863,22 @@ Object.assign(Sim.prototype, {
 const _yrZ15a = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ15a.call(this); this.yearMedicCare(); };
 
+// ===== 卜算天象：一卦知晴雨 =====
+Object.assign(Macro.prototype, {
+  yearDivine() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.03)) continue;
+      F.fame = Math.min(100, (F.fame || 0) + 2);
+      const omen = r.pick(['来年大熟', '西北有兵', '水患将至', '贵人在东', '灵脉转旺']);
+      this.divineN = (this.divineN || 0) + 1;
+      this.log(`${F.name}长老设坛卜卦，得一谶语：「${omen}」，四方乡人闻之皆来问吉凶`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrZ15b = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ15b.call(this); this.yearDivine(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
