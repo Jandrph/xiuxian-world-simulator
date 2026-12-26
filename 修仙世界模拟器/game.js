@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34798,6 +34798,7 @@ Object.assign(UI.prototype, {
     if (i === 24) { body.innerHTML = this.guideV24(); body.scrollTop = 0; return; }
     if (i === 25) { body.innerHTML = this.guideV25(); body.scrollTop = 0; return; }
     if (i === 26) { body.innerHTML = this.guideV26(); body.scrollTop = 0; return; }
+    if (i === 27) { body.innerHTML = this.guideV27(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -48400,6 +48401,23 @@ Sim.prototype.yearly = function () { _yrNight.call(this); this.yearNightMarket()
 ACHS.push(
   { id: 'night', g: '天地', n: '夜市灯火', d: '铺面开张的村子办起夜市', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].sim.nightN || 0) > 0) }
 );
+
+
+Object.assign(UI.prototype, {
+  guideV27() {
+    return `<h3 class="sec">人间烟火</h3><p class="gp">灵兽生死、散修聚散、村碑夜市、王朝祭天——世间的细处。</p>
+      <div class="flowlist">
+        <div><b>灵兽战死</b>灵兽也会为护主与妖兽相搏而亡，主人立碑葬之。</div>
+        <div><b>大限将至</b>寿元只余三年的修士会闭门谢客、分赠法器，或独坐山巅三日不语。</div>
+        <div><b>江湖小聚</b>同格散修偶遇，煮酒论道，各有所得。</div>
+        <div><b>村碑</b>村落会立碑记村名由来（四种说法任取其一）。</div>
+        <div><b>开仓赈灾</b>国运昌隆的王朝开仓赈济、减免赋税，治下人口渐长。</div>
+        <div><b>药圃</b>灵气浓处的村落会开出药圃，村人悟性略进。</div>
+        <div><b>郊祭天地</b>王朝立坛告庙，四方来观，并点亮天帝庙（下次天灾可减损）。</div>
+        <div><b>夜市</b>有了铺面的村子入夜不歇，灯火到三更。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
