@@ -47847,6 +47847,38 @@ ACHS.push(
   { id: 'marriage', g: '宗门', n: '两家结亲', d: '两个世家结为姻亲，盟好百年', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.marriageN || 0) > 0) }
 );
 
+// ---- 45m_sim_season.js ----
+// ===== 四时农事：春耕、夏耘、秋收、冬藏 =====
+Object.assign(Sim.prototype, {
+  yearSeason() {
+    const r = this.rng;
+    if (!this.villages.length) return;
+    const m = Math.floor((this.tick % (TPY * 4)) / TPY);
+    if (this.seasonM === m) return;
+    this.seasonM = m;
+    if (this.tick < TPY * 4) return;          // 第一年不计
+    for (const v of this.villages) {
+      if (!v.alive || !v.members.size) continue;
+      const J = v.jobs || {};
+      if (m === 0) {
+        if ((J.food || 0) > 0 && r.chance(0.15)) this.log(`${v.name}春耕忙，农人下田，犁牛遍野`, 1, v.x, v.z);
+      } else if (m === 1) {
+        v.fame = Math.min(100, (v.fame || 0) + 0.5);
+      } else if (m === 2) {
+        if ((J.food || 0) >= 2 && r.chance(0.3)) {
+          this.addHouse(v);
+          if (r.chance(0.2)) this.log(`${v.name}秋收丰稔，谷堆如小山，村中又添新屋`, 1, v.x, v.z);
+        }
+      } else {
+        if ((J.food || 0) === 0 && r.chance(0.1)) this.log(`${v.name}冬来无储粮，村中人人面有菜色`, 1, v.x, v.z);
+        else if ((J.food || 0) > 0 && r.chance(0.05)) this.log(`${v.name}冬藏已毕，家家闭户围炉，静待来春`, 1, v.x, v.z);
+      }
+    }
+  },
+});
+const _yrSeason = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrSeason.call(this); this.yearSeason(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
