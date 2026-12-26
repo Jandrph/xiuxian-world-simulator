@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34800,6 +34800,7 @@ Object.assign(UI.prototype, {
     if (i === 26) { body.innerHTML = this.guideV26(); body.scrollTop = 0; return; }
     if (i === 27) { body.innerHTML = this.guideV27(); body.scrollTop = 0; return; }
     if (i === 28) { body.innerHTML = this.guideV28(); body.scrollTop = 0; return; }
+    if (i === 29) { body.innerHTML = this.guideV29(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -48926,6 +48927,24 @@ Sim.prototype.yearly = function () { _yrAnc.call(this); this.yearAncestor(); };
 ACHS.push(
   { id: 'ancestor', g: '天地', n: '春秋两祭', d: '村人聚于祠堂祭祖，慎终追远', ic: 'temple', ck: C => C.keys().some(k => (C.realms[k].sim.ancestorN || 0) > 0) }
 );
+
+
+Object.assign(UI.prototype, {
+  guideV29() {
+    return `<h3 class="sec">乡约与商路</h3><p class="gp">村约、商路、盟主、试炼——人间事自此更密。</p>
+      <div class="flowlist">
+        <div><b>乡约石刻</b>村落会立下乡约：不得斗殴、不得盗田、有难同当，民风为之一变。</div>
+        <div><b>商路互市</b>关系良好的两方势力互通商路，各得灵石、关系渐厚。</div>
+        <div><b>寒潮</b>北风卷地、滴水成冰，一方人丁折损。</div>
+        <div><b>演法大会</b>底蕴够厚的宗门登台演法，门人修为俱进；另有<b>宗门试炼</b>遣新弟子入山历练。</div>
+        <div><b>灵兽幼崽</b>无兽的御兽师偶会捡到幼崽结契；小世界里的<b>妖兽成精</b>也成气候。</div>
+        <div><b>共推盟主</b>三家以上宗门会共推一方为盟主，从此一方有难、八方来援。</div>
+        <div><b>村中学塾</b>文教之家会开起学塾，少年悟性大进；另有<b>修桥铺路</b>与<b>春秋两祭</b>。</div>
+        <div><b>古战场</b>旧年战场为雨水冲开，露出断戟残甲与遗物。</div>
+        <div><b>封山</b>宗门会紧闭山门五年，门人闭关苦修；<b>百鸟朝凤</b>则令见者心境澄明。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
