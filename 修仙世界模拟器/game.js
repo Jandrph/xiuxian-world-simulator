@@ -50472,6 +50472,21 @@ Macro.prototype.yearly = function () { _yrZ10b.call(this); this.yearLianShi(); }
 
 ACHS.push({ id: 'lianzhi', g: '道途', n: '炼尸', d: '尸修所炼之尸渐成飞僵', ic: 'skull', ck: C => C.keys().some(k => (C.realms[k].macro.lianShiN || 0) > 0) });
 
+// ===== 兵修戍边：铁甲寒霜 =====
+Object.assign(Macro.prototype, {
+  yearBian() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 20 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.08); c.comp = Math.min(100, (c.comp || 50) + 2);
+      this.bianN = (this.bianN || 0) + 1;
+      this.log(`${this.dn(c)}领兵戍边三载，甲上一路风霜，囚首也认得他这杆旗`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ10c = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ10c.call(this); this.yearBian(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
