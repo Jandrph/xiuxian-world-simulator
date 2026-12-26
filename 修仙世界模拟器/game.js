@@ -50375,6 +50375,21 @@ Object.assign(Macro.prototype, {
 const _yrZ9a = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ9a.call(this); this.yearGuNine(); };
 
+// ===== 儒门书院：弦歌不辍 =====
+Object.assign(Macro.prototype, {
+  yearShuyuan() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 14 || c.realm < 2 || !r.chance(0.03)) continue;
+      c.cult = Math.min(1, c.cult + 0.08); c.temper = Math.min(100, (c.temper || 50) + 2);
+      this.shuyuanN = (this.shuyuanN || 0) + 1;
+      this.log(`${this.dn(c)}开院讲学，乡里孩童皆能诵上两句，弦歌之声达于四野`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrZ9b = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ9b.call(this); this.yearShuyuan(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
