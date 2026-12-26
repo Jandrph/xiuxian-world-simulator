@@ -50829,6 +50829,25 @@ Object.assign(Macro.prototype, {
 const _yrZ14d = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrZ14d.call(this); this.yearForge(); };
 
+// ===== 制符：一笔成，纸上有光 =====
+Object.assign(Macro.prototype, {
+  yearTalisman() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.04)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (!mem.length) continue;
+      let n = 0;
+      for (const c of mem) if (r.chance(0.4)) { c.cult = Math.min(1, c.cult + 0.04); n++; }
+      if (!n) continue;
+      this.talismanN = (this.talismanN || 0) + 1;
+      this.log(`${F.name}符堂连日赶工，笔尖朱砂一点，符纸开出青光——${n}名弟子各领三张`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrZ14e = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ14e.call(this); this.yearTalisman(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
