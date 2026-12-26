@@ -47823,6 +47823,30 @@ ACHS.push(
   { id: 'wardbreak', g: '宗门', n: '大阵被破', d: '一方宗门的护山大阵为人所破', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.wardBreakN || 0) > 0) }
 );
 
+// ---- 45l_macro_marriage.js ----
+// ===== 世家联姻：两家结亲，盟好百年 =====
+Object.assign(Macro.prototype, {
+  yearMarriage() {
+    const r = this.rng;
+    const clans = this.factions.filter(F => F.alive && F.kind === 'clan');
+    if (clans.length < 2 || !r.chance(0.08)) return;
+    const A = r.pick(clans);
+    const B = r.pick(clans.filter(F => F !== A));
+    if (!B || !A.rel || !B.rel) return;
+    if (A.rel[B.id] < 0 || (A.wars && A.wars.has(B.id))) return;
+    A.rel[B.id] = (A.rel[B.id] || 0) + 12; B.rel[A.id] = (B.rel[A.id] || 0) + 12;
+    A.fame = Math.min(100, (A.fame || 0) + 2); B.fame = Math.min(100, (B.fame || 0) + 2);
+    this.marriageN = (this.marriageN || 0) + 1;
+    this.log(`${A.name}与${B.name}结为姻亲，两家互换聘礼、共修祖祠，盟好百年`, 2, A.cap, null, A.id);
+  },
+});
+const _yrMarriage = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrMarriage.call(this); this.yearMarriage(); };
+
+ACHS.push(
+  { id: 'marriage', g: '宗门', n: '两家结亲', d: '两个世家结为姻亲，盟好百年', ic: 'bless', ck: C => C.keys().some(k => (C.realms[k].macro.marriageN || 0) > 0) }
+);
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
