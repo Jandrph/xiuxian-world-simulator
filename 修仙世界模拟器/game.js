@@ -50911,6 +50911,22 @@ Macro.prototype.yearly = function () { _yrZ15d.call(this); this.yearCraftMaster(
 
 ACHS.push({ id: 'craftmaster', g: '百艺', n: '百艺宗师', d: '以一门手艺闻名一方，人称宗师', ic: 'hammer', ck: C => C.keys().some(k => (C.realms[k].macro.craftMasterN || 0) > 0) });
 
+// ===== 稀世材料：一块陨铁换来半宗库 =====
+Object.assign(Macro.prototype, {
+  yearRareMat() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.03)) continue;
+      F.stones = (F.stones || 0) + 15;
+      const nm = r.pick(['陨铁', '千年寒髓', '鲛人泪', '玄铜', '凤凰羽']);
+      this.rareMatN = (this.rareMatN || 0) + 1;
+      this.log(`${F.name}门下偶得一块${nm}，市上争价，库藏一下丰了半截`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrZ15e = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrZ15e.call(this); this.yearRareMat(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
