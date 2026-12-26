@@ -50684,6 +50684,25 @@ Object.assign(Sim.prototype, {
 const _yrZ12e = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrZ12e.call(this); this.yearWatch(); };
 
+// ===== 县衙理讼：一场官司了数月 =====
+Object.assign(Sim.prototype, {
+  yearLawsuit() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive || v.members.size < 10 || !r.chance(0.03)) continue;
+      const ms = [...v.members].filter(u => u.alive && u.race === 0 && u.realm === 0);
+      if (ms.length < 4) continue;
+      const a = r.pick(ms), b = r.pick(ms);
+      if (a === b) continue;
+      a.comp = Math.max(0, (a.comp || 50) - 1); b.comp = Math.min(100, (b.comp || 50) + 1);
+      this.lawsuitN = (this.lawsuitN || 0) + 1;
+      this.log(`${v.name}${a.name}与${b.name}为半亩水田打进县衙，官司打了三月，判得公道`, 1, v.x, v.z);
+    }
+  },
+});
+const _yrZ13a = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrZ13a.call(this); this.yearLawsuit(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
