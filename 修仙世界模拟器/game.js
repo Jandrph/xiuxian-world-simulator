@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34799,6 +34799,7 @@ Object.assign(UI.prototype, {
     if (i === 25) { body.innerHTML = this.guideV25(); body.scrollTop = 0; return; }
     if (i === 26) { body.innerHTML = this.guideV26(); body.scrollTop = 0; return; }
     if (i === 27) { body.innerHTML = this.guideV27(); body.scrollTop = 0; return; }
+    if (i === 28) { body.innerHTML = this.guideV28(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -48604,6 +48605,23 @@ Macro.prototype.yearly = function () { _yrHeir.call(this); this.yearHeir(); };
 ACHS.push(
   { id: 'crown', g: '天地', n: '立储大典', d: '一国王朝昭告天下立储', ic: 'crown', ck: C => C.keys().some(k => (C.realms[k].macro.heirN || 0) > 0) }
 );
+
+
+Object.assign(UI.prototype, {
+  guideV28() {
+    return `<h3 class="sec">灵兽与恩怨</h3><p class="gp">化形的灵兽、所赐的道号、解不开的宿怨与放不下的旧人。</p>
+      <div class="flowlist">
+        <div><b>灵兽化形</b>修到高境的灵兽会一朝化作人形，立于主人身侧。</div>
+        <div><b>赐道号</b>境界 ≥4 的修士会得同门所赠道号，此后以道号行于世间。</div>
+        <div><b>宿怨相斗</b>有宿仇的两人会约战一场，败者身亡——恩怨就此了结。</div>
+        <div><b>失侣独行</b>道侣陨落之后，另一人心性受损，此后性情沉静。</div>
+        <div><b>灵雨</b>一夜灵雨润泽一方，草木抽新、人丁渐长、修士亦得小益。</div>
+        <div><b>村中来客</b>卖艺的、郎中、说书人、赶路书生——过村一趟，留下些故事。</div>
+        <div><b>妖兽迁徙</b>林中兽群偶尔挪窝，换个山头。</div>
+        <div><b>储位之争</b>王朝约三十年一立储，宗室朝臣各有心思。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
