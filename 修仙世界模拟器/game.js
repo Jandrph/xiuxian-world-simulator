@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时', '补遗与扩展'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时', '补遗与扩展', '内容卷·五百事'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34806,6 +34806,7 @@ Object.assign(UI.prototype, {
     if (i === 32) { body.innerHTML = this.guideV32(); body.scrollTop = 0; return; }
     if (i === 33) { body.innerHTML = this.guideV33(); body.scrollTop = 0; return; }
     if (i === 34) { body.innerHTML = this.guideV34(); body.scrollTop = 0; return; }
+    if (i === 35) { body.innerHTML = this.guideV35(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -52330,7 +52331,7 @@ window.__XEV.push({"i": 231, "k": "v", "s": "村中打井出水带甜，村人�
       if (!evs.length) return;
       for (let i = 0, n = 1 + r.int(0, 3); i < n; i++) {
         const e = evs[r.int(0, evs.length - 1)];
-        if (!r.chance(e.w || 0.05)) continue;
+        if (!r.chance(Math.min(0.4, (e.w || 0.05) * 5))) continue;
         this.applyEvPack(e);
       }
     },
@@ -52376,7 +52377,7 @@ window.__XEV.push({"i": 231, "k": "v", "s": "村中打井出水带甜，村人�
       const r = this.rng, evs = (window.__XEV || []).filter(e => e.k === 'v');
       if (!evs.length) return;
       for (const v of this.villages) {
-        if (!v.alive || v.members.size < 6 || !r.chance(0.05)) continue;
+        if (!v.alive || v.members.size < 6 || !r.chance(0.08)) continue;
         const e = r.pick(evs);
         v.fame = Math.max(0, Math.min(100, (v.fame || 0) + r.pick([-1, 1, 1, 2])));
         for (const u of v.members) if (u.alive && u.race === 0 && u.realm === 0 && r.chance(0.3)) u.comp = Math.min(100, (u.comp || 50) + 1);
@@ -52798,6 +52799,23 @@ window.__XEV.push({"i": 631, "k": "w", "s": "天有日晕三环，观者微悟",
 {"i": 728, "k": "m", "s": "此局定矣", "w": 0.02, "lv": 3},
 {"i": 729, "k": "m", "s": "我以我血荐轩辕", "w": 0.02, "lv": 3},
 {"i": 730, "k": "m", "s": "山外山，人外人，仙上仙", "w": 0.02, "lv": 3});
+
+
+Object.assign(UI.prototype, {
+  guideV35() {
+    return `<h3 class="sec">内容卷·五百事</h3><p class="gp">村落、王朝、宗门、修士、道途、妖兽、秘境、天象、天道、名场面——五百条内容散在各年。</p>
+      <div class="flowlist">
+        <div><b>村野</b>井水转甜、祠堂落成、族谱修七卷、社戏与义学、雪夜扫道、兄弟分家、村中夜有灯火。</div>
+        <div><b>王朝</b>改元大赦、诸子争位、修运河征民夫、开科取士、和亲、开海禁、设边关募兵。</div>
+        <div><b>宗门</b>三月一大考、祖殿落成、长老争权、弟子离山另立门户、坊市、试炼塔、闭关三十年者出关。</div>
+        <div><b>修士</b>救孩童、收拾假货、约战十年后、同门窃宝、闭死关求一线生机、深山种三百年树。</div>
+        <div><b>道途</b>二十门各四事——本命飞剑、术法改天象、肉身成圣、灵宠产卵、坐化舍利、以身为炉、妖庭并群、一曲座上皆泪、傀儡同主渡劫、幽冥府邸、养蛊反噬、投笔从戎、星落悟道、泄天机折寿、画中妖物走出、盗宝而不识何人、炼尸成怨、一夜破三城。</div>
+        <div><b>妖兽与秘境</b>妖兽用兽骨换盐、灵宠立小碑、灵宠化人形叩门、远方的大蛟；秘境里时间过得极快、尽头一扇门开着、井的另一边是另一个世界、冰封千年之人。</div>
+        <div><b>天象与天道</b>旱九个月才落一雨、河川逆流三日、雷雨之夜灵机现世；天道赐宝、降雷助劫、托梦、点化道骨、以一界为棋局。</div>
+        <div><b>名场面</b>一剑霜寒十四州 / 吾道不孤 / 此心光明，夫复何言 / 山高水长，后会有期。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
