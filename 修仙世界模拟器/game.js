@@ -51436,6 +51436,22 @@ Object.assign(Macro.prototype, {
 const _yrL52 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL52.call(this); this.yearWaterBeast(); };
 
+// ===== 四大凶兽：穷奇饕餮梼杌混沌 =====
+Object.assign(Macro.prototype, {
+  yearFourBeast() {
+    const r = this.rng;
+    if (!r.chance(0.012)) return;
+    const nm = r.pick(['穷奇', '饕餮', '梼杌', '混沌']);
+    const at = r.pick(this.hexes).i;
+    this.fourBeastN = (this.fourBeastN || 0) + 1;
+    this.log(`上古凶兽${nm}现于中域，所过之处万兽伏地不敢出声——这是祸不是福`, 3, at);
+  },
+});
+const _yrL53 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL53.call(this); this.yearFourBeast(); };
+
+ACHS.push({ id: 'fourbeast', g: '天地', n: '凶兽现世', d: '上古四凶之一现于中域', ic: 'skull', ck: C => C.keys().some(k => (C.realms[k].macro.fourBeastN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
