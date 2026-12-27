@@ -51233,6 +51233,29 @@ Object.assign(Macro.prototype, {
 const _yrL36 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL36.call(this); this.yearRiftOwn(); };
 
+// ===== 灵脉争夺战：两宗争一脉 =====
+Object.assign(Macro.prototype, {
+  yearVeinWar() {
+    const r = this.rng;
+    const sects = this.factions.filter(F => F.alive && F.kind === 'sect');
+    for (const F of sects) {
+      if (!r.chance(0.03)) continue;
+      const O = sects.filter(x => x.id !== F.id && x.alive && this.stepDist(x.cap, F.cap) <= 3);
+      if (!O.length) continue;
+      const T = r.pick(O);
+      try { if (F.rel && T.rel) { F.rel[T.id] = (F.rel[T.id] || 0) - 15; T.rel[F.id] = (T.rel[F.id] || 0) - 15; } } catch (e) {}
+      F.fame = Math.max(0, (F.fame || 0) - 2); T.fame = Math.max(0, (T.fame || 0) - 2);
+      for (const c of this.charsOf(F).concat(this.charsOf(T))) if (c.alive && r.chance(0.1)) c.cult = Math.max(0, c.cult - 0.05);
+      this.veinWarN = (this.veinWarN || 0) + 1;
+      this.log(`${F.name}与${T.name}为一条灵脉大打出手，双方互有死伤，灵脉也被打得灵气散乱`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL37 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL37.call(this); this.yearVeinWar(); };
+
+ACHS.push({ id: 'veinwar', g: '宗门', n: '灵脉争夺战', d: '两宗为灵脉大打出手', ic: 'gem', ck: C => C.keys().some(k => (C.realms[k].macro.veinWarN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
