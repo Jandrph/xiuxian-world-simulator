@@ -51065,6 +51065,24 @@ Object.assign(Macro.prototype, {
 const _yrL30b = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL30b.call(this); this.yearGuoyun(); };
 
+// ===== 诸侯分封：边镇封与宗室 =====
+Object.assign(Macro.prototype, {
+  yearFengdi() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'kingdom' || F.fengdi || !r.chance(0.04)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.realm >= 1);
+      if (!mem.length) continue;
+      const c = r.pick(mem);
+      F.fengdi = 1; c.post = c.post || '镇守';
+      this.fengdiN = (this.fengdiN || 0) + 1;
+      this.log(`${F.name}分封边镇，授${this.dn(c)}为一方诸侯，赐节钺、开府治事`, 2, c.loc, c, F.id);
+    }
+  },
+});
+const _yrL30c = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL30c.call(this); this.yearFengdi(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
