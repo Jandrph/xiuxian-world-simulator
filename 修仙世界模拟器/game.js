@@ -51083,6 +51083,26 @@ Object.assign(Macro.prototype, {
 const _yrL30c = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL30c.call(this); this.yearFengdi(); };
 
+// ===== 朝贡：宗门献宝于朝 =====
+Object.assign(Macro.prototype, {
+  yearTribute() {
+    const r = this.rng;
+    const ks = this.factions.filter(F => F.alive && F.kind === 'kingdom');
+    if (!ks.length) return;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || (F.stones || 0) < 15 || !r.chance(0.03)) continue;
+      const K = r.pick(ks);
+      if (!K || !K.alive) continue;
+      F.stones -= 10; K.stones = (K.stones || 0) + 12;
+      try { if (F.rel && K.rel) { F.rel[K.id] = (F.rel[K.id] || 0) + 5; K.rel[F.id] = (K.rel[F.id] || 0) + 5; } } catch (e) {}
+      this.tributeN = (this.tributeN || 0) + 1;
+      this.log(`${F.name}遣使入朝，献灵丹百枚、灵谷千石，${K.name}赐以金册`, 1, K.cap, null, F.id);
+    }
+  },
+});
+const _yrL30d = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL30d.call(this); this.yearTribute(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
