@@ -57,7 +57,7 @@ class FramePacer{
  }
  apply(r){
   const g=this.g,q=g.settings.quality;
-  this.top=g.settings.fps==='30'?30:g.settings.fps==='60'?60:g.mobile?30:60;
+  this.top=(+g.settings.fps>=30)?+g.settings.fps:(g.mobile?30:60);
   this.auto=g.mobile||q==='low';
   r.economy=q==='low';
   r.budget=r.economy ? (navigator.deviceMemory<=2?265000:395000) : g.mobile ? (q==='mid'?655000:1024000):0;
@@ -33903,7 +33903,7 @@ class UI {
       <p class="tx-draw"><b>本机表现</b>　${g.pacer.reading()}</p>
       <div class="f" role="group" aria-label="场景模式">场景模式<small class="fx" id="sceneState" aria-live="polite">${SceneMode.describe(g)}</small>${seg('mapMode',[['立体优先','auto'],['卷轴','flat']])}</div>
       <button type="button" class="btn sm" id="sceneRetry"${!g.renderer.inkMap||s.mapMode==='flat'?' hidden':''}>重试立体场景</button>
-      <div class="f" role="group" aria-label="帧率上限">帧率上限<small class="fx">自动档在手机上以 30 帧为目标，负载高时降低场景分辨率</small>${seg('fps', [['自动','auto'],['30','30'],['60','60']])}</div>
+      <div class="f" role="group" aria-label="帧率上限">帧率上限<small class="fx">自动档在手机上以 30 帧为目标，负载高时降低场景分辨率；120/144 档需显示器刷新率支持</small>${seg('fps', [['自动','auto'],['30','30'],['60','60'],['120','120'],['144','144']])}</div>
       <div class="f" role="group" aria-label="地形">地形<small class="fx">精细：半格台阶、层状岩色、水蚀沟壑；下次降临小世界时生效</small>${seg('terrain', [['精细', 'fine'], ['标准', 'std']])}</div>
       <div class="f" role="group" aria-label="泛光">泛光<small class="fx">法术、灵光、熔岩与自发光之物带一层光晕；流畅画质下不生效</small>${seg('bloom', [['开', 'true'], ['关', 'false']])}</div>
       <div class="f" role="group" aria-label="景深">景深<small class="fx">镜头拉近时，焦点前后渐渐虚化，像在看一座微缩景观；拉远后自动消失。流畅画质下不生效</small>${seg('dof', [['开', 'true'], ['关', 'false']])}</div>
