@@ -51763,6 +51763,33 @@ Object.assign(Sim.prototype, {
 const _yrL91 = Sim.prototype.yearly;
 Sim.prototype.yearly = function () { _yrL91.call(this); this.yearVillageExtra(); };
 
+// ===== 宗门四事：功法品阶、世家迁址、心性档位、名号成长 =====
+Object.assign(Macro.prototype, {
+  yearSectExtra() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (c.realm >= 2 && !c.techGrade && r.chance(0.02)) {
+        c.techGrade = 1; c.cult = Math.min(1, c.cult + 0.05);
+        this.techGradeN = (this.techGradeN || 0) + 1;
+        this.log(`${this.dn(c)}所修功法精进一层，气机较前浑厚几分`, 1, c.loc, c, c.fid);
+      }
+      const tier = (c.temper || 50) >= 80 ? '清冷' : (c.temper || 50) >= 55 ? '平和' : (c.temper || 50) >= 35 ? '急躁' : '阴沉';
+      c.tone = tier;
+      const nm = (c.realm >= 6 ? '仙' : c.realm >= 5 ? '真' : c.realm >= 4 ? '宗' : c.realm >= 3 ? '名宿' : c.realm >= 2 ? '门客' : '散人');
+      if (c.epTier2 !== nm) { c.epTier2 = nm; }
+    }
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'clan' || F.moved || (F.fame || 0) < 40 || !r.chance(0.03)) continue;
+      F.moved = 1; F.fame = Math.min(100, (F.fame || 0) + 3);
+      this.clanMoveN = (this.clanMoveN || 0) + 1;
+      this.log(`${F.name}举族迁往祖地，旧宅留给旁支看守`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL92 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL92.call(this); this.yearSectExtra(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
