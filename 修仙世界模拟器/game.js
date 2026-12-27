@@ -51017,6 +51017,29 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ===== 城邦联盟：三城缔盟，共御外敌 =====
+Object.assign(Macro.prototype, {
+  yearCityAlly() {
+    const r = this.rng;
+    const ks = this.factions.filter(F => F.alive && F.kind === 'kingdom');
+    for (const F of ks) {
+      if (F.league || !r.chance(0.04)) continue;
+      const pals = ks.filter(O => O.id !== F.id && O.alive && ((F.rel || {})[O.id] || 0) > 20 && !O.league);
+      if (pals.length < 2) continue;
+      const A = r.pick(pals), B = r.pick(pals);
+      if (A.id === B.id) continue;
+      F.league = 1; A.league = 1; B.league = 1;
+      try { F.rel[A.id] = A.rel[F.id] = (F.rel[A.id] || 0) + 15; F.rel[B.id] = B.rel[F.id] = (F.rel[B.id] || 0) + 15; A.rel[B.id] = B.rel[A.id] = (A.rel[B.id] || 0) + 15; } catch (e) {}
+      this.cityAllyN = (this.cityAllyN || 0) + 1;
+      this.log(`${F.name}、${A.name}、${B.name}三城歃血为盟，约定共御外敌、互不攻伐`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL30a = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL30a.call(this); this.yearCityAlly(); };
+
+ACHS.push({ id: 'cityally', g: '天下', n: '城邦联盟', d: '三城歃血为盟，共御外敌', ic: 'shield', ck: C => C.keys().some(k => (C.realms[k].macro.cityAllyN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
