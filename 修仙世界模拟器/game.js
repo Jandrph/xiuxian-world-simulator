@@ -51671,6 +51671,21 @@ Object.assign(Macro.prototype, {
 const _yrL82 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL82.call(this); this.yearTianQi(); };
 
+// ===== 传音：天上之音入静室 =====
+Object.assign(Macro.prototype, {
+  yearChuanYin() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 3 || !r.chance(0.02)) continue;
+      c.temper = Math.min(100, (c.temper || 50) + 3);
+      this.chuanyinN = (this.chuanyinN || 0) + 1;
+      this.log(`${this.dn(c)}静室独坐，忽闻天上有人传音一句，抬头却只见月光`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrL83 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL83.call(this); this.yearChuanYin(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
