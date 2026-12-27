@@ -52004,6 +52004,40 @@ Macro.prototype.yearly = function () { _yrL97.call(this); this.yearAvatar(); };
 
 ACHS.push({ id: 'avatarroam', g: '天道', n: '化身游历', d: '化身入诸界游历', ic: 'compass', ck: C => C.keys().some(k => (C.realms[k].macro.avatarRoamN || 0) > 0) });
 
+// ===== 天道五事：开新界、末法时代、末日之期、异界大军、三榜更新 =====
+Object.assign(Macro.prototype, {
+  yearSkyEra() {
+    const r = this.rng;
+    if (r.chance(0.015)) {
+      this.newRealmN = (this.newRealmN || 0) + 1;
+      this.log(`天穹裂开一线，天道另辟${r.pick(['灵界', '魔界', '仙界', '幽冥'])}一隅——诸界自此多了一天`, 3, r.pick(this.hexes).i);
+    }
+    if (this.eraWeary === undefined) this.eraWeary = r.chance(0.25) ? 1 : 0;
+    if (this.eraWeary && r.chance(0.02)) {
+      this.eraWearyN = (this.eraWearyN || 0) + 1;
+      this.log(`近来灵气稀薄，末法之世将至，修行一年不如往昔半载`, 2, r.pick(this.hexes).i);
+    }
+    const doomT = TPY * 3000;
+    if (this.tick > doomT && !this.doomShown) {
+      this.doomShown = 1; this.doomN = 1;
+      this.log(`三千年之期已至——天地寿终之兆已现，星斗皆暗`, 3, r.pick(this.hexes).i);
+    }
+    if (r.chance(0.01)) {
+      this.foreignArmyN = (this.foreignArmyN || 0) + 1;
+      this.log(`界外大军压境，铁甲如林，旌旗上画着无人识得的徽记`, 3, r.pick(this.hexes).i);
+    }
+    if (r.chance(0.05)) {
+      const top = this.chars.filter(x => x.alive && !x.inLocal && x.realm >= 3).sort((a, b) => b.cult - a.cult).slice(0, 3);
+      this.threeBoardsN = (this.threeBoardsN || 0) + 1;
+      if (top.length) this.log(`三榜重排：天榜${this.dn(top[0])}${top[1] ? '，地榜' + this.dn(top[1]) : ''}${top[2] ? '，人榜' + this.dn(top[2]) : ''}`, 2, top[0].loc, top[0], top[0].fid);
+    }
+  },
+});
+const _yrL98 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL98.call(this); this.yearSkyEra(); };
+
+ACHS.push({ id: 'newrealm', g: '天地', n: '开新界', d: '天道另辟一界', ic: 'portal', ck: C => C.keys().some(k => (C.realms[k].macro.newRealmN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
