@@ -51734,6 +51734,35 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ===== 村社四事：名望引客、村塾科名、残村重建、村附城邦 =====
+Object.assign(Sim.prototype, {
+  yearVillageExtra() {
+    const r = this.rng;
+    for (const v of this.villages) {
+      if (!v.alive) continue;
+      if ((v.fame || 0) >= 70 && r.chance(0.05)) {
+        this.roamStayN = (this.roamStayN || 0) + 1;
+        this.log(`${v.name}名望日隆，有游方修士慕名而来，于村口结庐暂住`, 1, v.x, v.z);
+      }
+      if (v.cunshu && r.chance(0.04)) {
+        this.kejuBoostN = (this.kejuBoostN || 0) + 1;
+        this.log(`${v.name}村塾子弟赴考，竟中了一名举人，全村敲锣打鼓`, 2, v.x, v.z);
+      }
+      if (v.members.size >= 6 && (v.houses || []).filter(b => !b.ruin).length < 4 && r.chance(0.05)) {
+        this.rebuildN = (this.rebuildN || 0) + 1;
+        this.log(`${v.name}残村重整，新屋起于旧址，炊烟又起`, 1, v.x, v.z);
+      }
+      if (!v.townTie && v.members.size >= 10 && r.chance(0.03)) {
+        v.townTie = 1;
+        this.townTieN = (this.townTieN || 0) + 1;
+        this.log(`${v.name}依例归入附近城邦，自此纳粮当差、受其庇护`, 1, v.x, v.z);
+      }
+    }
+  },
+});
+const _yrL91 = Sim.prototype.yearly;
+Sim.prototype.yearly = function () { _yrL91.call(this); this.yearVillageExtra(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
