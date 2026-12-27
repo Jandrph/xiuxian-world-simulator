@@ -51918,6 +51918,48 @@ Macro.prototype.yearly = function () { _yrL95.call(this); this.yearPathC(); };
 
 ACHS.push({ id: 'shadowsteal', g: '道途', n: '影修偷宝', d: '影修夜入他宗宝库取宝', ic: 'moon', ck: C => C.keys().some(k => (C.realms[k].macro.shadowStealN || 0) > 0) });
 
+// ===== 百艺·妖兽·秘境五事 =====
+Object.assign(Macro.prototype, {
+  yearCraftBeast() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (c.path >= 21 && c.path <= 33 && r.chance(0.03)) {
+        c.cult = Math.min(1, c.cult + 0.07); c.comp = Math.min(100, (c.comp || 50) + 2);
+        this.craftPathN = (this.craftPathN || 0) + 1;
+        this.log(`${this.dn(c)}以自身道途济百艺，两者相济，日进有功`, 1, c.loc, c, c.fid);
+      }
+      if (r.chance(0.02)) {
+        const F = c.fid ? this.fById.get(c.fid) : null;
+        if (F) F.stones = (F.stones || 0) + 6;
+        this.beastTradeN = (this.beastTradeN || 0) + 1;
+        this.log(`${this.dn(c)}驯了头幼兽牵到市上卖了，买主笑着牵走了`, 1, c.loc, c, c.fid);
+      }
+      if (r.chance(0.02)) {
+        c.comp = Math.min(100, (c.comp || 50) + 1);
+        this.beastMaterN = (this.beastMaterN || 0) + 1;
+        this.log(`${this.dn(c)}猎了头妖兽，取其骨与筋，都是炼器好料`, 1, c.loc, c, c.fid);
+      }
+    }
+    if (r.chance(0.04)) {
+      const c = r.pick(this.chars.filter(x => x.alive && !x.inLocal && x.realm >= 2)) || null;
+      if (c) {
+        c.cult = Math.min(1, c.cult + 0.1);
+        this.riftExploreN = (this.riftExploreN || 0) + 1;
+        this.log(`${this.dn(c)}只身探秘，出来时衣袍尽碎，怀里却抱着两件古宝`, 2, c.loc, c, c.fid);
+      }
+    }
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || F.fudi2 || !r.chance(0.03)) continue;
+      F.fudi2 = 1; F.stones = (F.stones || 0) + 12;
+      this.fudiSpotN = (this.fudiSpotN || 0) + 1;
+      this.log(`${F.name}寻得一处洞天福地，灵气浓得化不开，门人打坐一日抵得十日`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL96 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL96.call(this); this.yearCraftBeast(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
