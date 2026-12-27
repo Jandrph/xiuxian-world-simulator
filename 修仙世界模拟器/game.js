@@ -51371,6 +51371,22 @@ Object.assign(Macro.prototype, {
 const _yrL43 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL43.call(this); this.yearMatPrice(); };
 
+// ===== 百艺分品：丹器符阵各分九品 =====
+Object.assign(Macro.prototype, {
+  yearCraftGrade() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 2 || !r.chance(0.03)) continue;
+      const art = r.pick(['炼丹', '炼器', '制符', '布阵', '驯兽', '医术', '音律', '丹青', '卜算', '植灵', '偃术']);
+      c.comp = Math.min(100, (c.comp || 50) + 2);
+      this.craftGradeN = (this.craftGradeN || 0) + 1;
+      this.log(`${this.dn(c)}所习${art}一举入了三品，行内人见了都要叫一声师傅`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrL44 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL44.call(this); this.yearCraftGrade(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
