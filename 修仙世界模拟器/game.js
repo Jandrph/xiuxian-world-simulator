@@ -51516,6 +51516,23 @@ Object.assign(Macro.prototype, {
 const _yrL62 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL62.call(this); this.yearPetFavor(); };
 
+// ===== 灵宠蛋：一枚石卵里传出心跳 =====
+Object.assign(Macro.prototype, {
+  yearPetEgg() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.pet || c.path !== 4 || !r.chance(0.05)) continue;
+      try {
+        c.pet = this.mkPet(c);
+        this.petEggN = (this.petEggN || 0) + 1;
+        this.log(`${this.dn(c)}在山涧拾得一枚石卵，抱着睡了三夜，竟孵出一只小兽`, 1, c.loc, c, c.fid);
+      } catch (e) {}
+    }
+  },
+});
+const _yrL63 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL63.call(this); this.yearPetEgg(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
