@@ -51564,6 +51564,21 @@ Object.assign(Macro.prototype, {
 const _yrL70 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL70.call(this); this.yearRiftGrade(); };
 
+// ===== 秘境占据：宗门驻扎 =====
+Object.assign(Macro.prototype, {
+  yearRiftOccupy() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || F.riftSpot || !r.chance(0.03)) continue;
+      F.riftSpot = 1; F.stones = (F.stones || 0) + 10; F.fame = Math.min(100, (F.fame || 0) + 4);
+      this.riftOccupyN = (this.riftOccupyN || 0) + 1;
+      this.log(`${F.name}遣长老带弟子进驻秘境，于入口立下界碑，从此一宗独占`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL71 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL71.call(this); this.yearRiftOccupy(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
