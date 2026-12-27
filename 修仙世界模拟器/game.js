@@ -51182,6 +51182,25 @@ Object.assign(Macro.prototype, {
 const _yrL33 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL33.call(this); this.yearTripleAlly(); };
 
+// ===== 议和：各退一步 =====
+Object.assign(Macro.prototype, {
+  yearPeace() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || !F.rel || !r.chance(0.04)) continue;
+      const foes = Object.keys(F.rel).filter(id => (F.rel[id] || 0) < -40);
+      if (!foes.length) continue;
+      const O = this.fById.get(+foes[r.int(0, foes.length - 1)]);
+      if (!O || !O.alive) continue;
+      try { F.rel[O.id] = (Math.min(0, F.rel[O.id]) + 25) || 0; O.rel[F.id] = (Math.min(0, O.rel[F.id]) + 25) || 0; } catch (e) {}
+      this.peaceN = (this.peaceN || 0) + 1;
+      this.log(`${F.name}与${O.name}遣使议和，各退一步，边境自此稍安`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL34 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL34.call(this); this.yearPeace(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
