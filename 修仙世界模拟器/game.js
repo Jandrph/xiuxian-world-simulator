@@ -51201,6 +51201,23 @@ Object.assign(Macro.prototype, {
 const _yrL34 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL34.call(this); this.yearPeace(); };
 
+// ===== 互不侵犯：盟约到期 =====
+Object.assign(Macro.prototype, {
+  yearNap() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'rift') continue;
+      if (!F.napT) { if (r.chance(0.05)) F.napT = this.tick + TPY * r.int(8, 20); continue; }
+      if (this.tick < F.napT) continue;
+      F.napT = this.tick + TPY * r.int(8, 20);
+      this.napExpireN = (this.napExpireN || 0) + 1;
+      this.log(`${F.name}所立互不侵犯之约期满，观望者皆来探问：还续不续`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL35 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL35.call(this); this.yearNap(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
