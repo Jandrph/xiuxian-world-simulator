@@ -51325,6 +51325,21 @@ Macro.prototype.yearly = function () { _yrL40.call(this); this.yearArray(); };
 
 ACHS.push({ id: 'array', g: '宗门', n: '阵法布置', d: '宗门布下聚灵、护山或杀阵', ic: 'grid', ck: C => C.keys().some(k => (C.realms[k].macro.arrayN || 0) > 0) });
 
+// ===== 符箓道具：一纸雷火 =====
+Object.assign(Macro.prototype, {
+  yearFuItem() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.realm < 1 || !r.chance(0.03)) continue;
+      c.fu = (c.fu || 0) + 1;
+      this.fuItemN = (this.fuItemN || 0) + 1;
+      this.log(`${this.dn(c)}怀里又添三张符箓，说是雷符，一撕便见火光`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrL41 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL41.call(this); this.yearFuItem(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
