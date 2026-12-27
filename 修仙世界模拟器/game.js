@@ -51790,6 +51790,44 @@ Object.assign(Macro.prototype, {
 const _yrL92 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL92.call(this); this.yearSectExtra(); };
 
+// ===== 道途四事：剑克法、双灵宠、魔修反噬、妖庭并群 =====
+Object.assign(Macro.prototype, {
+  yearPathA() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (c.path === 1 && r.chance(0.02)) {
+        const foe = this.chars.find(o => o.alive && !o.inLocal && o.path === 2 && this.stepDist(o.loc, c.loc) <= 1);
+        if (foe) {
+          c.cult = Math.min(1, c.cult + 0.06); foe.cult = Math.max(0, foe.cult - 0.04);
+          this.swordVsMagicN = (this.swordVsMagicN || 0) + 1;
+          this.log(`${this.dn(c)}一剑破万法，${this.dn(foe)}的五行术法竟被劈成两半`, 2, c.loc, c, c.fid);
+        }
+      }
+      if (c.path === 4 && c.pet && !c.pet2 && r.chance(0.03)) {
+        try { c.pet2 = this.mkPet(c); this.petTwoN = (this.petTwoN || 0) + 1; this.log(`${this.dn(c)}又结契一只灵宠，自此左右各一只，行走时一前一后`, 2, c.loc, c, c.fid); } catch (e) {}
+      }
+      if (c.path === 6 && (c.temper || 50) < 35 && r.chance(0.04)) {
+        c.cult = Math.max(0, c.cult - 0.12);
+        this.moBackN = (this.moBackN || 0) + 1;
+        this.log(`${this.dn(c)}修魔功走了岔路，心魔反噬，七窍溢血`, 2, c.loc, c, c.fid);
+      }
+    }
+    const yaos = this.factions.filter(F => F.alive && F.kind === 'yao');
+    for (const F of yaos) {
+      if (!r.chance(0.05)) continue;
+      const O = yaos.find(x => x.id !== F.id && x.alive && this.charsOf(x).length < this.charsOf(F).length);
+      if (!O) continue;
+      for (const c of this.charsOf(O)) c.fid = F.id;
+      O.alive = false; F.fame = Math.min(100, (F.fame || 0) + 4);
+      this.yaoMergeN = (this.yaoMergeN || 0) + 1;
+      this.log(`${F.name}并了${O.name}一部，兽王帐下又添数百头`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL93 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL93.call(this); this.yearPathA(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
