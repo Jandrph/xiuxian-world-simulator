@@ -51871,6 +51871,53 @@ Object.assign(Macro.prototype, {
 const _yrL94 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL94.call(this); this.yearPathB(); };
 
+// ===== 道途五事：影修偷宝、赶尸队、兵修立国、天命相性、名场面 =====
+Object.assign(Macro.prototype, {
+  yearPathC() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (c.path === 18 && r.chance(0.02)) {
+        const F = this.factions.find(x => x.alive && x.treasure && x.id !== c.fid);
+        if (F) {
+          const nm = F.treasure.name; F.treasure = null;
+          this.shadowStealN = (this.shadowStealN || 0) + 1;
+          this.log(`夜半，${this.dn(c)}自${F.name}宝库中取走「${nm}」，人去楼空，只留一枚黑羽`, 2, c.loc, c, c.fid);
+          c.trea = c.trea || { name: nm, grade: 3 };
+        }
+      }
+      if (c.path === 19 && r.chance(0.02)) {
+        this.corpseMarchN = (this.corpseMarchN || 0) + 1;
+        this.log(`${this.dn(c)}摇着铜铃，驱着一队阴尸过境，尸身额上符纸一齐飘动`, 2, c.loc, c, c.fid);
+      }
+      if (c.path === 20 && c.realm >= 4 && r.chance(0.02)) {
+        c.kills = (c.kills || 0) + 3; c.temper = Math.min(100, (c.temper || 50) + 3);
+        this.warStateN = (this.warStateN || 0) + 1;
+        this.log(`${this.dn(c)}连下三城，帐下已有数万兵马，人皆言其志不在小`, 3, c.loc, c, c.fid);
+      }
+    }
+    if (r.chance(0.05)) {
+      const p = r.int(1, 20);
+      const eraEl = ['', '剑', '法', '体', '兽', '佛', '魔', '妖', '刀', '枪', '音', '傀', '鬼', '蛊', '儒', '星', '机', '画', '影', '尸', '兵'][p];
+      const good = this.chars.filter(c => c.alive && !c.inLocal && c.path === p);
+      for (const c of good) if (r.chance(0.3)) c.cult = Math.min(1, c.cult + 0.06);
+      this.fateMatchN = (this.fateMatchN || 0) + 1;
+      this.log(`${eraEl}道得天时——此一纪元与${eraEl}修相性相合，${good.length}人修行事半功倍`, 2, r.pick(this.hexes).i);
+    }
+    if (r.chance(0.02)) {
+      const c = r.pick(this.chars.filter(x => x.alive && !x.inLocal && x.realm >= 4)) || null;
+      if (c) {
+        this.setPieceN = (this.setPieceN || 0) + 1;
+        this.log(`「${this.dn(c)}——${r.pick(['一剑霜寒十四州', '我不入地狱谁入地狱', '一念既起万山无阻', '来者何人，报上名来'])}」`, 3, c.loc, c, c.fid);
+      }
+    }
+  },
+});
+const _yrL95 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL95.call(this); this.yearPathC(); };
+
+ACHS.push({ id: 'shadowsteal', g: '道途', n: '影修偷宝', d: '影修夜入他宗宝库取宝', ic: 'moon', ck: C => C.keys().some(k => (C.realms[k].macro.shadowStealN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
