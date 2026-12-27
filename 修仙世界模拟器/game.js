@@ -51484,6 +51484,21 @@ Object.assign(Macro.prototype, {
 const _yrL60 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL60.call(this); this.yearBeastForm2(); };
 
+// ===== 祥兽与凶兽：一正一邪相争 =====
+Object.assign(Macro.prototype, {
+  yearXiangXiong() {
+    const r = this.rng;
+    if (!r.chance(0.02)) return;
+    const at = r.pick(this.hexes).i;
+    this.xiangxiongN = (this.xiangxiongN || 0) + 1;
+    this.log(`${r.pick(['白泽', '麒麟', '青鸾'])}现于${r.pick(['东山', '西泽', '南荒'])}，${r.pick(['饕餮', '穷奇'])}循迹而至——祥兽与凶兽斗了三日夜`, 3, at);
+  },
+});
+const _yrL61 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL61.call(this); this.yearXiangXiong(); };
+
+ACHS.push({ id: 'xiangxiong', g: '天地', n: '祥凶相争', d: '祥兽与凶兽斗了三日夜', ic: 'flame', ck: C => C.keys().some(k => (C.realms[k].macro.xiangxiongN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
