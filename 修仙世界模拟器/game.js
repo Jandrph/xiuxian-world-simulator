@@ -51499,6 +51499,23 @@ Macro.prototype.yearly = function () { _yrL61.call(this); this.yearXiangXiong();
 
 ACHS.push({ id: 'xiangxiong', g: '天地', n: '祥凶相争', d: '祥兽与凶兽斗了三日夜', ic: 'flame', ck: C => C.keys().some(k => (C.realms[k].macro.xiangxiongN || 0) > 0) });
 
+// ===== 灵宠认主：好感渐深 =====
+Object.assign(Macro.prototype, {
+  yearPetFavor() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || !c.pet || !r.chance(0.04)) continue;
+      const p = c.pet;
+      p.favor = (p.favor || 0) + 1;
+      c.temper = Math.min(100, (c.temper || 50) + 1);
+      this.petFavorN = (this.petFavorN || 0) + 1;
+      this.log(`${this.dn(c)}的灵宠「${p.n || '灵兽'}」伏在膝边不肯起身，认主之心已定`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrL62 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL62.call(this); this.yearPetFavor(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
