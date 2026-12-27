@@ -51387,6 +51387,23 @@ Object.assign(Macro.prototype, {
 const _yrL44 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL44.call(this); this.yearCraftGrade(); };
 
+// ===== 妖潮分级：一至三级兽潮 =====
+Object.assign(Macro.prototype, {
+  yearTideGrade() {
+    const r = this.rng;
+    if (!r.chance(0.05)) return;
+    const g = r.pick([1, 1, 2, 3]);
+    const at = r.pick(this.hexes).i;
+    const nm = ['', '小股兽潮', '中级兽潮', '灭世兽潮'][g];
+    this.tideGradeN = (this.tideGradeN || 0) + 1;
+    this.log(`${nm}自荒野涌出——${g === 3 ? '无边无际，所过之处草木尽枯' : g === 2 ? '数十里尘烟蔽日' : '不过百兽，尚可一挡'}`, g + 1, at);
+  },
+});
+const _yrL50 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL50.call(this); this.yearTideGrade(); };
+
+ACHS.push({ id: 'tidegrade', g: '天地', n: '妖潮分级', d: '一至三级兽潮自荒野涌出', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.tideGradeN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
