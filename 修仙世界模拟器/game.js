@@ -51594,6 +51594,21 @@ Macro.prototype.yearly = function () { _yrL72.call(this); this.yearRelic(); };
 
 ACHS.push({ id: 'relic', g: '天地', n: '上界遗迹', d: '半截上界遗迹自地中露出', ic: 'monument', ck: C => C.keys().some(k => (C.realms[k].macro.relicN || 0) > 0) });
 
+// ===== 天外陨铁：一块铁，惊动半宗 =====
+Object.assign(Macro.prototype, {
+  yearMeteorIron() {
+    const r = this.rng;
+    if (!r.chance(0.02)) return;
+    const F = r.pick(this.factions.filter(x => x.alive && x.kind === 'sect'));
+    const at = r.pick(this.hexes).i;
+    if (F) { F.stones = (F.stones || 0) + 15; }
+    this.meteorIronN = (this.meteorIronN || 0) + 1;
+    this.log(`夜有星坠，天明${F ? F.name + '弟子' : '猎户'}去寻，拾得一块陨铁，敲之有声，火光不散`, 2, at);
+  },
+});
+const _yrL73 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL73.call(this); this.yearMeteorIron(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
