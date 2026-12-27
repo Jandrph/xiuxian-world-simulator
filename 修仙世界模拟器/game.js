@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时', '补遗与扩展'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34805,6 +34805,7 @@ Object.assign(UI.prototype, {
     if (i === 31) { body.innerHTML = this.guideV31(); body.scrollTop = 0; return; }
     if (i === 32) { body.innerHTML = this.guideV32(); body.scrollTop = 0; return; }
     if (i === 33) { body.innerHTML = this.guideV33(); body.scrollTop = 0; return; }
+    if (i === 34) { body.innerHTML = this.guideV34(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -52180,6 +52181,20 @@ Macro.prototype.yearly = function () { _yrLa0.call(this); this.yearMeta(); };
   };
   window.addEventListener('load', () => setTimeout(() => { try { EXT.build(); } catch (e) {} }, 800));
 })();
+
+
+Object.assign(UI.prototype, {
+  guideV34() {
+    return `<h3 class="sec">补遗与扩展</h3><p class="gp">道途余事、盛会、天道，以及右下角那枚「扩展」按钮。</p>
+      <div class="flowlist">
+        <div><b>道途余事</b>剑修破法、双灵宠、魔修反噬、妖庭并群、放蛊与解蛊丹、浩然正气破魔音、九星连珠、天机避劫、画作拍卖、影修偷宝、赶尸队、兵修立国、天命相性、名场面字幕。</div>
+        <div><b>盛会</b>万宗大会博彩、观礼献礼、会盟结姻、大比黑马、观礼改局、丹会/器会/万妖会。</div>
+        <div><b>天道</b>功德与天怨、天罚、天启、传音、天庭下旨、纪元大事件、开新界、末法时代、末日之期、异界大军、三榜重排、改命格、化身游历与突破、化身弟子、献祭奖赏。</div>
+        <div><b>村社与妖兽</b>村望引游修、村塾中举、残村重建、村附城邦、驯兽买卖、猎兽取材、只身探秘、洞天福地、宗门功法精进、世家迁址、心声档位、名号成长。</div>
+        <div><b>扩展按钮（右下角）</b>主题切换、通知开关、快捷键总览、世界统计、存档槽位、IndexedDB 备份、观战分享码、修士列传、宗门史书、节日彩蛋、词库、评分、多周目。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
