@@ -51307,6 +51307,24 @@ Object.assign(Macro.prototype, {
 const _yrL3a = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL3a.call(this); this.yearForgeItem(); };
 
+// ===== 阵法布置：聚灵、护山、杀阵 =====
+Object.assign(Macro.prototype, {
+  yearArray() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || F.array || !r.chance(0.05)) continue;
+      F.array = r.pick(['聚灵阵', '护山大阵', '杀阵']);
+      F.fame = Math.min(100, (F.fame || 0) + 4);
+      this.arrayN = (this.arrayN || 0) + 1;
+      this.log(`${F.name}请阵师于山门布下一座${F.array}，石纹亮起如活物`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL40 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL40.call(this); this.yearArray(); };
+
+ACHS.push({ id: 'array', g: '宗门', n: '阵法布置', d: '宗门布下聚灵、护山或杀阵', ic: 'grid', ck: C => C.keys().some(k => (C.realms[k].macro.arrayN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
