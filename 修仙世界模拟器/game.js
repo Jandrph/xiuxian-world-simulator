@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34804,6 +34804,7 @@ Object.assign(UI.prototype, {
     if (i === 30) { body.innerHTML = this.guideV30(); body.scrollTop = 0; return; }
     if (i === 31) { body.innerHTML = this.guideV31(); body.scrollTop = 0; return; }
     if (i === 32) { body.innerHTML = this.guideV32(); body.scrollTop = 0; return; }
+    if (i === 33) { body.innerHTML = this.guideV33(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -51718,6 +51719,20 @@ const _yrL90 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL90.call(this); this.yearEdict(); };
 
 ACHS.push({ id: 'edict', g: '天地', n: '天庭下旨', d: '云中有旨意落下', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.edictN || 0) > 0) });
+
+
+Object.assign(UI.prototype, {
+  guideV33() {
+    return `<h3 class="sec">天下与天时</h3><p class="gp">国与宗、兽与妖、天与道，皆在算中。</p>
+      <div class="flowlist">
+        <div><b>邦交</b>城邦联盟（三城歃血）、王朝国运四项（国库/民心/军备/吏治）、诸侯分封、朝贡、附庸纳贡、三方联盟、议和、互不侵犯之约到期。</div>
+        <div><b>宗门攻守</b>宗门合并、余孤重立山门、灵脉争夺战、宗门遗志（一人守山）、秘境抽成、秘境占领、灵田与丹药售卖、法器打造。</div>
+        <div><b>百艺</b>阵法布置（聚灵/护山/杀阵）、符箓道具、机关兽、材料定价、百艺分品（丹器符阵等）。</div>
+        <div><b>妖兽</b>妖潮分级（一至三级）、妖王、水域妖兽、四大凶兽、御兽宗、妖兽化形、祥凶相争、灵宠认主好感、灵宠蛋、秘境类型与分级、上界遗迹、天外陨铁、古碑留言。</div>
+        <div><b>天道</b>善恶两极（功德/天怨）、天罚紫雷、天启、传音、天庭下旨、纪元大事件。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
