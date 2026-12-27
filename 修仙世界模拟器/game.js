@@ -34415,8 +34415,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时', '补遗与扩展', '内容卷·五百事'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时', '补遗与扩展', '内容卷·五百事', '性格与五千事'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34807,6 +34807,7 @@ Object.assign(UI.prototype, {
     if (i === 33) { body.innerHTML = this.guideV33(); body.scrollTop = 0; return; }
     if (i === 34) { body.innerHTML = this.guideV34(); body.scrollTop = 0; return; }
     if (i === 35) { body.innerHTML = this.guideV35(); body.scrollTop = 0; return; }
+    if (i === 36) { body.innerHTML = this.guideV36(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -57847,6 +57848,20 @@ window.__XEV.push({"i": 4731, "k": "s", "s": "慈悲——一到年节就露出�
 {"i": 5728, "k": "m", "s": "人间总有炊烟在某个时辰升起", "w": 0.05, "lv": 1},
 {"i": 5729, "k": "v", "s": "魔界的夜里，总有一盏灯不为照明", "w": 0.05, "lv": 1},
 {"i": 5730, "k": "w", "s": "天上落下一片雪，落在谁的肩上", "w": 0.05, "lv": 2});
+
+
+Object.assign(UI.prototype, {
+  guideV36() {
+    return `<h3 class="sec">性格与五千事</h3><p class="gp">人有性子，事有千面，界各有味。</p>
+      <div class="flowlist">
+        <div><b>性格</b>每名修士生来带一种性子（97 种：吝啬、豪爽、记仇、清冷、痴气、认死理……），落在身上，偶尔也会在编年史里露出来。</div>
+        <div><b>界域风味</b>人间的井、米铺、渡口、私塾带着烟火气；魔域的刑台、血河、魔童带着狠；仙界的白玉阶、天诏清冷；灵界的祖碑、古歌悠远；妖庭的山谷与兽旗全是野性。</div>
+        <div><b>人与人的事</b>师徒、道侣、仇家、结义、情敌、陌路——同一件事，关系不同，写法也不同。</div>
+        <div><b>日常与天时</b>二十四节各有风俗，天象、灾异、异象、传闻、俗语、碑文随口就来。</div>
+        <div><b>名物</b>丹药、旧物、灵草、灵兽、法宝、功法——每一件背后都能挂一段来历。</div>
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
