@@ -51146,6 +51146,21 @@ Macro.prototype.yearly = function () { _yrL31.call(this); this.yearMergeSect(); 
 
 ACHS.push({ id: 'mergesect', g: '宗门', n: '宗门合并', d: '弱宗投靠大宗，山门换匾', ic: 'gate', ck: C => C.keys().some(k => (C.realms[k].macro.mergeSectN || 0) > 0) });
 
+// ===== 余孤复仇：旧宗遗孤立新门 =====
+Object.assign(Macro.prototype, {
+  yearRevengeSect() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (F.alive || F.revenged || F.kind !== 'sect' || !r.chance(0.08)) continue;
+      F.revenged = 1;
+      this.revengeSectN = (this.revengeSectN || 0) + 1;
+      this.log(`${F.name}遗孤于废墟上重立山门，牌匾之侧另刻一行小字：「记得当年」`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL32 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL32.call(this); this.yearRevengeSect(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
