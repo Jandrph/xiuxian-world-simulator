@@ -51218,6 +51218,21 @@ Object.assign(Macro.prototype, {
 const _yrL35 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL35.call(this); this.yearNap(); };
 
+// ===== 秘境抽成：掌控秘境，年年有入 =====
+Object.assign(Macro.prototype, {
+  yearRiftOwn() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || (F.level || 0) < 2 || !r.chance(0.03)) continue;
+      F.stones = (F.stones || 0) + 12;
+      this.riftOwnN = (this.riftOwnN || 0) + 1;
+      this.log(`${F.name}掌管一处秘境入口，凡入内寻宝者皆纳一成抽成，库藏年年有余`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL36 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL36.call(this); this.yearRiftOwn(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
