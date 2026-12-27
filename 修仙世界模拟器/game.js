@@ -51161,6 +51161,27 @@ Object.assign(Macro.prototype, {
 const _yrL32 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL32.call(this); this.yearRevengeSect(); };
 
+// ===== 三方联盟：三家以上共誓 =====
+Object.assign(Macro.prototype, {
+  yearTripleAlly() {
+    const r = this.rng;
+    const fs = this.factions.filter(F => F.alive && F.kind === 'sect');
+    for (const F of fs) {
+      if (F.tri || !r.chance(0.04)) continue;
+      const pals = fs.filter(O => O.id !== F.id && O.alive && !O.tri && (((F.rel || {})[O.id]) || 0) > 25);
+      if (pals.length < 2) continue;
+      F.tri = 1;
+      let n = 0;
+      for (const O of pals.slice(0, 3)) { if (O.tri) continue; O.tri = 1; n++; }
+      if (!n) continue;
+      this.tripleAllyN = (this.tripleAllyN || 0) + 1;
+      this.log(`${F.name}为首，${n}家宗门在其山门共立盟书，同气连枝`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL33 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL33.call(this); this.yearTripleAlly(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
