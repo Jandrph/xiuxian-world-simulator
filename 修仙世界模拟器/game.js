@@ -51340,6 +51340,21 @@ Object.assign(Macro.prototype, {
 const _yrL41 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL41.call(this); this.yearFuItem(); };
 
+// ===== 机关兽：木牛流马 =====
+Object.assign(Macro.prototype, {
+  yearMachineBeast() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || (c.path !== 11 && c.path !== 25) || !r.chance(0.04)) continue;
+      c.cult = Math.min(1, c.cult + 0.08);
+      this.machineBeastN = (this.machineBeastN || 0) + 1;
+      this.log(`${this.dn(c)}所造机关兽四足能走，背上驮得百斤灵草，山门里人人回头`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrL42 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL42.call(this); this.yearMachineBeast(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
