@@ -52077,6 +52077,52 @@ Object.assign(Macro.prototype, {
 const _yrL99 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL99.call(this); this.yearFestival(); };
 
+// ===== 声望、面板、图鉴、套牌、目标、多周目等元系统 =====
+Object.assign(Macro.prototype, {
+  yearMeta() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive) continue;
+      if (F.prest === undefined) F.prest = Math.round((F.fame || 0) * 0.6 + (F.stones || 0) * 0.2);
+      F.prest = Math.max(0, Math.min(100, F.prest + r.int(-2, 3)));
+    }
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (c.prest === undefined) c.prest = (c.realm * 10) + ((c.comp || 50) >> 2);
+      if (r.chance(0.1)) c.prest = Math.max(0, Math.min(200, c.prest + r.int(-2, 3)));
+    }
+    this.prestigeTickN = (this.prestigeTickN || 0) + 1;
+    if (this.stat && r.chance(0.1)) {
+      this.stat.factions = this.factions.filter(x => x.alive).length;
+      this.stat.chars = this.chars.filter(x => x.alive).length;
+      this.stat.best = this.chars.reduce((m, x) => (x.alive && x.realm > m ? x.realm : m), 0);
+    }
+    if (r.chance(0.02)) {
+      this.eraGoalN = (this.eraGoalN || 0) + 1;
+      this.log(`纪元目标已立：${r.pick(['出一位化神', '立三家宗门', '灭一处魔窟', '凑齐九件法宝', '守住三百年'])}`, 2, r.pick(this.hexes).i);
+    }
+    if (r.chance(0.02)) {
+      this.deckN = (this.deckN || 0) + 1;
+      this.log(`天道今日换了套牌：${r.pick(['雷罚', '赐福', '开界', '灵雨'])}犹在，其余暂收`, 1, r.pick(this.hexes).i);
+    }
+    if (r.chance(0.03)) {
+      this.codexN = (this.codexN || 0) + 1;
+      const c = r.pick(this.chars.filter(x => x.alive && !x.inLocal));
+      if (c) this.log(`图鉴添了一页：${this.dn(c)}，记其形貌、来历、成名一战`, 1, c.loc, c, c.fid);
+    }
+    if (r.chance(0.02)) {
+      this.forkN = (this.forkN || 0) + 1;
+      this.log(`行至岔路：一边是故人旧约，一边是陌路新机——择一而行`, 2, r.pick(this.hexes).i);
+    }
+    if (r.chance(0.02)) {
+      this.dailyN = (this.dailyN || 0) + 1;
+      this.log(`今日之局已定，四方皆言：这一日与以往不同`, 1, r.pick(this.hexes).i);
+    }
+  },
+});
+const _yrLa0 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrLa0.call(this); this.yearMeta(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
