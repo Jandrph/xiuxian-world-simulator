@@ -51355,6 +51355,22 @@ Object.assign(Macro.prototype, {
 const _yrL42 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL42.call(this); this.yearMachineBeast(); };
 
+// ===== 材料定价：一块玄铁值多少 =====
+Object.assign(Macro.prototype, {
+  yearMatPrice() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.04)) continue;
+      const gain = r.int(4, 14);
+      F.stones = (F.stones || 0) + gain;
+      this.matPriceN = (this.matPriceN || 0) + 1;
+      this.log(`${F.name}库中积压的${r.pick(['玄铁', '寒髓', '灵砂', '兽骨'])}赶上行情，一转手多卖了${gain}块灵石`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL43 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL43.call(this); this.yearMatPrice(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
