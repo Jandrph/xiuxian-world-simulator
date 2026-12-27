@@ -51452,6 +51452,23 @@ Macro.prototype.yearly = function () { _yrL53.call(this); this.yearFourBeast(); 
 
 ACHS.push({ id: 'fourbeast', g: '天地', n: '凶兽现世', d: '上古四凶之一现于中域', ic: 'skull', ck: C => C.keys().some(k => (C.realms[k].macro.fourBeastN || 0) > 0) });
 
+// ===== 御兽宗：人兽同门 =====
+Object.assign(Macro.prototype, {
+  yearBeastSect() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || F.beastSect || !r.chance(0.04)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.pet);
+      if (mem.length < 3) continue;
+      F.beastSect = 1; F.fame = Math.min(100, (F.fame || 0) + 5);
+      this.beastSectN = (this.beastSectN || 0) + 1;
+      this.log(`${F.name}门下人人携兽，山门前灵兽成群，人称之为御兽宗`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL54 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL54.call(this); this.yearBeastSect(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
