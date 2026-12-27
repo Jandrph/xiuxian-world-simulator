@@ -51040,6 +51040,31 @@ Macro.prototype.yearly = function () { _yrL30a.call(this); this.yearCityAlly(); 
 
 ACHS.push({ id: 'cityally', g: '天下', n: '城邦联盟', d: '三城歃血为盟，共御外敌', ic: 'shield', ck: C => C.keys().some(k => (C.realms[k].macro.cityAllyN || 0) > 0) });
 
+// ===== 王朝国运：国库、民心、军备、吏治 =====
+Object.assign(Macro.prototype, {
+  yearGuoyun() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'kingdom') continue;
+      if (F.gy === undefined) { F.gy = { ku: r.int(40, 70), xin: r.int(40, 70), jun: r.int(40, 70), li: r.int(40, 70) }; continue; }
+      const g = F.gy;
+      g.ku = Math.max(0, Math.min(100, g.ku + r.int(-3, 4)));
+      g.xin = Math.max(0, Math.min(100, g.xin + r.int(-4, 3)));
+      g.jun = Math.max(0, Math.min(100, g.jun + r.int(-3, 3)));
+      g.li = Math.max(0, Math.min(100, g.li + r.int(-3, 3)));
+      if (r.chance(0.05)) {
+        const k = r.pick(['ku', 'xin', 'jun', 'li']);
+        const nm = { ku: '国库', xin: '民心', jun: '军备', li: '吏治' }[k];
+        const low = g[k] < 30;
+        this.guoyunN = (this.guoyunN || 0) + 1;
+        this.log(`${F.name}${nm}${low ? '空虚，朝中已有非议' : '充盈，四方称颂'}`, 1, F.cap, null, F.id);
+      }
+    }
+  },
+});
+const _yrL30b = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL30b.call(this); this.yearGuoyun(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
