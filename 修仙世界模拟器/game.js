@@ -52196,6 +52196,28 @@ Object.assign(UI.prototype, {
   },
 });
 
+// ===== 成就树与文案扩充 =====
+(function () {
+  const hook = () => {
+    const E = window.__XGEXT; if (!E || E.achTree) return;
+    E.achTree = () => { const g = {}; for (const a of ACHS) { (g[a.g] = g[a.g] || []).push(a.n || a.id); } return g; };
+    E.achCount = () => ACHS.length;
+    E.achPopup = () => { const g = E.achTree(); return Object.keys(g).map(k => k + '：' + g[k].join('、')).join('\n'); };
+    E.storyLines = (kind) => {
+      const m = {
+        rain: ['雨落三日，檐下滴水成线', '一夜春雨，田里水光连成片', '细雨如丝，路上行人少了'],
+        clear: ['天光如洗，云自山头散开', '晴了三日，晒谷场上满是笑'],
+        win: ['一掌拍出，风雷俱作', '剑光如练，退了三步', '此战赢得干净'],
+        lose: ['退了半步，衣袖尽裂', '此战之后闭门三日'],
+      };
+      return (m[kind] || m.clear).slice();
+    };
+    if (typeof E.build === 'function') { try { E.build(); } catch (e) {} }
+  };
+  window.addEventListener('load', () => setTimeout(hook, 1200));
+  setTimeout(hook, 2000);
+})();
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
