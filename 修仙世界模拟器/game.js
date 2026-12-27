@@ -51658,6 +51658,19 @@ Macro.prototype.yearly = function () { _yrL81.call(this); this.yearTianFa(); };
 
 ACHS.push({ id: 'tianfa', g: '天地', n: '天罚', d: '紫雷自顶而落，罚恶修', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.tianfaN || 0) > 0) });
 
+// ===== 天启：天上落下一句话 =====
+Object.assign(Macro.prototype, {
+  yearTianQi() {
+    const r = this.rng;
+    if (!r.chance(0.03)) return;
+    const at = r.pick(this.hexes).i;
+    this.tianqiN = (this.tianqiN || 0) + 1;
+    this.log(`有声音自云中落下：「${r.pick(['此界气数未定', '收敛些', '还有三百年', '莫要向深处去', '该有新人出头了'])}」`, 2, at);
+  },
+});
+const _yrL82 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL82.call(this); this.yearTianQi(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
