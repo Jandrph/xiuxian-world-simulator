@@ -51422,6 +51422,20 @@ Object.assign(Macro.prototype, {
 const _yrL51 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL51.call(this); this.yearYaoKing(); };
 
+// ===== 水域妖兽：蛟龙出没 =====
+Object.assign(Macro.prototype, {
+  yearWaterBeast() {
+    const r = this.rng;
+    if (!r.chance(0.04)) return;
+    const at = r.pick(this.hexes).i;
+    const nm = r.pick(['蛟龙', '黑鳞水蟒', '玄龟', '大鱼']);
+    this.waterBeastN = (this.waterBeastN || 0) + 1;
+    this.log(`水泽深处${nm}浮出水面换气，行船者远远避开，渔人三日不敢下网`, 2, at);
+  },
+});
+const _yrL52 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL52.call(this); this.yearWaterBeast(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
