@@ -51122,6 +51122,30 @@ Object.assign(Macro.prototype, {
 const _yrL30e = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL30e.call(this); this.yearVassal(); };
 
+// ===== 宗门合并：弱宗投大宗 =====
+Object.assign(Macro.prototype, {
+  yearMergeSect() {
+    const r = this.rng;
+    const sects = this.factions.filter(F => F.alive && F.kind === 'sect');
+    if (sects.length < 2) return;
+    const small = sects.filter(F => this.charsOf(F).length <= 2);
+    for (const F of small) {
+      if (!r.chance(0.05)) continue;
+      const big = sects.filter(O => O.id !== F.id && O.alive && this.charsOf(O).length > this.charsOf(F).length).sort((a, b) => this.charsOf(b).length - this.charsOf(a).length)[0];
+      if (!big) continue;
+      for (const c of this.charsOf(F)) c.fid = big.id;
+      F.alive = false; F.merged = 1;
+      big.fame = Math.min(100, (big.fame || 0) + 4);
+      this.mergeSectN = (this.mergeSectN || 0) + 1;
+      this.log(`${F.name}门下凋零，掌门亲上${big.name}山门，自此并入，山门牌匾换了一块`, 2, big.cap, null, big.id);
+    }
+  },
+});
+const _yrL31 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL31.call(this); this.yearMergeSect(); };
+
+ACHS.push({ id: 'mergesect', g: '宗门', n: '宗门合并', d: '弱宗投靠大宗，山门换匾', ic: 'gate', ck: C => C.keys().some(k => (C.realms[k].macro.mergeSectN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
