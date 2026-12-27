@@ -51274,6 +51274,21 @@ Object.assign(Macro.prototype, {
 const _yrL38 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL38.call(this); this.yearLegacy(); };
 
+// ===== 丹药售卖：一瓶难求 =====
+Object.assign(Macro.prototype, {
+  yearPillSale() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || !r.chance(0.04)) continue;
+      F.stones = (F.stones || 0) + 8;
+      this.pillSaleN = (this.pillSaleN || 0) + 1;
+      this.log(`${F.name}所炼丹药自用有余，行销四方，一瓶难求，换回大笔灵石`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL39 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL39.call(this); this.yearPillSale(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
