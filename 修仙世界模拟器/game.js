@@ -51103,6 +51103,25 @@ Object.assign(Macro.prototype, {
 const _yrL30d = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL30d.call(this); this.yearTribute(); };
 
+// ===== 附庸纳贡：小宗附大宗的岁贡 =====
+Object.assign(Macro.prototype, {
+  yearVassal() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'rift' || !F.rel) continue;
+      const big = Object.keys(F.rel).filter(id => (F.rel[id] || 0) > 55);
+      if (!big.length || !r.chance(0.06)) continue;
+      const B = this.fById.get(+big[0]);
+      if (!B || !B.alive) continue;
+      F.stones = Math.max(0, (F.stones || 0) - 6); B.stones = (B.stones || 0) + 8;
+      this.vassalN = (this.vassalN || 0) + 1;
+      this.log(`${F.name}依例向${B.name}岁贡，不敢有违`, 1, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL30e = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL30e.call(this); this.yearVassal(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
