@@ -51686,6 +51686,23 @@ Object.assign(Macro.prototype, {
 const _yrL83 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL83.call(this); this.yearChuanYin(); };
 
+// ===== 纪元大事件：天地翻覆 =====
+Object.assign(Macro.prototype, {
+  yearEraEvent() {
+    const r = this.rng;
+    if (!r.chance(0.02)) return;
+    const at = r.pick(this.hexes).i;
+    const ev = r.pick(['灵气倒卷，百川逆流', '东海翻覆，三日无光', '万山齐鸣，兽群南迁', '星斗错位，历法重定']);
+    for (const c of this.chars) if (c.alive && !c.inLocal && r.chance(0.25)) c.temper = Math.max(0, (c.temper || 50) - 2);
+    this.eraEventN = (this.eraEventN || 0) + 1;
+    this.log(`${ev}——此为一纪元之大事，各方皆记之`, 3, at);
+  },
+});
+const _yrL84 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL84.call(this); this.yearEraEvent(); };
+
+ACHS.push({ id: 'eraevent', g: '天地', n: '纪元大事件', d: '灵气倒卷，万山齐鸣', ic: 'fire', ck: C => C.keys().some(k => (C.realms[k].macro.eraEventN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
