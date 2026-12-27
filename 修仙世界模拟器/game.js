@@ -51960,6 +51960,50 @@ Object.assign(Macro.prototype, {
 const _yrL96 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL96.call(this); this.yearCraftBeast(); };
 
+// ===== 天道与化身五事 =====
+Object.assign(Macro.prototype, {
+  yearAvatar() {
+    const r = this.rng;
+    if (r.chance(0.03)) {
+      const c = r.pick(this.chars.filter(x => x.alive && !x.inLocal)) || null;
+      if (c) {
+        c.fateName = r.pick(['紫微命', '贪狼命', '孤星命', '福泽命', '杀破狼']);
+        this.fateChangeN = (this.fateChangeN || 0) + 1;
+        this.log(`${this.dn(c)}行至半途忽遇异人相面，道其命格已改为「${c.fateName}」`, 2, c.loc, c, c.fid);
+      }
+    }
+    if (r.chance(0.04)) {
+      this.avatarRoamN = (this.avatarRoamN || 0) + 1;
+      this.log(`化身入诸界游历，于云海之上见一界初开；此行所见，尽数记于心`, 1, r.pick(this.hexes).i);
+      if (r.chance(0.3)) { this.avatarBreakN = (this.avatarBreakN || 0) + 1; this.log(`化身于外域独修一场，归来时气息已高了一截`, 2, r.pick(this.hexes).i); }
+    }
+    if (!this.powerCD || this.tick > this.powerCD) {
+      this.powerCD = this.tick + TPY * r.int(5, 12);
+      this.powerCdN = (this.powerCdN || 0) + 1;
+    }
+    if (r.chance(0.02)) {
+      const F = r.pick(this.factions.filter(x => x.alive && x.kind !== 'rift'));
+      if (F && this.charsOf(F).length < 14) {
+        try { const c = this.mkChar({ realm: 3, align: F.align, race: F.kind === 'yao' ? 2 : 0, fid: F.id, loc: F.cap, prodigy: true, title: '化身弟子' });
+          this.avatarDiscN = (this.avatarDiscN || 0) + 1;
+          this.log(`${F.name}门下忽现一名${c.name}，举止端方、知前后五百年事，人皆以为是天所降`, 2, F.cap, c, F.id); } catch (e) {}
+      }
+    }
+    if (r.chance(0.04)) {
+      const F = r.pick(this.factions.filter(x => x.alive && x.kind === 'sect'));
+      if (F) {
+        F.stones = (F.stones || 0) + 10; F.fame = Math.min(100, (F.fame || 0) + 2);
+        this.offeringN = (this.offeringN || 0) + 1;
+        this.log(`${F.name}设坛献祭三牲，天降金光一分，库中多了十块灵石——奖赏分明`, 1, F.cap, null, F.id);
+      }
+    }
+  },
+});
+const _yrL97 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL97.call(this); this.yearAvatar(); };
+
+ACHS.push({ id: 'avatarroam', g: '天道', n: '化身游历', d: '化身入诸界游历', ic: 'compass', ck: C => C.keys().some(k => (C.realms[k].macro.avatarRoamN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
