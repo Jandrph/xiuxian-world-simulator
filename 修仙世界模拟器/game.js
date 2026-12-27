@@ -51703,6 +51703,22 @@ Macro.prototype.yearly = function () { _yrL84.call(this); this.yearEraEvent(); }
 
 ACHS.push({ id: 'eraevent', g: '天地', n: '纪元大事件', d: '灵气倒卷，万山齐鸣', ic: 'fire', ck: C => C.keys().some(k => (C.realms[k].macro.eraEventN || 0) > 0) });
 
+// ===== 天庭下旨：云上有旨意 =====
+Object.assign(Macro.prototype, {
+  yearEdict() {
+    const r = this.rng;
+    if (!r.chance(0.03)) return;
+    const at = r.pick(this.hexes).i;
+    const ed = r.pick(['召善者上天', '禁绝一界杀伐', '命立功德碑于四方', '降福于守礼者']);
+    this.edictN = (this.edictN || 0) + 1;
+    this.log(`云中忽现金光一道，有旨意落下：「${ed}」，四方宗门皆焚香接旨`, 3, at);
+  },
+});
+const _yrL90 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL90.call(this); this.yearEdict(); };
+
+ACHS.push({ id: 'edict', g: '天地', n: '天庭下旨', d: '云中有旨意落下', ic: 'scroll', ck: C => C.keys().some(k => (C.realms[k].macro.edictN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
