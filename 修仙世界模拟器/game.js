@@ -51828,6 +51828,49 @@ Object.assign(Macro.prototype, {
 const _yrL93 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL93.call(this); this.yearPathA(); };
 
+// ===== 道途五事：解蛊丹、浩然正气、九星连珠、天机避劫、画作拍卖 =====
+Object.assign(Macro.prototype, {
+  yearPathB() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal) continue;
+      if (c.poison && r.chance(0.3)) {
+        c.poison = 0; c.comp = Math.min(100, (c.comp || 50) + 2);
+        this.poisonCureN = (this.poisonCureN || 0) + 1;
+        this.log(`${this.dn(c)}服下一枚解毒丹，蛊毒尽去，面色转红`, 1, c.loc, c, c.fid);
+      }
+      if (c.path === 13 && r.chance(0.02)) {
+        const t = this.chars.find(o => o.alive && !o.inLocal && o.id !== c.id && this.stepDist(o.loc, c.loc) <= 1);
+        if (t) { t.poison = 1; t.cult = Math.max(0, t.cult - 0.05); this.poisonGiveN = (this.poisonGiveN || 0) + 1; this.log(`${this.dn(c)}暗放一只蛊虫，${this.dn(t)}回去便觉胸口有物爬动`, 2, t.loc, t, t.fid); }
+      }
+      if (c.path === 14 && r.chance(0.03)) {
+        const m = this.chars.find(o => o.alive && !o.inLocal && o.path === 10 && this.stepDist(o.loc, c.loc) <= 1);
+        if (m) { m.temper = Math.min(100, (m.temper || 50) + 3); c.temper = Math.min(100, (c.temper || 50) + 1); this.haoRanN = (this.haoRanN || 0) + 1; this.log(`${this.dn(c)}朗声诵书一卷，浩然正气如风过野，${this.dn(m)}的琴音竟自己断了`, 2, c.loc, c, c.fid); }
+      }
+      if (c.path === 16 && c.realm >= 4 && r.chance(0.02)) {
+        c.temper = Math.min(100, (c.temper || 50) + 4);
+        this.avoidDoomN = (this.avoidDoomN || 0) + 1;
+        this.log(`${this.dn(c)}夜观星象，自知明日有死劫，改道绕行三十里，果然避过`, 2, c.loc, c, c.fid);
+      }
+    }
+    if (r.chance(0.012)) {
+      let n = 0;
+      for (const c of this.chars) if (c.alive && !c.inLocal && c.path === 15 && r.chance(0.6)) { c.cult = Math.min(1, c.cult + 0.15); n++; }
+      this.nineStarN = (this.nineStarN || 0) + 1;
+      this.log(`九星连珠，天穹如盘——${n}位星修借此机缘修为大进`, 3, r.pick(this.hexes).i);
+    }
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.path !== 17 || !r.chance(0.03)) continue;
+      const F = c.fid ? this.fById.get(c.fid) : null;
+      if (F) F.stones = (F.stones || 0) + 8;
+      this.paintingAuctionN = (this.paintingAuctionN || 0) + 1;
+      this.log(`${this.dn(c)}一幅山水被人以八块灵石请走，画上云还在动`, 1, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrL94 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL94.call(this); this.yearPathB(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
