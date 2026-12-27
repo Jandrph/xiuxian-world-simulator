@@ -51549,6 +51549,21 @@ Macro.prototype.yearly = function () { _yrL64.call(this); this.yearRiftType(); }
 
 ACHS.push({ id: 'rifttype', g: '天地', n: '秘境类型', d: '上古战场/剑冢/仙府等秘境浮出', ic: 'portal', ck: C => C.keys().some(k => (C.realms[k].macro.riftTypeN || 0) > 0) });
 
+// ===== 秘境分级：险中求宝 =====
+Object.assign(Macro.prototype, {
+  yearRiftGrade() {
+    const r = this.rng;
+    if (!r.chance(0.04)) return;
+    const g = r.pick([1, 2, 2, 3]);
+    const at = r.pick(this.hexes).i;
+    const nm = ['一阶洞天', '二阶秘境', '三阶险地'][g - 1];
+    this.riftGradeN = (this.riftGradeN || 0) + 1;
+    this.log(`${nm}开启——${g === 3 ? '入者十不存一，可宝物也是世间罕有' : '险处与所得相称'}`, g + 1, at);
+  },
+});
+const _yrL70 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL70.call(this); this.yearRiftGrade(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
