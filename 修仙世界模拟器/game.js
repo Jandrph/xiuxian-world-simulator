@@ -51404,6 +51404,24 @@ Macro.prototype.yearly = function () { _yrL50.call(this); this.yearTideGrade(); 
 
 ACHS.push({ id: 'tidegrade', g: '天地', n: '妖潮分级', d: '一至三级兽潮自荒野涌出', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.tideGradeN || 0) > 0) });
 
+// ===== 妖王：一庭之主 =====
+Object.assign(Macro.prototype, {
+  yearYaoKing() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'yao' || F.yaoKing || !r.chance(0.06)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (mem.length < 3) continue;
+      const k = mem.reduce((a, b) => (b.realm > a.realm ? b : a), mem[0]);
+      F.yaoKing = k.id; F.fame = Math.min(100, (F.fame || 0) + 5);
+      this.yaoKingN = (this.yaoKingN || 0) + 1;
+      this.log(`妖庭诸部共推${this.dn(k)}为王，百兽伏首，山林为之一静`, 3, k.loc, k, F.id);
+    }
+  },
+});
+const _yrL51 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL51.call(this); this.yearYaoKing(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
