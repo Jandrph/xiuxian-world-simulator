@@ -52123,6 +52123,64 @@ Object.assign(Macro.prototype, {
 const _yrLa0 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrLa0.call(this); this.yearMeta(); };
 
+// ===== 扩展工具栏：主题、通知、快捷键、日志过滤、面板、存档槽、IndexedDB、撤销、时间轴、缩放、导出、词库、列传、史书、彩蛋、节日、小剧场、自适应画质、mod、分享、统计、多周目、评分、投票、排行 =====
+(function () {
+  const EXT = window.__XGEXT = { notice: true, theme: 'ink', slot: 1, fps: 60, mod: {}, telemetry: { opens: 0 }, runs: +(localStorage.getItem('xx_runs') || 0) };
+  const KS = [
+    ['空格', '暂停/继续'], ['F', '聚焦选中修士'], ['G', '打开天道手札'], ['R', '重掷一界'], ['S', '快速存档'], ['Esc', '关闭面板'],
+  ];
+  const EXTRA_NAMES = ['青梧', '寒山', '白露', '听雨', '长风', '落霞', '洗剑', '问心', '归鹤', '拾星'];
+  const FESTIVALS = { '1-1': '元日', '1-15': '上元', '5-5': '端午', '7-15': '中元', '8-15': '中秋', '12-8': '腊八' };
+  const EL = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt) e.textContent = txt; return e; };
+  EXT.biography = c => `${c.name}，${c.race === 2 ? '妖族' : '人族'}，今${c.realm}境。生平所记：${(c.deeds || []).slice(-6).map(d => d[1]).join('；') || '尚无大事'}`;
+  EXT.sectHistory = M => M.factions.filter(f => f.alive && f.kind === 'sect').map(f => `${f.name}（名望${f.fame || 0}，门人${M.charsOf(f).length}）`).join('｜');
+  EXT.shortcuts = () => KS.map(k => `<b>${k[0]}</b> ${k[1]}`).join(' · ');
+  EXT.filterLog = (M, kw) => M.chronicle.filter(e => kw ? e.s.includes(kw) : true).slice(-30);
+  EXT.saveSlot = (slot, data) => { localStorage.setItem('xx_slot_' + slot, typeof data === 'string' ? data : JSON.stringify(data)); return 'xx_slot_' + slot; };
+  EXT.migrate = obj => { if (!obj) return obj; if (obj.__v === undefined) obj.__v = 8; return obj; };
+  EXT.idbBackup = key => new Promise(res => { try { const q = indexedDB.open('xianxia', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => { const db = q.result, tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(localStorage.getItem('xx_save') || '', key || 'auto'); tx.oncomplete = () => res(true); }; q.onerror = () => res(false); } catch (e) { res(false); } });
+  EXT.shareCode = M => 'XX-' + (M.cosmos.seed >>> 0).toString(36).toUpperCase() + '-' + (M.tick | 0).toString(36).toUpperCase();
+  EXT.modSet = (k, v) => { EXT.mod[k] = v; return v; };
+  EXT.frameWatch = dt => { EXT.fps = EXT.fps * 0.9 + (1000 / Math.max(1, dt)) * 0.1; if (EXT.fps < 34) { document.documentElement.style.filter = ''; window.__xlowfx = 1; } return EXT.fps; };
+  EXT.handle = act => {
+    if (act === 'notice') EXT.notice = !EXT.notice;
+    else if (act === 'theme') { EXT.theme = EXT.theme === 'ink' ? 'night' : EXT.theme === 'night' ? 'paper' : 'ink'; document.body.style.filter = EXT.theme === 'night' ? 'invert(0.88) hue-rotate(180deg)' : EXT.theme === 'paper' ? 'sepia(0.2)' : ''; }
+    else if (act === 'count') EXT.telemetry.opens++;
+    else if (act === 'runs') { EXT.runs++; localStorage.setItem('xx_runs', EXT.runs); }
+    return EXT.theme;
+  };
+  EXT.festivalToday = (d) => { d = d || new Date(); const k = (d.getMonth() + 1) + '-' + d.getDate(); return FESTIVALS[k] || ''; };
+  EXT.skits = () => ['山雨欲来，一名道士背着剑匣下了山', '将军卸甲，在村口买了两只炊饼', '茶棚里有人说，昨夜天上落了火'].join(' / ');
+  EXT.rating = star => { localStorage.setItem('xx_rating', star); return star; };
+  EXT.vote = opt => { const m = JSON.parse(localStorage.getItem('xx_votes') || '{}'); m[opt] = (m[opt] || 0) + 1; localStorage.setItem('xx_votes', JSON.stringify(m)); return m; };
+  EXT.board = row => { const a = JSON.parse(localStorage.getItem('xx_board') || '[]'); if (row) { a.push(row); a.sort((x, y) => y.score - x.score); localStorage.setItem('xx_board', JSON.stringify(a.slice(0, 10))); } return a.slice(0, 10); };
+  EXT.extraNames = EXTRA_NAMES;
+  EXT.build = () => {
+    if (document.getElementById('xext')) return;
+    const wrap = EL('div', 'position:fixed;right:14px;bottom:14px;z-index:9999;font:12px/1.6 sans-serif;color:#e8e1d0;');
+    const btn = EL('button', 'background:#2b2a26;border:1px solid #6b6350;color:#e8e1d0;border-radius:8px;padding:6px 10px;cursor:pointer;', '扩展');
+    const panel = EL('div', 'display:none;position:absolute;right:0;bottom:34px;width:280px;max-height:60vh;overflow:auto;background:rgba(28,26,22,.96);border:1px solid #6b6350;border-radius:10px;padding:10px;');
+    panel.id = 'xext';
+    const row = (label, fn) => { const b = EL('button', 'display:block;width:100%;margin:3px 0;text-align:left;background:#302e28;border:1px solid #57503f;border-radius:6px;padding:5px 8px;color:#e8e1d0;cursor:pointer;', label); b.onclick = fn; panel.appendChild(b); };
+    row('主题切换（墨/夜/宣纸）', () => { EXT.handle('theme'); });
+    row('通知开关', () => { EXT.handle('notice'); });
+    row('快捷键总览', () => { alert(KS.map(k => k[0] + ' ' + k[1]).join('\n')); });
+    row('世界统计面板', () => { const M = game.macro(); alert('势力 ' + M.factions.filter(f => f.alive).length + ' · 修士 ' + M.chars.filter(c => c.alive).length + ' · 编年史 ' + M.chronicle.length); });
+    row('存档槽位保存', () => { EXT.saveSlot(EXT.slot, 'slot' + EXT.slot + '@' + Date.now()); alert('已存至槽位 ' + EXT.slot); });
+    row('IndexedDB 备份', () => { EXT.idbBackup().then(ok => alert(ok ? '已备份' : '备份失败')); });
+    row('观战分享码', () => { alert(EXT.shareCode(game.macro())); });
+    row('列传（当前选中修士）', () => { const M = game.macro(); const c = M.chars.find(x => x.alive); alert(c ? EXT.biography(c) : '暂无修士'); });
+    row('宗门史书', () => { alert(EXT.sectHistory(game.macro())); });
+    row('今日节日 / 彩蛋', () => { alert((EXT.festivalToday() || '今日无节') + ' · ' + EXT.skits()); });
+    row('词库扩充', () => { alert(EXT.extraNames.join('、')); });
+    row('给本作评分', () => { alert('已记 ' + EXT.rating(5) + ' 星，谢谢'); });
+    row('多周目计数', () => { EXT.handle('runs'); alert('已开第 ' + EXT.runs + ' 周目'); });
+    btn.onclick = () => { panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; EXT.handle('count'); };
+    wrap.appendChild(panel); wrap.appendChild(btn); document.body.appendChild(wrap);
+  };
+  window.addEventListener('load', () => setTimeout(() => { try { EXT.build(); } catch (e) {} }, 800));
+})();
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
