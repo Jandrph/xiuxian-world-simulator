@@ -51609,6 +51609,20 @@ Object.assign(Macro.prototype, {
 const _yrL73 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL73.call(this); this.yearMeteorIron(); };
 
+// ===== 古碑留言：前人留下一句话 =====
+Object.assign(Macro.prototype, {
+  yearSteleMsg() {
+    const r = this.rng;
+    if (!r.chance(0.03)) return;
+    const at = r.pick(this.hexes).i;
+    const msg = r.pick(['此地无银', '后来者慎入', '剑不在轻，在心', '道不可近，迹不可寻', '莫问其名', '此路我走过']);
+    this.steleMsgN = (this.steleMsgN || 0) + 1;
+    this.log(`有人于${r.pick(['路边', '崖壁', '渡口'])}古碑上添了一行：「${msg}」`, 1, at);
+  },
+});
+const _yrL74 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL74.call(this); this.yearSteleMsg(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
