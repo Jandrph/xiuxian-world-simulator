@@ -46416,7 +46416,7 @@ Object.assign(Macro.prototype, {
     for (const c of this.chars) {
       if (!c.alive || c.inLocal || c.race !== 0 || c.realm > 2 || c.comp < 76 || c.path < 1 || !r.chance(0.004)) continue;
       const p = r.int(1, PATHS.length - 1); if (p === c.path) continue;
-      const old = PATHS[c.path];
+      const old = PATHS[c.path]; if (!old) continue;
       c.path = p; c.cult = Math.min(c.cult, 0.2);
       if (p === 5 && c.race === 0) { c.hair = BALD.slice(); c.robe = BUD_ROBE.slice(); }
       this.deed(c, `弃${old.n}散功重修，改修${PATHS[p].n}`);
@@ -51925,7 +51925,7 @@ Object.assign(Macro.prototype, {
     const r = this.rng;
     for (const c of this.chars) {
       if (!c.alive || c.inLocal) continue;
-      if (c.path >= 21 && c.path <= 33 && r.chance(0.03)) {
+      if (c.art && r.chance(0.03)) {
         c.cult = Math.min(1, c.cult + 0.07); c.comp = Math.min(100, (c.comp || 50) + 2);
         this.craftPathN = (this.craftPathN || 0) + 1;
         this.log(`${this.dn(c)}以自身道途济百艺，两者相济，日进有功`, 1, c.loc, c, c.fid);
