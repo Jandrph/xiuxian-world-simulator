@@ -51641,6 +51641,23 @@ Macro.prototype.yearly = function () { _yrL80.call(this); this.yearMeritPole(); 
 
 ACHS.push({ id: 'meritpole', g: '天地', n: '天道善恶', d: '此界功德与天怨日趋分明', ic: 'scale', ck: C => C.keys().some(k => (C.realms[k].macro.meritPoleN || 0) > 0) });
 
+// ===== 天罚：恶贯满盈者当诛 =====
+Object.assign(Macro.prototype, {
+  yearTianFa() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.align !== 3 || c.realm < 3 || !r.chance(0.02)) continue;
+      c.cult = Math.max(0, c.cult - 0.2); c.temper = Math.max(0, (c.temper || 50) - 8);
+      this.tianfaN = (this.tianfaN || 0) + 1;
+      this.log(`${this.dn(c)}头顶忽有紫雷绕了三匝，一劈而下——人未死，道基却损了大半`, 3, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrL81 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL81.call(this); this.yearTianFa(); };
+
+ACHS.push({ id: 'tianfa', g: '天地', n: '天罚', d: '紫雷自顶而落，罚恶修', ic: 'bolt', ck: C => C.keys().some(k => (C.realms[k].macro.tianfaN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
