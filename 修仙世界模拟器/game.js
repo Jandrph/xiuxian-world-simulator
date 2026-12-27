@@ -51289,6 +51289,24 @@ Object.assign(Macro.prototype, {
 const _yrL39 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL39.call(this); this.yearPillSale(); };
 
+// ===== 法器打造：材料成器 =====
+Object.assign(Macro.prototype, {
+  yearForgeItem() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect' || (F.stones || 0) < 10 || !r.chance(0.03)) continue;
+      const g = r.int(2, 4);
+      let nm = '宝器';
+      try { const t = genTreasure(r, g); nm = t.name; if (!F.treasure) F.treasure = t; } catch (e) {}
+      F.stones -= 8; F.fame = Math.min(100, (F.fame || 0) + 2);
+      this.forgeItemN = (this.forgeItemN || 0) + 1;
+      this.log(`${F.name}炼器堂以灵铁玄石开炉三月，成${TREA_GRADE ? (TREA_GRADE[g] || '宝器') : '宝器'}「${nm}」一件`, 2, F.cap, null, F.id);
+    }
+  },
+});
+const _yrL3a = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL3a.call(this); this.yearForgeItem(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
