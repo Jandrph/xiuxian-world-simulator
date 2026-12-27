@@ -51623,6 +51623,24 @@ Object.assign(Macro.prototype, {
 const _yrL74 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL74.call(this); this.yearSteleMsg(); };
 
+// ===== 天道善恶：功德与天怨 =====
+Object.assign(Macro.prototype, {
+  yearMeritPole() {
+    const r = this.rng;
+    if (this.meritVal === undefined) this.meritVal = 0;
+    if (!r.chance(0.05)) return;
+    this.meritVal = Math.max(-100, Math.min(100, this.meritVal + r.int(-7, 9)));
+    const v = this.meritVal;
+    const at = r.pick(this.hexes).i;
+    this.meritPoleN = (this.meritPoleN || 0) + 1;
+    this.log(v >= 30 ? `此界功德渐厚，山野之间祥云时现` : v <= -30 ? `此界天怨已深，夜有阴风哭号` : `世人行事或善或恶，此界气数尚在两端之间`, 1, at);
+  },
+});
+const _yrL80 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL80.call(this); this.yearMeritPole(); };
+
+ACHS.push({ id: 'meritpole', g: '天地', n: '天道善恶', d: '此界功德与天怨日趋分明', ic: 'scale', ck: C => C.keys().some(k => (C.realms[k].macro.meritPoleN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
