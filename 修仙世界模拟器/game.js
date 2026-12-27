@@ -51256,6 +51256,24 @@ Macro.prototype.yearly = function () { _yrL37.call(this); this.yearVeinWar(); };
 
 ACHS.push({ id: 'veinwar', g: '宗门', n: '灵脉争夺战', d: '两宗为灵脉大打出手', ic: 'gem', ck: C => C.keys().some(k => (C.realms[k].macro.veinWarN || 0) > 0) });
 
+// ===== 宗门遗志：独木难支，薪火不灭 =====
+Object.assign(Macro.prototype, {
+  yearLegacy() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind !== 'sect') continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal);
+      if (mem.length !== 1 || !r.chance(0.08)) continue;
+      const c = mem[0];
+      c.cult = Math.min(1, c.cult + 0.12); c.temper = Math.min(100, (c.temper || 50) + 4);
+      this.legacySectN = (this.legacySectN || 0) + 1;
+      this.log(`${F.name}只剩${this.dn(c)}一人守着空山，他日日打扫祖师殿，说灯不能灭`, 2, c.loc, c, F.id);
+    }
+  },
+});
+const _yrL38 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL38.call(this); this.yearLegacy(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
