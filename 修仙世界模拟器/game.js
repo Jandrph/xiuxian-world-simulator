@@ -51469,6 +51469,21 @@ Object.assign(Macro.prototype, {
 const _yrL54 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL54.call(this); this.yearBeastSect(); };
 
+// ===== 妖兽化形：山野之兽作人语 =====
+Object.assign(Macro.prototype, {
+  yearBeastForm2() {
+    const r = this.rng;
+    for (const c of this.chars) {
+      if (!c.alive || c.inLocal || c.race !== 2 || c.realm < 5 || !r.chance(0.025)) continue;
+      c.temper = Math.min(100, (c.temper || 50) + 3);
+      this.beastForm2N = (this.beastForm2N || 0) + 1;
+      this.log(`${this.dn(c)}于雷雨之夜褪去兽身，从此山野之兽作人语，见者莫不惊避`, 2, c.loc, c, c.fid);
+    }
+  },
+});
+const _yrL60 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL60.call(this); this.yearBeastForm2(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
