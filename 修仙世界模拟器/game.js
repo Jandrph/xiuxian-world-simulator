@@ -51579,6 +51579,21 @@ Object.assign(Macro.prototype, {
 const _yrL71 = Macro.prototype.yearly;
 Macro.prototype.yearly = function () { _yrL71.call(this); this.yearRiftOccupy(); };
 
+// ===== 上界遗迹：断碑上刻着看不懂的字 =====
+Object.assign(Macro.prototype, {
+  yearRelic() {
+    const r = this.rng;
+    if (!r.chance(0.02)) return;
+    const at = r.pick(this.hexes).i;
+    this.relicN = (this.relicN || 0) + 1;
+    this.log(`${r.pick(['荒山', '枯湖', '古井'])}中露出半截上界遗迹，断碑上的字虽是古篆，却无人识得`, 2, at);
+  },
+});
+const _yrL72 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL72.call(this); this.yearRelic(); };
+
+ACHS.push({ id: 'relic', g: '天地', n: '上界遗迹', d: '半截上界遗迹自地中露出', ic: 'monument', ck: C => C.keys().some(k => (C.realms[k].macro.relicN || 0) > 0) });
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
