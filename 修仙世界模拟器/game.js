@@ -52038,6 +52038,45 @@ Macro.prototype.yearly = function () { _yrL98.call(this); this.yearSkyEra(); };
 
 ACHS.push({ id: 'newrealm', g: '天地', n: '开新界', d: '天道另辟一界', ic: 'portal', ck: C => C.keys().some(k => (C.realms[k].macro.newRealmN || 0) > 0) });
 
+// ===== 盛会六事：博彩、观礼、会盟姻缘、大比黑马、观礼改局、三会 =====
+Object.assign(Macro.prototype, {
+  yearFestival() {
+    const r = this.rng;
+    if (r.chance(0.04)) {
+      this.gambleN = (this.gambleN || 0) + 1;
+      const win = r.chance(0.5);
+      if (win) this.log(`万宗大会开赌局，押黑马者赢了，庄家脸都绿了`, 1, r.pick(this.hexes).i);
+      else this.log(`万宗大会开赌局，众人押的热门却输了，赌坊赚得盆满`, 1, r.pick(this.hexes).i);
+    }
+    if (r.chance(0.04)) {
+      const F = r.pick(this.factions.filter(x => x.alive && x.kind === 'sect'));
+      if (F) { F.fame = Math.min(100, (F.fame || 0) + 3); this.watchSeatN = (this.watchSeatN || 0) + 1; this.log(`${F.name}于大会观礼席上献礼示好，四方皆记其名`, 1, F.cap, null, F.id); }
+    }
+    if (r.chance(0.03)) {
+      const fs = this.factions.filter(x => x.alive && x.kind === 'clan');
+      if (fs.length >= 2) {
+        const A = r.pick(fs), B = r.pick(fs);
+        if (A.id !== B.id) { try { A.rel[B.id] = A.rel[B.id] || 0; } catch (e) {} A.fame = Math.min(100, (A.fame || 0) + 2); this.meetMarryN = (this.meetMarryN || 0) + 1; this.log(`${A.name}与${B.name}于会盟席间叙话，两家小辈看对了眼，竟结下一门姻缘`, 2, A.cap, null, A.id); }
+      }
+    }
+    if (r.chance(0.04)) {
+      const F = r.pick(this.factions.filter(x => x.alive && x.kind === 'sect'));
+      if (F) { F.fame = Math.min(100, (F.fame || 0) + 4); this.darkHorseN = (this.darkHorseN || 0) + 1; this.log(`${F.name}一名无名弟子在大比中连挑三位真传，人皆呼为黑马`, 2, F.cap, null, F.id); }
+    }
+    if (r.chance(0.03)) {
+      this.watchChangeN = (this.watchChangeN || 0) + 1;
+      this.log(`观礼席上有人赐福、有人降灾——场上局势骤然一变`, 2, r.pick(this.hexes).i);
+    }
+    if (r.chance(0.03)) {
+      const nm = r.pick(['丹会', '器会', '万妖会']);
+      this.grandMeetN = (this.grandMeetN || 0) + 1;
+      this.log(`${nm}开幕，四方丹师器师妖王携宝而来，摆摊三日不绝`, 2, r.pick(this.hexes).i);
+    }
+  },
+});
+const _yrL99 = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrL99.call(this); this.yearFestival(); };
+
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
 registerNames(game);
