@@ -34227,6 +34227,7 @@ Object.assign(UI.prototype, {
     x += `<dt>门人</dt><dd>${fmtN(tot)} 人<span style="color:var(--text-dim)"> / 至多 ${fmtN(mc)}${d10 !== null ? ` · 近${yrs === 2 ? '两' : cnNum(yrs)}年 ${d10 >= 0 ? '+' : ''}${fmtN(d10)}` : ''}</span>${parts.length ? '<br><span style="color:var(--text-dim)">' + parts.join(' · ') + '</span>' : ''}${F.alive && F.kind !== 'rift' ? '<br><span style="color:var(--text-dim)">' + memHint(F, M) + '</span>' : ''}</dd>`;
     if (F.tech) x += `<dt>功法</dt><dd>《${escHtml(F.tech.name)}》${TECH_GRADE[F.tech.grade]}</dd>`;
     x += `<dt>家底</dt><dd>灵石 ${fmtN(F.stones)} · 声望 ${fmtN(F.fame)}${F.kills ? ' · 战功 ' + F.kills : ''}${F.ascended ? ' · 飞升 ' + F.ascended + ' 人' : ''}</dd>`;
+    if (F.mats && (F.mats.core + F.mats.pelt + F.mats.blood) > 0) x += `<dt>妖材</dt><dd>妖核 ${F.mats.core || 0} · 皮毛 ${F.mats.pelt || 0} · 骨血 ${F.mats.blood || 0}</dd>`;
     if (F.alive && cap && F.kind !== 'yao' && F.align !== 3 && typeof GLORY_RT !== 'undefined') {
       // 底蕴：与小世界里同一套算法（品阶 + 界域；王朝世家 −2，山门所在格不归己 −1）
       const own = cap.owner === F.id, dyn = F.kind === 'kingdom' || F.kind === 'clan', lv = clamp(F.level | 0, 1, 5), gg = clamp(lv + (GLORY_RT[M.kind] || 0) * 2 - (dyn ? 2 : 0) - (own ? 0 : 1), 0, 9);
@@ -57911,6 +57912,69 @@ Object.assign(UI.prototype, {
       </div>`;
   },
 });
+
+// ---- 48e_macro_huntmats.js ----
+// ===== 猎妖与妖材：入山猎妖取核，以核炼宝、饲宠，余材售与坊市 =====
+Object.assign(Macro.prototype, {
+  addMats(F, o) { const m = F.mats || (F.mats = { core: 0, pelt: 0, blood: 0 }); for (const k in o) m[k] = (m[k] || 0) + o[k]; },
+  yearBeastHunt() {
+    const r = this.rng;
+    if (this.kind === 'gu') return;
+    for (const F of this.factions) {
+      if (!F.alive || F.kind === 'rift' || !r.chance(0.06)) continue;
+      const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.race === 0);
+      if (!mem.length) continue;
+      const c = r.pick(mem), sp = r.int(0, SPECIES.length - 1), S = SPECIES[sp];
+      const nv = NOVEL_BEASTSP[S.key];
+      const bn = (nv && nv.length && r.chance(0.25 * NOVEL_MIX)) ? r.pick(nv) : r.pick(S.adj) + S.name;
+      const tier = Math.max(1, Math.min(9, c.realm + r.int(-1, 1))), blood = r.chance(0.5) ? 1 : 0;
+      this.addMats(F, { core: 1, pelt: 1, blood });
+      c.kills = (c.kills || 0) + 1;
+      this.huntBeastN = (this.huntBeastN || 0) + 1;
+      this.deed(c, `猎得妖兽${bn}`);
+      this.log(`${this.dn(c)}入山猎妖，斩${REALM[tier]}妖兽${bn}一头，取妖核一枚、皮毛一张${blood ? '，又收骨血一瓮' : ''}`, 1, c.loc, c, c.fid);
+    }
+  },
+  yearBeastCraft() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      const m = F.mats; if (!F.alive || !m) continue;
+      if (m.core >= 3) {
+        const cand = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.trea && c.trea.grade < 5);
+        if (cand.length) {
+          const c = r.pick(cand); m.core -= 3; c.trea.grade++;
+          this.huntForgeN = (this.huntForgeN || 0) + 1;
+          this.deed(c, `以妖核重炼${c.trea.name}`);
+          this.log(`${this.dn(c)}取三枚妖核投入炉中，把「${c.trea.name}」重炼一番，晋为${TREA_GRADE[c.trea.grade]}`, 2, c.loc, c, c.fid);
+        }
+      }
+      const pets = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.pet && c.pet.realm < 9);
+      if (m.core >= 1 && pets.length) {
+        const c = r.pick(pets), p = c.pet, pn = p.n || SPECIES[p.sp].name; m.core--; p.realm++;
+        this.huntPetN = (this.huntPetN || 0) + 1;
+        this.deed(c, '以妖核喂养灵兽' + pn);
+        this.log(`${this.dn(c)}以妖核喂养灵兽「${pn}」，其血脉精进，晋为${REALM[p.realm]}`, 2, c.loc, c, c.fid);
+      }
+      if (m.pelt + m.blood >= 2) {
+        const n = m.pelt + m.blood; m.pelt = 0; m.blood = 0;
+        const gain = n * 6; F.stones = Math.max(0, (F.stones || 0) + gain);
+        this.huntSaleN = (this.huntSaleN || 0) + 1;
+        this.log(`${F.name}将积下的皮毛骨血送往坊市，换得灵石${gain}`, 1, F.cap, null, F.id);
+      }
+    }
+  },
+});
+const _yrBeastHunt = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrBeastHunt.call(this); this.yearBeastHunt(); this.yearBeastCraft(); };
+
+F_FIELDS.push('mats');
+
+ACHS.push(
+  { id: 'huntbeast', g: '宗门', n: '猎妖取核', d: '门中弟子入山猎妖，取回妖核与皮毛', ic: 'beast', ck: C => C.keys().some(k => (C.realms[k].macro.huntBeastN || 0) > 0) },
+  { id: 'huntforge', g: '宗门', n: '以核炼宝', d: '取三枚妖核投入炉中，把一件法宝重炼一番', ic: 'treasure', ck: C => C.keys().some(k => (C.realms[k].macro.huntForgeN || 0) > 0) },
+  { id: 'huntpet', g: '宗门', n: '以核饲宠', d: '以妖核喂养灵宠，灵兽血脉精进', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.huntPetN || 0) > 0) },
+  { id: 'huntsale', g: '宗门', n: '妖材易石', d: '皮毛骨血售与坊市，换得灵石', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].macro.huntSaleN || 0) > 0) }
+);
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
