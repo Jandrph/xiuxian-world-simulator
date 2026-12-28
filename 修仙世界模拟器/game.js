@@ -7536,9 +7536,15 @@ class Camera {
       for (let k = 0; k <= 5; k++) { const f = 0.5 + 0.1 * k; const h = Math.max(world.hAt(lerp(lx, ex, f), lerp(lz, ez, f)), world.SEA) + 1.8; const req = ly + (h - ly) / f; if (req > ey) need = Math.max(need, req - ey); }
       this.liftY = lerp(this.liftY || 0, need, Math.min(1, dt * (need > (this.liftY || 0) ? 8 : 3))); ey += this.liftY;
     }
+    if (this.fpU && this.fpU.alive) {          // 第一人称：眼在化身头顶，鼠标带着 yaw / fpPitch 看出去
+      const u = this.fpU, pp = clamp(this.fpPitch || 0, -1.25, 1.25), cc = Math.cos(pp);
+      ex = u.x; ey = u.y + 1.42 * (u.scale || 1) + (u.fly > 0.3 ? 0.5 : 0); ez = u.z;
+      lx = ex - Math.sin(this.yaw) * cc; ly = ey - Math.sin(pp); lz = ez - Math.cos(this.yaw) * cc;
+      this.liftY = 0;
+    }
     this.eye[0] = ex; this.eye[1] = ey; this.eye[2] = ez;
     m4LookAt(this.view, ex, ey, ez, lx, ly, lz, 0, 1, 0);
-    m4Perspective(this.proj, this.fov, this.w / this.h, Math.max(0.25, c.dist * 0.015), c.dist * 4 + 700);
+    m4Perspective(this.proj, this.fpU ? 0.98 : this.fov, this.w / this.h, Math.max(this.fpU ? 0.05 : 0.25, c.dist * 0.015), c.dist * 4 + 700);
     m4Mul(this.vp, this.proj, this.view);
     m4Invert(this.inv, this.vp);
     const v = this.view;
@@ -7577,7 +7583,7 @@ class Camera {
     this.tz += -rz * dxPx * upp + fz * dyPx * sy;
     this.follow = null;
   }
-  rotate(dxPx, dyPx) { this.yaw -= dxPx * 0.006; this.pitchOff = clamp(this.pitchOff + dyPx * 0.004, -0.6, 0.6); }
+  rotate(dxPx, dyPx) { this.yaw -= dxPx * 0.006; if (this.fpU) this.fpPitch = clamp((this.fpPitch || 0) + dyPx * 0.004, -1.25, 1.25); else this.pitchOff = clamp(this.pitchOff + dyPx * 0.004, -0.6, 0.6); }
   zoom(f) { this.dist = clamp(this.dist * f, this.minDist, this.maxDist); }
   focus(x, z, dist) { this.tx = x; this.tz = z; if (dist) this.dist = dist; }
 }
@@ -10073,7 +10079,7 @@ class Renderer {
     if(this.blades?.length)SwordInk.paint(this,dt*(this.moveRate||1),t,vis);
     if (sim) {
       for (const u of sim.units) {
-        if (!u.alive || u.hidden) continue;
+        if (!u.alive || u.hidden || u === cam.fpU) continue;
         const x = u.px + (u.x - u.px) * alpha, z = u.pz + (u.z - u.pz) * alpha; let y = u.py + (u.y - u.py) * alpha;
         if(u.dashAt===sim.tick&&!u.duel&&!u._dbg&&u.dashLen>1.45&&u.dashLen<=4.6){
           y+=Math.sin(alpha*Math.PI)*Math.min(.48,.121*u.dashLen);
@@ -36481,7 +36487,7 @@ Object.assign(UI.prototype, {
 }
 // ---- 66c_ui_ctrl.js ----
 // ===== 化身亲临的操控条：化身气血、对手、御剑/出手/绝招/法宝/打坐/遁走/交互/放手；化身在场时的「亲自操控」入口 =====
-const CTRL_BTNS = [['fly', 'yun', '御剑', 'F'], ['atk', 'might', '出手', 'X'], ['ult', 'bolt', '绝招', 'R'], ['trea', 'treasure', '法宝', 'T'], ['cult', 'qi', '打坐', 'C'], ['flee', 'migrate', '遁走', 'Z'], ['act', 'enter', '交互', 'G'], ['stop', 'close', '放手', 'Esc']];
+const CTRL_BTNS = [['fly', 'yun', '御剑', 'F'], ['atk', 'might', '出手', 'X'], ['ult', 'bolt', '绝招', 'R'], ['trea', 'treasure', '法宝', 'T'], ['cult', 'qi', '打坐', 'C'], ['flee', 'migrate', '遁走', 'Z'], ['talk', 'mate', '交谈', 'E'], ['act', 'enter', '交互', 'G'], ['fp', 'inspect', '视角', 'O'], ['stop', 'close', '放手', 'Esc']];
 const CTRL_ACT_IC = { enter: 'portal', gather: 'treasure', out: 'portal', jiao: 'rank', bai: 'sect', abid: 'treasure', none: 'enter', busy: 'clock' };
 Object.assign(UI.prototype, {
   ctrlBar() {
@@ -37186,6 +37192,11 @@ class Input {
   down(e) {
     if (e.target !== this.c || this.g.mode !== 'play') return;
     if (this.g.ui.closeForge()) {e.preventDefault();return;}
+    if (this.g.renderer.cam.fpU && e.button === 0) {           // 第一人称：左键就是出手
+      if (document.pointerLockElement !== this.c) { try { this.c.requestPointerLock(); } catch (_) { /* 不支持指针锁定 */ } }
+      this.g.fpAttack();
+      this.mode = 'fp'; return;
+    }
     try { this.c.setPointerCapture(e.pointerId); } catch (_) { /* 无需处理 */ }
     this.g.renderer.dirUserT = this.g.renderer.time;
     this.g.sfx.unlock();
@@ -37204,6 +37215,14 @@ class Input {
     if (this.mode === 'pan' || this.mode === 'press') this.c.style.cursor = '';
   }
   move(e) {
+    const camF = this.g.renderer.cam;
+    if (camF.fpU && e.pointerType === 'mouse') {   // 第一人称：移动鼠标转头
+      const mx = e.movementX || 0, my = e.movementY || 0;
+      if (mx || my) {
+        camF.yaw -= mx * 0.0026; camF.fpPitch = clamp((camF.fpPitch || 0) + my * 0.002, -1.25, 1.25);
+        this.g.renderer.dirUserT = this.g.renderer.time;
+      }
+    }
     const p = this.ptrs.get(e.pointerId);
     if (!p) {
       // 中键兜底：有的浏览器/触控板把中键拖拽吃掉、不派 pointerdown，只看指针移动里的按键位
@@ -37223,7 +37242,7 @@ class Input {
     if (this.mode === 'gesture') { this.gestureMove(); return; }
     if (this.mode === 'rotate') cam.rotate(dx, dy);
     else if (this.mode === 'pan') cam.pan(dx, dy);
-    else if (this.mode === 'press') { if (p.moved > 8) { this.mode = 'pan'; cam.pan(p.x - p.sx, p.y - p.sy); } }
+    else if (this.mode === 'press') { if (p.moved > 8 && !cam.fpU) { this.mode = 'pan'; cam.pan(p.x - p.sx, p.y - p.sy); } }
     else if (this.mode === 'paint') { this.hoverXY = [p.x, p.y]; this.paint(p.x, p.y, false); }
     if (e.pointerType === 'mouse') this.hoverXY = [e.clientX, e.clientY];
   }
@@ -37335,9 +37354,10 @@ class Input {
     if(e.code==='KeyJ'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat){e.preventDefault();g.ui.showRealmMap();return}
     if (e.code === 'KeyP') { g.ui.dirPoster(); return; }
     if (g.ctrlOn && g.ctrlOn()) {                                        // 化身亲临的快捷键
-      const ck = { KeyX: 'atk', KeyR: 'ult', KeyT: 'trea', KeyC: 'cult', KeyZ: 'flee', KeyG: 'act', KeyF: 'fly' }[e.code];
+      const ck = { KeyX: 'atk', Digit1: 'atk', Digit2: 'ult', Digit3: 'trea', Digit4: 'cult', KeyR: 'ult', KeyT: 'trea', KeyC: 'cult', KeyZ: 'flee', KeyG: 'act', KeyF: 'fly', KeyE: 'talk' }[e.code];
+      if (e.code === 'KeyO') { g.ctrlFp(); e.preventDefault(); return; }
       if (ck) { g.ctrlCmd(ck); e.preventDefault(); return; }
-      if (e.code === 'Escape') { g.ctrlStop(); return; }
+      if (e.code === 'Escape') { if (g.renderer.cam.fpU) g.ctrlFp(false); else g.ctrlStop(); return; }
     }
     switch (e.code) {
       case 'Tab': { const ks = g.cosmos.keys(); if (ks.length > 1) { g.goRealm(ks[(ks.indexOf(g.realm) + 1) % ks.length]); } e.preventDefault(); break; }
@@ -37633,10 +37653,128 @@ const GAME_CTRL = {
   },
   ctrlStop(silent) {
     const sim = this.sim, u = sim && sim.ctrlUnit && sim.ctrlUnit();
+    if (this.renderer.cam.fpU) this.ctrlFp(false);
+    this.talkClose();
     if (sim && sim.ctrlSet) sim.ctrlSet(null);
     document.body.classList.remove('ctrl-on'); this.ui.ctrlTgt = null;
     if (u && this.renderer.cam.follow === u) this.renderer.cam.follow = null;
     if (!silent && u) this.ui.note(`放开了${sim.short(u)}，此人复归天命`);
+  },
+  // ---------- 第一人称：以化身之眼视物 ----------
+  ctrlFp(on) {
+    const cam = this.renderer.cam, sim = this.sim;
+    if (on === undefined) on = !cam.fpU;
+    const u = sim && sim.ctrlUnit && sim.ctrlUnit();
+    if (on) {
+      if (!u || this.view !== 'local') { this.ui.note('先亲自操控一位化身，再切第一人称'); return; }
+      cam.fpU = u; cam.fpPitch = 0; cam.follow = u;
+      document.body.classList.add('fp-on');
+      let ch = document.getElementById('crosshair');
+      if (!ch) { ch = document.createElement('div'); ch.id = 'crosshair'; ch.setAttribute('aria-hidden', 'true'); document.body.appendChild(ch); }
+      try { if (this.renderer.canvas.requestPointerLock) this.renderer.canvas.requestPointerLock(); } catch (e) { /* 指针锁定不可用 */ }
+      this.ui.note('第一人称：移动鼠标转头，左键出手，1 抢攻 · 2 绝招 · 3 祭宝 · 4 打坐 · F 御剑 · E 交谈 · Z 遁走 · O 退回');
+    } else {
+      cam.fpU = null; document.body.classList.remove('fp-on');
+      if (document.pointerLockElement === this.renderer.canvas && document.exitPointerLock) document.exitPointerLock();
+      if (this.view === 'local') this.ui.note('回到俯瞰视角');
+    }
+    this.ui._ctrlK = '';
+  },
+  fpAttack() {
+    const sim = this.sim, u = sim && sim.ctrlUnit && sim.ctrlUnit(); if (!u) return;
+    const r = this.renderer, cam = r.cam;
+    let t = r.pickUnit(cam.w / 2, cam.h / 2, 70);
+    if (!t || !t.alive || t === u) {
+      const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw); let best = null, bd = 34 * 34;
+      for (const o of sim.units) {
+        if (!o.alive || o.hidden || o === u) continue;
+        const dx = o.x - u.x, dz = o.z - u.z, d = dx * dx + dz * dz;
+        if (d < bd && (dx * fx + dz * fz) > 0 && sim.ctrlHostile(u, o)) { bd = d; best = o; }
+      }
+      t = best;
+    }
+    if (t && sim.ctrlHostile(u, t)) { this.ui.ctrlTgt = t; this.ctrlCmd('atk', t.id); }
+    else if (t) this.ui.select('unit', t, false);
+    else this.ui.note('准星前没有可出手的对象');
+  },
+  // ---------- 交谈：打招呼、请教、结为道侣、双修、买卖 ----------
+  ctrlTalk() {
+    const sim = this.sim, u = sim && sim.ctrlUnit && sim.ctrlUnit(); if (!u) return;
+    const t = sim.nearest(u, 3.6, o => o.alive && !o.hidden && o !== u && o.race !== 1 && (o.isle | 0) === (u.isle | 0) && !sim.ctrlHostile(u, o) && !(o.mad > sim.tick));
+    if (!t) { this.ui.note('近旁没有可以答话的人'); return; }
+    this.talkT = t.id;
+    this.talkRender(`你与${sim.short(t)}相对而立，抱拳一礼。`);
+  },
+  talkClose() { const el = document.getElementById('talkBox'); if (el) el.classList.add('hidden'); this.talkT = 0; },
+  talkOpts(u, t) {
+    const sim = this.sim, o = [];
+    o.push({ k: 'hi', n: '寒暄几句', tip: '打个招呼，混个脸熟' });
+    o.push({ k: 'ask', n: '请教修行', tip: t.realm >= u.realm ? '向对方请教修行上的疑难' : '与后辈论道，指点一二' });
+    if (!u.mate && !t.mate && u.sex !== t.sex) o.push({ k: 'mate', n: '结为道侣', tip: '与对方结为道侣，此后双修同进' });
+    if (u.mate === t.id) o.push({ k: 'dual', n: '一起双修', tip: '与道侣双修，两人同得进益' });
+    const S = sim.jhKeeperNear && sim.jhKeeperNear(u, 3.2); if (S) o.push({ k: 'shop', n: '买卖', tip: '与对方做买卖' });
+    o.push({ k: 'exit', n: '告辞', tip: '结束交谈' });
+    return o;
+  },
+  talkRender(msg) {
+    const sim = this.sim, u = sim.ctrlUnit && sim.ctrlUnit(), t = sim.byId.get(this.talkT);
+    if (!u || !t || !t.alive) { this.talkClose(); return; }
+    let el = document.getElementById('talkBox');
+    if (!el) { el = document.createElement('div'); el.id = 'talkBox'; el.className = 'talk-box surface'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '交谈'); this.ui.el.dockWrap.appendChild(el); }
+    el.classList.remove('hidden');
+    const opts = this.talkOpts(u, t);
+    el.innerHTML = `<div class="tb-hd"><b>${escHtml(sim.short(t))}</b><small>${escHtml(REALM[t.realm] || '')}${t.sect ? ' · ' + escHtml(t.sect.name) : ''}</small><button type="button" class="tb-x" data-k="exit" aria-label="结束交谈" title="结束交谈">✕</button></div>`
+      + (msg ? `<p class="tb-line">${escHtml(msg)}</p>` : '')
+      + `<div class="tb-opts">${opts.map(o => `<button type="button" data-k="${o.k}" title="${escHtml(o.tip || o.n)}">${o.n}</button>`).join('')}</div>`;
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => this.talkDo(b.dataset.k));
+  },
+  talkDo(k, keep) {
+    const sim = this.sim, u = sim.ctrlUnit && sim.ctrlUnit(), t = sim.byId.get(this.talkT);
+    if (k === 'exit' || k === 'shop') {
+      if (k === 'shop') { const S = sim.jhKeeperNear && sim.jhKeeperNear(u, 3.2); this.talkClose(); if (S && this.ui.jhShop) this.ui.jhShop(S); }
+      else this.talkClose();
+      return;
+    }
+    if (!u || !t || !t.alive) { this.talkClose(); return; }
+    const nm = sim.short(t), R = REQ(Math.max(1, u.realm));
+    let msg = '';
+    switch (k) {
+      case 'hi': {
+        const lines = ['「道友近来可好？」', '「同在此间修行，也算有缘。」', '「今日天气不错。」', '「我观道友气色上佳。」'];
+        msg = `${nm}回了一礼：${lines[Math.floor(Math.random() * lines.length)]}`;
+        u.aff = u.aff || {}; u.aff[t.id] = (u.aff[t.id] || 0) + 1;
+        break;
+      }
+      case 'ask': {
+        if (t.realm >= u.realm) {
+          if (u.stage < 3) { const g = sim.rng.range(0.02, 0.06); u.cult = Math.min(R * 0.999, (u.cult || 0) + R * g); if (sim.checkStage) sim.checkStage(u); msg = `${nm}为你指点了${['吐纳','行气','观想','守一'][Math.floor(Math.random() * 4)]}的诀窍，你只觉灵台一清。`; }
+          else msg = `${nm}道：「道友已到瓶颈，非指点可通，须天时。」`;
+        } else {
+          msg = `${nm}向你讨教了几句，你随口点拨，他/她若有所悟。`;
+          t.cult = Math.min(REQ(Math.max(1, t.realm)) * 0.999, (t.cult || 0) + REQ(Math.max(1, t.realm)) * 0.03); if (sim.checkStage) sim.checkStage(t);
+        }
+        break;
+      }
+      case 'mate': {
+        if (u.mate || t.mate || u.sex === t.sex) { msg = '此事不成。'; break; }
+        const ok = sim.pairMates(u, t);
+        msg = ok === true || ok === undefined || ok ? `你与${nm}交换信物，就此结为道侣。` : '此事不成。';
+        break;
+      }
+      case 'dual': {
+        if (u.mate !== t.id) { msg = '并非道侣，何来双修。'; break; }
+        if (sim.tick < (u.dualTk || 0)) { msg = `气机尚未平复，约 ${Math.max(1, Math.ceil(((u.dualTk || 0) - sim.tick) / TPY))} 年后再来。`; break; }
+        u.dualTk = sim.tick + TPY;
+        for (const o of [u, t]) {
+          const rr = REQ(Math.max(1, o.realm));
+          if (o.stage < 3) { o.cult = Math.min(rr * 0.999, (o.cult || 0) + rr * 0.06); if (sim.checkStage) sim.checkStage(o); }
+        }
+        sim.log && sim.log(`${sim.dn(u)}与${sim.dn(t)}双修一夜，气机交融`, 1, u.x, u.z, u);
+        msg = `你与${nm}双修一夜，气机交融，两人皆有进益。`;
+        break;
+      }
+    }
+    this.talkRender(msg);
   },
   // 点：点到人——敌则出手，非敌则选中；点地面——走过去
   ctrlTap(x, y) {
@@ -37656,6 +37794,8 @@ const GAME_CTRL = {
   },
   ctrlCmd(k, a, b) {
     const sim = this.sim; if (!sim || !sim.ctrlUnit()) return;
+    if (k === 'fp') { this.ctrlFp(); return; }
+    if (k === 'talk') { this.ctrlTalk(); return; }
     if (k === 'atk' && a === undefined) {
       const u = sim.ctrlUnit(), t = this.ui.ctrlTgt && this.ui.ctrlTgt.alive ? this.ui.ctrlTgt : sim.ctrlNearFoe(u, 18);
       if (!t) { this.ui.note('近旁没有可以出手的对象'); return; }
