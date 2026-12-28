@@ -3574,7 +3574,9 @@ void main(){
     col += vec3(0.03, 0.04, 0.045) * wv + vec3(0.05, 0.06, 0.07) * (r1 + r2 - 1.0);
     vec3 N = normalize(vec3(0.06 * wv + (r1 - 0.5) * 0.36, 1.0, 0.05 * cos(qp.x * 1.3 + uTime) + (r2 - 0.5) * 0.36));
     float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
-    col = mix(col, mix(uFogC, vec3(0.62, 0.8, 0.98), 0.45), fr * 0.55);
+    // 天光倒影：掠射角越平映得越多，云影顺着波纹缓缓流过
+    vec3 skyR = mix(vec3(0.6, 0.79, 0.98), vec3(0.94, 0.97, 1.0), fbm(vW.xz * 0.09 + vec2(uTime * 0.01, -uTime * 0.007)));
+    col = mix(col, mix(skyR, uSunC, 0.18), fr * 0.62);
     float spec = pow(max(dot(reflect(-L, N), V), 0.0), 90.0);
     col += uSunC * (spec * 1.4 + step(0.93, r1 * r2 * 2.2) * 0.12) * shd;
     glow = uSunC * (spec * shd);
@@ -8920,7 +8922,7 @@ Object.assign(FXSys.prototype, {
 // ---- 34_renderer.js ----
 // ===== 渲染器 =====
 const ATK_TK = 3.6, HURT_TK = 2.6;   // 出招、受击动作各演几刻
-const DOF_S = 1.5;   // 景深最浓时的强度：离焦量 =（深度 − 焦距）/ 深度 × 强度
+const DOF_S = 1.15;   // 景深最浓时的强度：离焦量 =（深度 − 焦距）/ 深度 × 强度
 const MAX_QUADS = 49152;
 //          SAND GRASS FOREST STONE SNOW FARM SCORCH CORRUPT DESERT SWAMP PAVED DIRT SEABED RUIN RIVERBED
 const KIND = [0, 1, 1, 0, 11, 12, 0, 6, 0, 1, 0, 0, 0, 0, 0];   // 1 草木（灵气泛光） 6 魔染 9/10 层岩 11 雪 12 田地（随四季变色）
@@ -9863,7 +9865,7 @@ class Renderer {
     this.postClear();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     // 景深：焦点在镜头所看之处，镜头越近越浓，拉远到 95 开外就没有了
-    this.dofS = this.postOn && this.dofWant ? DOF_S * (1 - smooth(26, 95, cam.c.dist)) : 0;
+    this.dofS = this.postOn && this.dofWant ? DOF_S * (1 - smooth(20, 86, cam.c.dist)) : 0;
     if(cam.duet)this.dofS*=.39;
     if(this.daoVis?.length&&!this.hexM){
       const q=this.daoVis[this.daoVis.length-1];
@@ -13503,10 +13505,14 @@ void main(){
     c = mix(c, bl.rgb, smoothstep(0.0, 0.42, max(cc, sp * 1.2)));
   }
   vec3 b = texture(uB0, vUV).rgb * 0.5 + texture(uB1, vUV).rgb * 0.7;
-  b = b / (1.0 + 0.9 * max(b.r, max(b.g, b.b)));   // 大片强光处收一收，不致一片惨白
-  c += b * uK.x * (1.0 - 0.4 * c);
+  b = max(b - 0.012, 0.0) / (1.0 + 1.2 * max(b.r, max(b.g, b.b)));   // 大片强光处收一收，不致一片惨白
+  c += b * uK.x * (1.0 - 0.42 * c);
   vec2 d = (vUV - 0.5) * vec2(1.0, 0.86);
-  c *= 1.0 - uK.z * smoothstep(0.32, 0.9, length(d));
+  c *= 1.0 - uK.z * smoothstep(0.34, 0.92, length(d));
+  c = clamp(c, 0.0, 1.0);
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.16);                        // 轻微的 S 形对比：发灰的画面立起来
+  float lum = dot(c, vec3(0.299, 0.587, 0.114));
+  c = clamp(mix(vec3(lum), c, 1.07), 0.0, 1.0);                     // 微增饱和
   o = vec4(c, 1.0);
 }`;
 
