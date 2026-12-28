@@ -33993,8 +33993,8 @@ class UI {
     this.modal(`<div class="dlg set"><h2>设置<button type="button" data-m="exitSet" aria-label="关闭设置" class="pg-x">${svgI('close')}</button></h2>
       <div class="f" role="group" aria-label="界面风格">界面风格<small class="fx">宣纸用暖黄书页与朱砂印。墨夜调暗卷宗和详情页，适合夜间阅读。</small>${seg('theme', [['宣纸', 'paper'], ['墨夜', 'ink']])}</div>
       <div class="f" role="group" aria-label="界面大小">界面大小<small class="fx">调整局内工具栏与人物卡，地图视野保持不变。</small>${seg('hudSize',[['小巧','small'],['紧凑','trim'],['标准','full']])}</div>
-      ${Soundscape.panel(s)}
       ${MusicCustom.panel()}
+      ${Soundscape.panel(s)}
       <div class="f" role="group" aria-label="六书词典">六书词典<small class="fx">从六部仙侠小说取的名字、地名、宗门、功法、法宝、丹药与妖兽混进生成器的比例；「关」只用原本词库</small>${seg('lexmix',[['关','0'],['淡','0.5'],['标准','1'],['浓','1.5']])}</div>
       <div class="f" role="group" aria-label="开局倍速">开局倍速<small class="fx">进入世界时生效。局内可随时切换，轻点暂停键可恢复原速。</small>${seg('startRate',[['0.1×','0.1'],['0.5×','0.5'],['1×','1']])}</div>
       <div class="f" role="group" aria-label="画质">画质<small class="fx">流畅档减轻远景负担，保留近景招式与光照</small>${seg('quality', [['流畅', 'low'], ['均衡', 'mid'], ['精美', 'high']])}</div>
@@ -58252,8 +58252,8 @@ const MusicCustom = {
         <select id="mcScene" aria-label="什么时候播放（场景）" style="max-width:46%">${this.SCENES.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
         <select id="mcRealm" aria-label="什么时候播放（界域）" style="max-width:46%">${this.REALMS.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
       </div>
-      <div class="song-row notes"><input type="file" id="mcFile" accept="audio/*" aria-label="添加本地歌曲"></div>
-      <p style="font-size:12px;opacity:.7">也可以在控制台加外链：<code>__XGMusic.add({name:'曲名', url:'https://…mp3', scene:'play', realm:'human'})</code></p>
+      <div class="song-row notes"><label class="btn sm" for="mcFile" role="button" title="从本机选一首音频加入自定义配乐">＋ 选本机音频加入</label><input type="file" id="mcFile" accept="audio/*" aria-label="添加本地歌曲" style="display:none"></div>
+      <p style="font-size:12px;opacity:.7">选中的音频只存在本机（浏览器本地库）；命中上面选定的场景／界域时顶掉随境曲。也可以在控制台加外链：<code>__XGMusic.add({name:'曲名', url:'https://…mp3', scene:'play', realm:'human'})</code></p>
     </section>`;
   },
   connect(md, g) {
