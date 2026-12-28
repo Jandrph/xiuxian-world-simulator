@@ -4283,6 +4283,17 @@ void main(){
       }
       float band = exp(-pow(dot(rd, normalize(vec3(0.35, 0.55, -0.76))) * 3.4, 2.0));
       col += vec3(0.13, 0.14, 0.22) * band * uNightS.x * up * (0.55 + 0.45 * skH(floor(rd * 70.0)));
+      // 流星：约十息一道，自天顶斜斜划过，尾迹渐隐
+      {
+        float mt = uNightS.y * 0.093, sg = floor(mt), ph = fract(mt);
+        vec3 c0 = normalize(vec3(fract(sin(sg * 91.7) * 4375.5) * 1.5 - 0.75, 0.3 + fract(sin(sg * 51.3) * 2311.3) * 0.55, fract(sin(sg * 17.9) * 3911.5) * 1.5 - 0.75));
+        vec3 dr = normalize(vec3(0.62, -0.26, 0.74));
+        float d1 = length(rd - normalize(c0 + dr * (ph * 0.6)));
+        float d2 = length(rd - normalize(c0 + dr * (ph * 0.6 - 0.05)));
+        float mth = (smoothstep(0.006, 0.0, d1) * 1.5 + smoothstep(0.022, 0.0, d2) * 0.32) * sin(ph * 3.14159);
+        col += vec3(0.86, 0.93, 1.0) * mth * uNightS.x * up;
+        gl += vec3(0.6, 0.68, 0.8) * mth * uNightS.x * up * 0.5;
+      }
     }
     if (uNightS.z > 0.002) {
       float md = max(dot(rd, uMoonD), 0.0), disc = smoothstep(0.99935, 0.99958, md);
@@ -9864,6 +9875,7 @@ class Renderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.postClear();
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    this.vigK = 0.16 + 0.1 * (TL.on ? TL.night : 0) + 0.05 * (TL.on ? TL.fogK : 0);   // 入夜、起雾时暗角略重
     // 景深：焦点在镜头所看之处，镜头越近越浓，拉远到 95 开外就没有了
     this.dofS = this.postOn && this.dofWant ? DOF_S * (1 - smooth(20, 86, cam.c.dist)) : 0;
     if(cam.duet)this.dofS*=.39;
@@ -10098,11 +10110,15 @@ class Renderer {
         const rc = REALM_COL[Math.min(u.realm, RMAX)];
         const ex = x - eye[0], ey = y - eye[1], ez = z - eye[2];
         if (meshOn && ex * ex + ey * ey + ez * ez < (this.economy?95*95:200*200)) {
-          // 落地阴影：脚下一片淡淡的暗斑（飞得越高越淡），人才不像飘着
+          // 落地阴影：沿日光方向拉出一道淡影（越高越长越淡），人才不像飘着
           if (!flying && !u.ride) {
             const wg = (u.isle || u.goIsle) && this.footY ? this.footY(u, x, y, z) : Math.max(w.vY(x, z), w.SEA - 0.1);
             const dy0 = y - wg;
-            if (dy0 > -1 && dy0 < 16) this.groundRot(this.decal, x, wg + 0.035, z, (0.58 + 0.1 * Math.min(1, dy0 * 0.06)) * sc * (u.race === 1 ? 1.45 : 1), u.id * 0.7, 0.03, 0.04, 0.07, (0.34 - dy0 * 0.015) * clamp(1 - dy0 * 0.06, 0, 1), 8);
+            if (dy0 > -1 && dy0 < 16) {
+              const k = clamp(1 - dy0 * 0.06, 0, 1), r0 = (0.56 + 0.1 * Math.min(1, dy0 * 0.06)) * sc * (u.race === 1 ? 1.45 : 1);
+              const sy = SUN_DIR[1], sx = sy > 0.22 ? -SUN_DIR[0] / sy : 0, sz = sy > 0.22 ? -SUN_DIR[2] / sy : 0;
+              for (let q = 0; q < 3; q++) this.groundRot(this.decal, x + sx * q * 0.4, wg + 0.035, z + sz * q * 0.4, r0 * (1 - q * 0.26), u.id * 0.7, 0.03, 0.04, 0.07, (0.3 - q * 0.07) * k, 8);
+            }
           }
           let pose = 0, ap = 0; const st = u.state, simT = sim.tick + alpha;
           if (u.jiang) pose = u.seal > sim.tick ? 12 : 11;
@@ -36607,6 +36623,63 @@ Object.assign(UI.prototype, {
 {
   const fr = UI.prototype.frame;
   UI.prototype.frame = function (dt, alpha) { fr.call(this, dt, alpha); this._cbT = (this._cbT || 0) - dt; if (this._cbT <= 0) { this._cbT = 0.12; this.ctrlBar(); } };
+}
+// ---- 66c2_ui_lens.js ----
+// ===== 镜头层：雨雪天打湿的水痕、第一人称里握剑的手 =====
+const LensFX = {
+  cv: null, x: null, drops: [], on: false,
+  ensure() {
+    if (this.cv) return this.cv;
+    const c = document.createElement('canvas'); c.id = 'lensFx';
+    c.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:6';
+    document.body.appendChild(c);
+    this.cv = c; this.x = c.getContext('2d');
+    return c;
+  },
+  frame(dt, g) {
+    const r = g && g.renderer, cam = r && r.cam, tl = r && r.tl;
+    const fp = !!(cam && cam.fpU), wk = tl ? tl.wk : 'clear', wi = tl ? tl.wi : 0;
+    const wet = wi > 0.35 && (wk === 'rain' || wk === 'storm' || wk === 'snow' || wk === 'lingyu' || wk === 'blood');
+    if (!fp && !wet) { if (this.on) { this.on = false; this.drops.length = 0; if (this.cv) this.x.clearRect(0, 0, this.cv.width, this.cv.height); } return; }
+    const cv = this.ensure();
+    const w = r.canvas.clientWidth || window.innerWidth, h = r.canvas.clientHeight || window.innerHeight;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+    this.on = true; const x = this.x; x.clearRect(0, 0, w, h);
+    if (wet) {
+      const snow = wk === 'snow';
+      const want = Math.round(8 + wi * 18);
+      while (this.drops.length < want) this.drops.push({ x: Math.random() * w, y: Math.random() * h, r: 2 + Math.random() * 5, v: 0.3 + Math.random() * 0.9, a: 0.1 + Math.random() * 0.22, life: Math.random() * 6 + 2 });
+      while (this.drops.length > want) this.drops.pop();
+      for (const d of this.drops) {
+        d.life -= dt; d.y += d.v * (snow ? 9 : 24) * dt; d.x += Math.sin(d.y * 0.021 + d.life) * 0.25;
+        if (d.life <= 0 || d.y > h + 9) { d.x = Math.random() * w; d.y = -7; d.r = 2 + Math.random() * 5; d.life = 6 + Math.random() * 6; d.a = 0.1 + Math.random() * 0.22; }
+        const gd = x.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r * 1.9);
+        gd.addColorStop(0, 'rgba(255,255,255,' + (d.a * 1.3).toFixed(3) + ')');
+        gd.addColorStop(0.55, 'rgba(216,232,255,' + (d.a * 0.5).toFixed(3) + ')');
+        gd.addColorStop(1, 'rgba(208,224,246,0)');
+        x.fillStyle = gd; x.beginPath(); x.arc(d.x, d.y, d.r * 1.9, 0, TAU); x.fill();
+      }
+    } else if (this.drops.length) this.drops.length = 0;
+    if (fp) {   // 右下角：握剑的手与袖口（墨色剪影）
+      const bw = Math.min(250, w * 0.2), bx = w - bw * 0.94, by = h - bw * 1.02;
+      x.save();
+      const gd = x.createLinearGradient(bx, by, bx + bw, by + bw);
+      gd.addColorStop(0, 'rgba(24,19,15,0.9)'); gd.addColorStop(1, 'rgba(60,42,30,0.66)');
+      x.fillStyle = gd;
+      x.beginPath();
+      x.moveTo(bx + bw * 0.02, by + bw * 1.0);
+      x.bezierCurveTo(bx + bw * 0.13, by + bw * 0.64, bx + bw * 0.42, by + bw * 0.5, bx + bw * 0.57, by + bw * 0.6);
+      x.bezierCurveTo(bx + bw * 0.73, by + bw * 0.7, bx + bw * 0.87, by + bw * 0.87, bx + bw * 1.0, by + bw * 1.02);
+      x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(238,226,196,0.78)'; x.lineWidth = Math.max(2, bw * 0.022); x.lineCap = 'round';
+      x.beginPath(); x.moveTo(bx + bw * 0.5, by + bw * 0.72); x.lineTo(bx + bw * 1.02, by + bw * 0.24); x.stroke();
+      x.restore();
+    }
+  },
+};
+{
+  const fr = UI.prototype.frame;
+  UI.prototype.frame = function (dt, alpha) { fr.call(this, dt, alpha); try { LensFX.frame(dt, this.g); } catch (e) { /* 镜头层出错不影响游玩 */ } };
 }
 // ---- 66d_ui_market.js ----
 // ===== 拍卖会条：哪里在拍、第几件、现价几何、谁出价最高；一键前往 =====
