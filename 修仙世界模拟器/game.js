@@ -472,6 +472,8 @@ const SECT_SUF = {
   demon: ['宗', '门', '教', '殿', '宫', '谷', '魔窟', '鬼宗', '蛊门', '尸殿', '影楼', '刀宗'],
   yao: ['国', '窟', '山', '洞', '谷', '宫', '岭'],
 };
+const SECT_MID = ['古', '太', '真', '玄', '青', '云', '天', '星', '月', '雪', '霜', '灵', '清', '幽', '赤', '白', '紫', '金'];
+const SECT_ALIAS = ['别支', '遗脉', '分脉', '支脉', '别院', '下院', '外门', '再传'];
 const VILLAGE_PRE = ['临江', '落霞', '青石', '柳溪', '桃源', '白水', '杏花', '云水', '石桥', '枫林', '清河', '望山', '梅岭', '松风', '渔阳', '溪口', '平安', '长乐', '永宁', '双井', '黄土', '卧牛', '芦花', '槐荫', '鹿鸣', '雁归', '烟柳', '荷塘'];
 const VILLAGE_SUF = ['村', '镇', '庄', '寨', '集', '屯', '坊'];
 const REGION_A = ['青', '云', '玄', '赤', '白', '苍', '幽', '紫', '金', '碧', '寒', '炎', '灵', '荆', '梁', '雍', '冀', '兖', '徐', '扬', '豫', '凉', '朔', '夷'];
@@ -649,7 +651,11 @@ function genSectName(rng, align, used) {
     const n = rng.pick(SECT_PRE[key]) + rng.pick(SECT_SUF[key]);
     if (!used || !used.has(n)) { if (used) used.add(n); return n; }
   }
-  return rng.pick(SECT_PRE[key]) + rng.pick(SECT_SUF[key]) + rng.int(2, 9);
+  for (let k = 0; k < 30; k++) {
+    const n = rng.pick(SECT_PRE[key]) + rng.pick(SECT_MID) + rng.pick(SECT_SUF[key]);
+    if (!used || !used.has(n)) { if (used) used.add(n); return n; }
+  }
+  return rng.pick(SECT_PRE[key]) + rng.pick(SECT_SUF[key]) + rng.pick(SECT_ALIAS);
 }
 function genVillageName(rng, used) {
   if (NOVEL_PLACE.city.length && rng.chance(0.25 * NOVEL_MIX)) { for (let k = 0; k < 12; k++) { const n = rng.pick(NOVEL_PLACE.city); if (!used.has(n)) { used.add(n); return n; } } }
@@ -26468,7 +26474,7 @@ class Macro {
       else n = (K === 'immortal' && r.chance(0.35) ? '太上' : '') + genSectName(r, 1, null);
       if (!U.has(n)) { U.add(n); return n; }
     }
-    return genSectName(r, align, U) + r.int(2, 9);
+    return genSectName(r, align, U);
   }
   colorFor(kind, align) {
     const r = this.rng, k = this.factions.length;
