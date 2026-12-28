@@ -2780,9 +2780,10 @@ const BEAST_PARTS = {
   crane: [['body', -3, 10, -5, 6, 6, 10], ['neck', -1, 15, 3, 2, 7, 2], ['head', -1.5, 21, 2.5, 3, 3, 4], ['snout', -0.5, 21.5, 6.5, 1, 1, 4], ['wingR', -4.5, 9, -5, 1.5, 7, 9], ['wingL', 3, 9, -5, 1.5, 7, 9], ['tail', -1.5, 12, -8, 3, 2, 3], ['legR', -2, 0, -0.5, 1, 10, 1], ['legL', 1, 0, -0.5, 1, 10, 1]],
   eagle: [['body', -3.5, 8, -6, 7, 7, 12], ['head', -2, 14, 4, 4, 4, 4], ['snout', -1, 14.5, 8, 2, 2, 2], ['wingR', -5, 8, -5, 1.5, 9, 10], ['wingL', 3.5, 8, -5, 1.5, 9, 10], ['tail', -2.5, 10, -10, 5, 1.5, 5], ['legR', -2.5, 0, -0.5, 1.5, 8, 1.5], ['legL', 1, 0, -0.5, 1.5, 8, 1.5]],
   turtle: [['body', -5, 2.5, -6, 10, 4.5, 12], ['shell', -4, 7, -5, 8, 2, 10], ['head', -1.5, 3.5, 6, 3, 3, 4], ['legFR', -5, 0, 3, 3, 3, 3], ['legFL', 2, 0, 3, 3, 3, 3], ['legBR', -5, 0, -5, 3, 3, 3], ['legBL', 2, 0, -5, 3, 3, 3], ['tail', -0.5, 3.5, -8, 1, 1, 2]],
+  fish: [['body', -3, 5, -8, 6, 7, 15], ['head', -2.5, 5, 7, 5, 6, 5], ['snout', -1.5, 6, 12, 3, 3, 3], ['tail', -1.5, 5, -16, 3, 5, 8], ['finR', -4.5, 4, -1, 2, 1.5, 5], ['finL', 2.5, 4, -1, 2, 1.5, 5], ['dorsal', -1, 11, -4, 2, 3, 8]],
   deer: [['body', -3.5, 10, -7, 7, 7, 14], ['head', -2.5, 15, 6, 5, 5, 5], ['snout', -1.5, 15, 11, 3, 3, 3], ['earR', -4.5, 18, 8, 2, 1, 1], ['earL', 2.5, 18, 8, 2, 1, 1], ['antR', -2.5, 20, 8, 1, 6, 1], ['antL', 1.5, 20, 8, 1, 6, 1], ['legFR', -3, 0, 4, 2, 10, 2], ['legFL', 1, 0, 4, 2, 10, 2], ['legBR', -3, 0, -6, 2, 10, 2], ['legBL', 1, 0, -6, 2, 10, 2], ['tail', -1, 15, -8, 2, 2, 2]],
 };
-const BEAST_KEYS = ['wolf', 'tiger', 'bear', 'fox', 'snake', 'ape', 'crane', 'eagle', 'turtle', 'deer'];
+const BEAST_KEYS = ['wolf', 'tiger', 'bear', 'fox', 'snake', 'ape', 'crane', 'eagle', 'turtle', 'deer', 'fish'];
 function beastUVs(key) {
   const P = new ShelfPacker(SKW, SKH), out = {};
   for (const p of BEAST_PARTS[key]) { const [, , , , w, h, d] = p; const nw = Math.ceil(2 * d + 2 * w), nh = Math.ceil(d + h); out[p[0]] = P.alloc(nw, nh); }
@@ -2837,6 +2838,12 @@ function paintBeast(P, key, rng, sv) {
         if (name.startsWith('ant')) c = v([214, 190, 150], 1);
         if (name === 'tail' && f === 'back') c = v(light, 1);
         if (name.startsWith('leg') && j >= fh - 1) c = v(dark, 0.8);
+      }
+      if (key === 'fish') {
+        if (f === 'bottom') c = v(light, 1);
+        else if (name === 'tail' || name.startsWith('fin') || name === 'dorsal') c = v(dark, 1.05);
+        else if (f === 'top' && ((i + j) % 3 === 0)) c = v(dark, 1.1);
+        else if (f !== 'top' && (i + j * 2) % 4 === 0) c = v(light, 0.98);
       }
       if (key === 'bear' && name === 'snout') c = v(light, 0.9);
       if (panda && (name.startsWith('leg') || (name === 'body' && (f === 'top' || f === 'bottom') && j < 4))) c = v(dark, 1);
@@ -19354,7 +19361,7 @@ function spawnBlood(rng, sp, realm, mode) {
 Object.assign(Sim.prototype, {
   spawnPick(x, z, o) {
     const w = this.world, r = this.rng, xi = x | 0, zi = z | 0, gy = w.hAt(x, z);
-    if (w.waterAt(x, z)) return false;
+    if (w.waterAt(x, z) && !(o && o.kind === 'beast' && SPECIES[o.sp] && SPECIES[o.sp].aquatic)) return false;
     o = o || {};
     const kind = o.kind || 'xian', n = clamp(o.n || 1, 1, 12), cap = this.capOf({ align: o.align === 2 ? 2 : 0 }), out = [];
     const lo = kind === 'mortal' ? 0 : kind === 'beast' ? 0 : 1;
@@ -39984,17 +39991,21 @@ function earthFlush(g,{trees,water,X,Z,R,mid,river,coast}){
 
 // ---- 百兽谱 · 两层地图共享兽种、血脉和凶兽进度 ----
 const WILD_MAC = [
-  ...['苍狼','猛虎','黑熊','赤狐','青蟒','山猿','仙鹤','苍雕','岩龟','梅花鹿'].map((name,species)=>{
+  ...['苍狼','猛虎','黑熊','赤狐','青蟒','山猿','仙鹤','苍雕','岩龟'].map((name,species)=>{
     const s=SPECIES[species];
     return {id:'wild_'+s.key,group:'妖兽',name,ic:'beast',species,
       hint:'点陆地放置'+name+(s.fly?'，可展翼飞行':'，降临此格可见兽群')};
   }),
+  {id:'wild_fish',group:'妖兽',name:'游鱼',ic:'beast',species:SPECIES.findIndex(s=>s.key==='fish'),water:true,
+    hint:'点水面放入游鱼：江河湖海里成群游弋，可修炼化形；放不上陆地'},
+  {id:'wild_deer',group:'妖兽',name:'梅花鹿',ic:'beast',species:9,water:false,
+    hint:'点陆地放置梅花鹿，降临此格可见兽群'},
   ...XIONG_KINDS.map(([name,key],boss)=>({
     id:'wild_boss'+boss,group:'凶兽',ic:'xiong',name,boss,species:xiongSp(key),
     hint:'点陆地唤醒'+name+' · '+BLOOD[xiongBlood(name)].sk+'，一界仅容一头凶兽'
   }))
 ];
-const WILD_LOC = WILD_MAC.map(p=>({...p,hint:p.boss!=null?p.hint:
+const WILD_LOC = WILD_MAC.map(p=>({...p,hint:p.boss!=null||p.water?p.hint:
   '点地面放置'+p.name+(SPECIES[p.species].fly?'，可展翼飞行':'，可修炼化形')}));
 
 function wildBatch(ui,p,n,count) {
@@ -40010,7 +40021,8 @@ function wildBossFree(g){
 function mapWild(g,id,hi,n){
   const M=g.macro,h=M?.hexes[hi],p=WILD_MAC.find(v=>v.id===id);
   if(!p||!h||g.view!=='macro')return false;
-  if(HTD[h.t].water){g.ui.note('请将'+p.name+'放在陆地上');return false;}
+  if(HTD[h.t].water&&!p.water){g.ui.note('请将'+p.name+'放在陆地上');return false;}
+  if(!HTD[h.t].water&&p.water){g.ui.note(p.name+'须放进水里：点一片水面');return false;}
   if(p.boss!=null){
     if(!wildBossFree(g))return false;
     if(M.xiongAt(hi,p.boss)!==true){g.ui.note('此处没有足够空地');return false;}
@@ -40027,7 +40039,8 @@ function mapWild(g,id,hi,n){
 function localWild(g,id,x,z,n){
   const s=g.sim,w=g.world,p=WILD_LOC.find(v=>v.id===id);
   if(!p||!s||g.view!=='local')return false;
-  if(w.waterAt(x,z)){g.ui.note('请将'+p.name+'放在陆地上');return false;}
+  if(w.waterAt(x,z)&&!p.water){g.ui.note('请将'+p.name+'放在陆地上');return false;}
+  if(!w.waterAt(x,z)&&p.water){g.ui.note(p.name+'须放进水里：点一片水面');return false;}
   if(p.boss!=null){
     if(!wildBossFree(g))return false;
     const u=s.spawnXiong(p.boss,x,z);
