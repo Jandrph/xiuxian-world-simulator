@@ -16511,6 +16511,7 @@ class Sim {
     // 绝招：金丹以上的修士（与化形大妖）时而倾力一击，威力更盛
     const ult = u.ultForce || accent&&((u.race !== 1 ? u.realm >= 3 : u.realm >= 5) && this.tick >= (u.ultT || 0) && r.chance(0.35)) ? 1 : 0;
     if (u.ultForce) { u.ultForce = 0; dmg *= 1.25; this.push({ k: 'ctrl', e: 'ultHit', id: u.id, ti: t.id }); }   // 天道号令的一击
+    if (u.heroForce) { u.heroForce = 0; dmg *= 1.3; this.push({ k: 'ctrl', e: 'ultHit', id: u.id, ti: t.id }); }   // 化身亲临：天道亲手抢攻的一击
     if (ult) { u.ultT = this.tick + 60 + r.int(0, 50); dmg *= 1.3; }
     if (u.hp < u.maxHp * 0.5 && ((u.tal && u.tal.length && giftOf(u).rage) || TU.rage)) dmg *= 1.35;
     if (TU.anti && t.align === 2) dmg *= TU.anti;
@@ -22082,6 +22083,15 @@ Object.assign(Sim.prototype, {
         if (u.sect && t.sect === u.sect && !(u.mad > this.tick) && !u.duel) return '同门不可相残';
         if (t.hidden || t.inRealm) return '寻不见此人';
         if (u.dy) this.dyClear(u);
+        if (u.state === ST.FIGHT && u.target === t) {                     // 已经交手：天道亲自动手抢攻，出手更快更重
+          if (u.cd > 0) return `气息未匀，再候半息`;
+          if (this.tick < (u.heroAtkCd || 0)) return '连出重手，须得片刻回气';
+          u.heroAtkCd = this.tick + 28; u.heroForce = 1;
+          this.attack(u, t);
+          if (u.alive) u.cd = Math.min(u.cd || 0, 6);
+          this.push({ k: 'ctrl', e: 'atk', id: u.id, ti: t.id });
+          return '';
+        }
         const k0 = u.ctrl.k; u.ctrl.k = 'atk';
         this.engage(u, t);
         if (u.state !== ST.FIGHT || u.target !== t) { u.ctrl.k = k0; return '此刻无法对其出手'; }
@@ -36514,7 +36524,12 @@ Object.assign(UI.prototype, {
     el.querySelector('.cb-me small').textContent = `${REALM[u.realm] || ''} · ${stN}`;
     el.querySelector('.cb-me .cb-hp i').style.width = Math.round(clamp(u.hp / u.maxHp, 0, 1) * 100) + '%';
     const tg = el.querySelector('.cb-tg'); tg.classList.toggle('hidden', !t);
-    if (t) { tg.querySelector('b').textContent = sim.short(t); tg.querySelector('.cb-hp i').style.width = Math.round(clamp(t.hp / t.maxHp, 0, 1) * 100) + '%'; tg.classList.toggle('hostile', sim.ctrlHostile(u, t)); }
+    if (t) {
+      tg.querySelector('b').textContent = sim.short(t) + (t.alive && t.power ? ` · ${powWord(t.power / Math.max(1e-6, u.power))[0]}` : '');
+      tg.querySelector('.cb-hp i').style.width = Math.round(clamp(t.hp / t.maxHp, 0, 1) * 100) + '%';
+      tg.classList.toggle('hostile', sim.ctrlHostile(u, t));
+    }
+    const ab2 = el.querySelector('[data-k=atk]'); if (ab2) ab2.querySelector('span').textContent = u.state === ST.FIGHT && u.target ? '抢攻' : '出手';
     const B = k => el.querySelector(`[data-k=${k}]`);
     const fb = B('fly'); fb.classList.toggle('on', !!u.ctrlFly); fb.disabled = u.realm < 2; fb.querySelector('span').textContent = u.ctrlFly ? '落地' : '御剑';
     const ub = B('ult'); ub.disabled = u.state !== ST.FIGHT || ultCd > 0; ub.querySelector('.cd').textContent = ultCd > 0 ? Math.ceil(ultCd / 10) : '';
@@ -37613,7 +37628,7 @@ const GAME_CTRL = {
     const cam = this.renderer.cam; cam.follow = u; cam.dist = clamp(cam.dist, 12, 42);
     document.body.classList.add('ctrl-on'); this.ui.ctrlTgt = null; this.ui.ctrlK = '';
     if (this.ui.isMobile && this.ui.isMobile()) this.ui.closeInsp();
-    this.ui.note(`亲自驱使${sim.short(u)}：点地面行走，点敌人出手${this.ui.isMobile && this.ui.isMobile() ? '' : '；WASD 走动，X 出手'}`);
+    this.ui.note(`亲自驱使${sim.short(u)}：点地面行走，点敌人出手${this.ui.isMobile && this.ui.isMobile() ? '' : '；WASD 走动，战中标着「抢攻」的 X 亲自动手重击，R 绝招、T 祭宝、F 御剑、C 打坐、Z 遁走、G 交互、Esc 放手'}`);
     this.ach('ctrl');
   },
   ctrlStop(silent) {
