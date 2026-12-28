@@ -510,7 +510,7 @@ const AQUA_SP = () => SPECIES.map((s, i) => s.aquatic || s.key === 'turtle' || s
 const SP_SNAKE = SPECIES.findIndex(s => s.key === 'snake'), SP_FISH = SPECIES.findIndex(s => s.key === 'fish');
 
 function genPersonName(rng, sex, mortal) {
-  if (!mortal && NOVEL_LEX.person.length && rng.chance(0.10)) return rng.pick(NOVEL_LEX.person);
+  if (!mortal && NOVEL_LEX.person.length && rng.chance(0.10 * NOVEL_MIX)) return rng.pick(NOVEL_LEX.person);
   const sur = rng.chance(0.07) ? rng.pick(N_SURNAME2) : rng.pick(N_SURNAME);
   if (mortal && rng.chance(0.35)) return sur + rng.pick(sex ? N_MORTAL_F : N_MORTAL_M);
   const pool = sex ? N_GIVEN_F : N_GIVEN_M;
@@ -642,7 +642,7 @@ function daoTitle(align, realm, sex) {
 function genSectName(rng, align, used) {
   const key = align === 2 ? 'demon' : align === 3 ? 'yao' : 'right';
   const nv = NOVEL_LEX.sect[key] || NOVEL_LEX.sect.right;
-  if (nv.length && rng.chance(0.18)) {
+  if (nv.length && rng.chance(0.18 * NOVEL_MIX)) {
     for (let k = 0; k < 12; k++) { const n = rng.pick(nv); if (!used || !used.has(n)) { if (used) used.add(n); return n; } }
   }
   for (let k = 0; k < 30; k++) {
@@ -652,14 +652,15 @@ function genSectName(rng, align, used) {
   return rng.pick(SECT_PRE[key]) + rng.pick(SECT_SUF[key]) + rng.int(2, 9);
 }
 function genVillageName(rng, used) {
+  if (NOVEL_PLACE.city.length && rng.chance(0.25 * NOVEL_MIX)) { for (let k = 0; k < 12; k++) { const n = rng.pick(NOVEL_PLACE.city); if (!used.has(n)) { used.add(n); return n; } } }
   for (let k = 0; k < 30; k++) {
     const n = rng.chance(0.3) ? rng.pick(N_SURNAME) + '家' + rng.pick(['村', '庄', '坳']) : rng.pick(VILLAGE_PRE) + rng.pick(VILLAGE_SUF);
     if (!used.has(n)) { used.add(n); return n; }
   }
   return rng.pick(VILLAGE_PRE) + rng.int(2, 9) + '村';
 }
-function genTech(rng, grade) { if (NOVEL_LEX.tech.length && rng.chance(0.25)) return { name: rng.pick(NOVEL_LEX.tech), grade: grade }; return { name: rng.pick(TECH_PRE) + rng.pick(TECH_SUF), grade: grade }; }
-function genTreasure(rng, grade, kind) { if (NOVEL_LEX.trea.length && rng.chance(0.25)) { const nn = rng.pick(NOVEL_LEX.trea); return { name: nn, grade: grade, k: kind || nn.slice(-1) }; } const k = kind || rng.pick(TREA_TYPE); return { name: rng.pick(TREA_PRE) + k, grade: grade, k }; }
+function genTech(rng, grade) { if (NOVEL_LEX.tech.length && rng.chance(0.25 * NOVEL_MIX)) return { name: rng.pick(NOVEL_LEX.tech), grade: grade }; return { name: rng.pick(TECH_PRE) + rng.pick(TECH_SUF), grade: grade }; }
+function genTreasure(rng, grade, kind) { if (NOVEL_LEX.trea.length && rng.chance(0.25 * NOVEL_MIX)) { const nn = rng.pick(NOVEL_LEX.trea); return { name: nn, grade: grade, k: kind || nn.slice(-1) }; } const k = kind || rng.pick(TREA_TYPE); return { name: rng.pick(TREA_PRE) + k, grade: grade, k }; }
 
 // ---- 20_world.js ----
 // ===== 世界：地形、灵气、植被、建筑 =====
@@ -1013,7 +1014,7 @@ class World {
     const used = new Set(), RN = REALM_NAMES[this.realm]; this.peaks = [];
     for (const c of cands) {
       if (this.peaks.some(p => d2(p.x, p.z, c.x, c.z) < 18 * 18)) continue;
-      let n; for (let k = 0; k < 40; k++) { n = (RN && rng.chance(0.6) ? rng.pick(RN.peak) : rng.pick(PEAK_PRE)) + rng.pick(PEAK_SUF); if (!used.has(n)) break; }
+      let n; for (let k = 0; k < 40; k++) { n = (NOVEL_PLACE.peak.length && rng.chance(0.30 * NOVEL_MIX)) ? rng.pick(NOVEL_PLACE.peak) : (RN && rng.chance(0.6) ? rng.pick(RN.peak) : rng.pick(PEAK_PRE)) + rng.pick(PEAK_SUF); if (!used.has(n)) break; }
       used.add(n); c.name = n; this.peaks.push(c);
       if (this.peaks.length > 40) break;
     }
@@ -1033,7 +1034,7 @@ class World {
         if (z < D - 1 && !this.waterComp[i + W] && this.height[i + W] < this.SEA) { this.waterComp[i + W] = id; q[qt++] = i + W; }
       }
       const size = qt, RN = REALM_NAMES[this.realm];
-      let n; for (let k = 0; k < 40; k++) { n = RN ? rng.pick(RN.sea) + (size > 2500 ? RN.seaS[0] : rng.pick(RN.seaS)) : rng.pick(SEA_PRE) + (size > 2500 ? '海' : size > 400 ? rng.pick(['湖', '泽']) : rng.pick(['潭', '池', '湖'])); if (!used.has(n)) break; }
+      let n; for (let k = 0; k < 40; k++) { n = (NOVEL_PLACE.sea.length && rng.chance(0.30 * NOVEL_MIX)) ? rng.pick(NOVEL_PLACE.sea) : RN ? rng.pick(RN.sea) + (size > 2500 ? RN.seaS[0] : rng.pick(RN.seaS)) : rng.pick(SEA_PRE) + (size > 2500 ? '海' : size > 400 ? rng.pick(['湖', '泽']) : rng.pick(['潭', '池', '湖'])); if (!used.has(n)) break; }
       used.add(n);
       this.seas.push({ name: n, size, x: sx / size, z: sz / size });
       if (this.seas.length > 60000) break;
@@ -1723,7 +1724,7 @@ function genHexes(M, o) {
     const lake = H[s].t === HT.LAKE, RN = REALM_NAMES[realm];
     let nm = '';
     for (let k = 0; k < 40; k++) {
-      nm = RN ? rng.pick(RN.sea) + (lake ? rng.pick(['池', '泉', '潭']) : comp.length > 20 ? RN.seaS[0] : rng.pick(RN.seaS)) : rng.pick(SEA_PRE) + (lake ? rng.pick(['湖', '泽']) : comp.length > 20 ? '海' : rng.pick(['海', '湾']));
+      nm = (NOVEL_PLACE.sea.length && rng.chance(0.30 * NOVEL_MIX)) ? rng.pick(NOVEL_PLACE.sea) : RN ? rng.pick(RN.sea) + (lake ? rng.pick(['池', '泉', '潭']) : comp.length > 20 ? RN.seaS[0] : rng.pick(RN.seaS)) : rng.pick(SEA_PRE) + (lake ? rng.pick(['湖', '泽']) : comp.length > 20 ? '海' : rng.pick(['海', '湾']));
       if (!used.has(nm)) break;
     }
     used.add(nm);
@@ -15805,7 +15806,7 @@ class Sim {
     const r = this.rng, u = this.newUnit(x, z);
     if (sp === undefined) { sp = r.int(0, SPECIES.length - 1); if (SPECIES[sp].aquatic && !(this.world && this.world.waterAt(x | 0, z | 0))) sp = r.int(0, SPECIES.length - 2); }   // 纯水族不上岸
     u.race = 1; u.align = 3; u.sp = sp;
-    const S = SPECIES[u.sp]; u.sv = (REALM_BY[this.realm] || REALM_BY.human).sv; u.name = r.pick(S.adj) + (u.sv ? BEAST_VNAME[u.sv][S.key] : S.name); u.sex = r.chance(0.5) ? 1 : 0;
+    const S = SPECIES[u.sp]; u.sv = (REALM_BY[this.realm] || REALM_BY.human).sv; const nvb = NOVEL_BEASTSP[S.key]; u.name = (nvb && nvb.length && r.chance(0.25 * NOVEL_MIX)) ? r.pick(nvb) : r.pick(S.adj) + (u.sv ? BEAST_VNAME[u.sv][S.key] : S.name); u.sex = r.chance(0.5) ? 1 : 0;
     u.realm = realm || 0; u.stage = r.int(0, 2);
     u.life = (u.realm ? LIFESPAN[u.realm] * 0.8 : r.range(30, 60)) * r.range(0.9, 1.2);
     u.birth = this.tick - Math.round(r.range(1, u.life * 0.4) * TPY);
@@ -21042,7 +21043,7 @@ Object.assign(Sim.prototype, {
     const w = this.world, r = this.rng;
     x = clamp(x | 0, 3, w.W - 4); z = clamp(z | 0, 3, w.D - 4);
     if (w.height[w.idx(x, z)] < w.SEA || this.portals.length >= 3) return null;
-    const po = { id: this.nextPid++, x, z, name: opt.name || r.pick(REALM_PLACE), pre: opt.now ? 0 : MJ_PRE, open: opt.open || MJ_OPEN, inside: [], rot: r.int(0, 3) * Math.PI / 2, total: 0, born: this.tick, gift: 0, brawl: 0, dead: 0, nextEv: this.tick + 30 };
+    const po = { id: this.nextPid++, x, z, name: opt.name || pickRealmPlace(r), pre: opt.now ? 0 : MJ_PRE, open: opt.open || MJ_OPEN, inside: [], rot: r.int(0, 3) * Math.PI / 2, total: 0, born: this.tick, gift: 0, brawl: 0, dead: 0, nextEv: this.tick + 30 };
     this.portals.push(po);
     if (po.pre > 0) { this.log(`${this.placeName(x, z)}天现异象，虚空中隐隐现出一座门户：「${po.name}」${cnNum(Math.round(po.pre / TPY))}年后开启，各方修士闻风而动`, 3, x, z); this.portalCall(po); }
     else { this.log(`${this.placeName(x, z)}虚空开裂，「${po.name}」现世，引来各方修士`, 3, x, z); this.mjMake(po); }
@@ -27816,7 +27817,7 @@ Object.assign(Macro.prototype, {
   },
   openPortal(hi) {
     const r = this.rng, h = this.hexes[hi];
-    const po = { id: this.nextEv++, hex: hi, x: Math.round(h.x + this.G.R * 0.3), z: Math.round(h.z - this.G.R * 0.2), name: r.pick(REALM_PLACE), until: this.tick + TPY * 5, inside: [], total: 0, rot: r.int(0, 3) * Math.PI / 2 };
+    const po = { id: this.nextEv++, hex: hi, x: Math.round(h.x + this.G.R * 0.3), z: Math.round(h.z - this.G.R * 0.2), name: pickRealmPlace(r), until: this.tick + TPY * 5, inside: [], total: 0, rot: r.int(0, 3) * Math.PI / 2 };
     this.portals.push(po);
     this.log(`${h.name}虚空开裂，「${po.name}」现世，引来各方修士`, 3, hi);
     return po;
@@ -33902,6 +33903,7 @@ class UI {
       <div class="f" role="group" aria-label="界面风格">界面风格<small class="fx">宣纸用暖黄书页与朱砂印。墨夜调暗卷宗和详情页，适合夜间阅读。</small>${seg('theme', [['宣纸', 'paper'], ['墨夜', 'ink']])}</div>
       <div class="f" role="group" aria-label="界面大小">界面大小<small class="fx">调整局内工具栏与人物卡，地图视野保持不变。</small>${seg('hudSize',[['小巧','small'],['紧凑','trim'],['标准','full']])}</div>
       ${Soundscape.panel(s)}
+      <div class="f" role="group" aria-label="六书词典">六书词典<small class="fx">从六部仙侠小说取的名字、地名、宗门、功法、法宝、丹药与妖兽混进生成器的比例；「关」只用原本词库</small>${seg('lexmix',[['关','0'],['淡','0.5'],['标准','1'],['浓','1.5']])}</div>
       <div class="f" role="group" aria-label="开局倍速">开局倍速<small class="fx">进入世界时生效。局内可随时切换，轻点暂停键可恢复原速。</small>${seg('startRate',[['0.1×','0.1'],['0.5×','0.5'],['1×','1']])}</div>
       <div class="f" role="group" aria-label="画质">画质<small class="fx">流畅档减轻远景负担，保留近景招式与光照</small>${seg('quality', [['流畅', 'low'], ['均衡', 'mid'], ['精美', 'high']])}</div>
       <div class="f" role="group" aria-label="攻性">世界攻性<small class="fx">魔修凶性、修士好斗与宗门内乱的烈度；血雨腥风档战火连绵，炼狱档见人便杀。改动即时生效</small>${seg('aggro', [['和平', 'peace'], ['正常', 'normal'], ['血雨腥风', 'storm'], ['炼狱', 'hell']])}</div>
@@ -34420,8 +34422,8 @@ Object.assign(UI.prototype, {
 
 // ---- 62_pages.js ----
 // 天道手札的章节：四组目录
-const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时', '补遗与扩展', '内容卷·五百事', '性格与五千事'];
-const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]]];
+const GUIDE_TABS = ['大地图', '城镇', '仙途', '战力', '职业', '血脉', '万象', '化身', '开天·宗门', '境界', '诸界', '天赋', '神通', '五行', '操作', '法宝·命名', '山河有声', '近岁新法', '道途天下', '宗门与乡野', '江湖市井', '新法续编', '百态续编', '灵脉众生', '裂隙与四时', '逸闻与盟约', '刀兵录', '人间烟火', '灵兽与恩怨', '乡约与商路', '天命与开疆', '驻守与丹房', '百艺与村社', '天下与天时', '补遗与扩展', '内容卷·五百事', '性格与五千事', '六书词库'];
+const GUIDE_GROUPS = [['天地运转', [0, 16, 10, 6]], ['修行体系', [2, 9, 3, 4, 11, 13, 15]], ['众生与宗门', [1, 8, 5]], ['天道操作', [12, 7, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]]];
 // 诸界在界面上的排列：人界、灵界、魔界、仙界（飞升之路由下而上）
 const REALM_UI = ['human', 'spirit', 'demon', 'immortal','gu'];
 function realmUiOrder(keys) { return keys.slice().sort((a, b) => REALM_UI.indexOf(rkKind(a)) - REALM_UI.indexOf(rkKind(b)) || rkNum(a) - rkNum(b)); }
@@ -34813,6 +34815,7 @@ Object.assign(UI.prototype, {
     if (i === 34) { body.innerHTML = this.guideV34(); body.scrollTop = 0; return; }
     if (i === 35) { body.innerHTML = this.guideV35(); body.scrollTop = 0; return; }
     if (i === 36) { body.innerHTML = this.guideV36(); body.scrollTop = 0; return; }
+    if (i === 37) { body.innerHTML = this.guideV37(); body.scrollTop = 0; return; }
     if (i === 15) { body.innerHTML = this.guideV16(); body.scrollTop = 0; return; }
     if (i >= 3 && i <= 8) { body.innerHTML = i === 8 ? this.guideV11() : i === 7 ? this.guideV9() : i === 6 ? this.guideV8() : this.guideV7(i); body.scrollTop = 0; return; }
     if (i > 8) i -= 6;
@@ -37636,7 +37639,7 @@ class Game {
     this.speedIdx = 1; this.prevSpeed = 1; this.acc = 0; this.last = 0; this.tool = 'inspect'; this.brushR = 3; this.layer = 0;
     this.saveT = 0; this.errors = 0; this.mode = 'boot'; this.camMem = {}; this.busy = false;
     this.mobile = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-    this.settings = Object.assign({ quality: this.mobile ? 'low' : 'high', mapMode:'auto', fps:'auto', startRate:'0.5', hudSize:this.mobile?'trim':'full', terrain: this.mobile ? 'std' : 'fine', bloom: true, dof: true, clouds: true, labels: true, grid: true, autosave: true, sound: true, musicVol:55,fxVol:68,musicChoice:-1, minimap: true, shake: 'on', haptic: false, fight: 'rich', daynight: 'on', weather: true, dir: 'on', theme: 'paper', aggro: 'normal' }, this.loadSettings());
+    this.settings = Object.assign({ quality: this.mobile ? 'low' : 'high', mapMode:'auto', fps:'auto', startRate:'0.5', hudSize:this.mobile?'trim':'full', terrain: this.mobile ? 'std' : 'fine', bloom: true, dof: true, clouds: true, labels: true, grid: true, autosave: true, sound: true, musicVol:55,fxVol:68,musicChoice:-1, minimap: true, shake: 'on', haptic: false, fight: 'rich', daynight: 'on', weather: true, dir: 'on', theme: 'paper', aggro: 'normal', lexmix: '1' }, this.loadSettings());
     if(!['0.1','0.5','1'].includes(this.settings.startRate))this.settings.startRate='0.5';
     if(!['small','trim','full'].includes(this.settings.hudSize))this.settings.hudSize='full';
     this.pacer=new FramePacer(this);
@@ -38047,6 +38050,7 @@ class Game {
   setGlobalQi(i){Edict.alter(this,this.macro,'qi',i)}
   applySettings(first) {
     const s = this.settings, r = this.renderer;
+    NOVEL_MIX = s.lexmix === undefined ? 1 : (+s.lexmix || 0);
     const ap = typeof AGGRO !== 'undefined' && AGGRO_PRESETS[s.aggro]; if (ap) Object.assign(AGGRO, ap);
     const q = QUALITY[s.quality] || QUALITY.mid; r.dpr = Math.min(window.devicePixelRatio || 1, q.dpr);
     this.pacer.apply(r);
@@ -57879,6 +57883,34 @@ const NOVEL_LEX = {
   place: ['星界','小仙界','东皇山','小玄界','魔域','星域','忘情岛','大衍关','北域','罗海','魔渊','枫林城','龙岛','沧澜海','小竹峰','鸿钧塔','玄冥域','风雪银城','南域','血海','王城','龙穴山','修行界','天罚森林','灵山','阴阳关','南海','黑域','银城','封禅山','妖域','大荒星域','大月州','神宵峰','龙脉','西域','至尊海','大仙界','天香城','碎星海','识界','东域','北界','昆仑山','乌迟国','孤刃山','气海','青虚关','北神山','无影山','暮渊','战城','玄域','风云关','梦幻血海','魔州','定丰城','神州北域','黑洞','金虹州','青丘山','星帝山','越国','铁云城','灵兽岛','混乱死域','至尊金城','西漠','大圣山','天香国','负山','铁云国','天柱山','中域','域石山','天运城','新大域','双子岛','人皇城','灵脉','纯阳关','墨脉','溶洞','相思域','困龙涧','无尽火域','白帝城','封镇','幽魂岛','乾坤世界','虚空世界','云州','浮屠塔','天来城','扶桑山','牧域','血鸿洲','小世界','仙界','剑峰','平沙岭','混沌仙园','紫霞城','小源界','恒罗星域','灵剑峰','虚空域','大罗金池','云浮山','厉东海','天机城','小石界','楚域','黑血丛林','上清山','乾坤塔','古云岛','小塔','渤海国','苍南村','圣灵山','战天城','本源海','灵峰','乱流海','双极域','风岚域','凌霄域','墨渊','祖域','紫星城','雷域','雷海','鬼国','云隐峰','清脉','邙阴山','魔怒城','东海','墨族王城','沼泽','镇魔关','青阳域','圣浮屠塔','混乱深渊','灵州','炉中世界','玄奕界','神兵界','篮原','落帝山','雷音山','冰绝岛','天狼国','浮云城','深渊','神州中域','落花城','云海','墨海城','大荒山','柳山','菊花城','上古圣渊','乾坤炉关','定鼎山','宝田峰','小岛','灵宝山','白骨山','碧波城','紫云峰','苍茫山','转轮界','龙吟峰','天元城','天兰城','宝塔山','寂虚岭','驼背负山','上玄城','侯青海','凶煞邪洞','北域原','玄脉','紫竹园','跨域','雷州','黑木岭','先天灵脉','卧龙山','平荒原','御神峰','紫霄塔','西天界','隐岛','飘香城','魔塔','中州城','元磁山','兰香园','极北荒原','水晶塔','血海骨山','西青海','阴阳桥','霜雪城','分光云海','天人关','天南城','天武城','幽州','庞海','木森城','烂石山','穆山','血魔山','魔窟','黑色光塔','龙凤池','云山','会稽山','北海','北苍界','原初世界','多宝国','大浮屠塔','天圣山','天妖山','巨石城','幽冥山','执法城','死域','海妖城','阴风山','陨石海','霞光岛','鸿均塔','黑冥渊','龙界'],
 };
 if (typeof PILLS !== 'undefined') { for (const p of NOVEL_LEX.pill) if (!PILLS.includes(p)) PILLS.push(p); }
+
+// ===== 六书词典 · 地名/妖兽分池、浓度开关与手札词库页 =====
+const NOVEL_PLACE = { peak: ['东皇山','忘情岛','魔渊','龙岛','小竹峰','鸿钧塔','龙穴山','灵山','封禅山','神宵峰','昆仑山','孤刃山','北神山','无影山','暮渊','青丘山','星帝山','灵兽岛','大圣山','天柱山','双子岛','困龙涧','幽魂岛','浮屠塔','扶桑山','平沙岭','灵剑峰','云浮山','上清山','乾坤塔','古云岛','圣灵山','墨渊','云隐峰','邙阴山','圣浮屠塔','落帝山','雷音山','冰绝岛','大荒山','柳山','定鼎山','宝田峰','灵宝山','白骨山','紫云峰','苍茫山','龙吟峰','宝塔山','寂虚岭','黑木岭','卧龙山','御神峰','紫霄塔','隐岛','魔塔','元磁山','水晶塔','烂石山','穆山','血魔山','云山','会稽山','大浮屠塔','天圣山','天妖山','幽冥山','阴风山','霞光岛','鸿均塔','黑冥渊'], sea: ['罗海','沧澜海','血海','南海','至尊海','碎星海','梦幻血海','厉东海','乱流海','东海','云海','分光云海','北海','陨石海'], city: ['枫林城','风雪银城','天香城','定丰城','铁云城','至尊金城','天运城','人皇城','白帝城','天来城','紫霞城','天机城','苍南村','战天城','紫星城','魔怒城','墨族王城','浮云城','落花城','墨海城','碧波城','天元城','天兰城','上玄城','飘香城','霜雪城','天南城','天武城','木森城','巨石城','执法城','海妖城'], area: ['星界','小仙界','小玄界','魔域','星域','大衍关','北域','玄冥域','南域','修行界','天罚森林','阴阳关','黑域','妖域','大荒星域','大月州','龙脉','西域','大仙界','识界','东域','北界','乌迟国','青虚关','玄域','风云关','魔州','神州北域','金虹州','越国','混乱死域','天香国','铁云国','中域','新大域','灵脉','纯阳关','墨脉','相思域','无尽火域','乾坤世界','虚空世界','云州','牧域','小世界','仙界','混沌仙园','小源界','恒罗星域','虚空域','大罗金池','小石界','楚域','黑血丛林','渤海国','双极域','风岚域','凌霄域','祖域','雷域','鬼国','清脉','镇魔关','青阳域','灵州','炉中世界','玄奕界','神兵界','篮原','天狼国','神州中域','乾坤炉关','转轮界','北域原','玄脉','紫竹园','跨域','雷州','先天灵脉','平荒原','西天界','兰香园','极北荒原','天人关','幽州','龙凤池','北苍界','原初世界','多宝国','死域','龙界'] };
+const NOVEL_BEASTSP = {snake:['雷龙','魔龙','白龙','黑龙','金龙','青龙','赤蛟','冰玄灵蛟','洪荒老龙','沧澜海龙','金圣龙','圣龙','剑龙','远古天龙','风龙','碧绿巨龙','祖龙'],fish:['巨鲲'],turtle:['蚌妖'],eagle:['大鹏','朱雀','金翅小鹏','金羽鹰','真龙真凤','铁鹰'],crane:['朱雀','金翅小鹏','金羽鹰','真龙真凤'],tiger:['白虎'],wolf:['金狼'],ape:['火灵猿'],bear:['噬金兽','黑岩兽'],fox:['血妖']};
+const NOVEL_LEX_SRC = {person:['杨开¹','楚阳⁶','方行²','莫天机⁶','君莫邪⁴','牧尘³','第五轻柔⁶','剑灵⁶','紫邪情⁶','月荷¹','顾独行⁶','高雪婷¹','雪泪寒⁶','玉如梦¹','花青丝¹','铁补天⁶','李无衣¹','梦无涯⁶¹','冯英¹','厉蛟¹','米经纶¹','祝晴¹','温紫衫¹','乌倩倩⁶','战无痕¹','梅雪烟⁴','魏无颜⁶','冰云¹','大鹏邪王²','董无伤⁶','乌邝¹','傲邪云⁶','寒潇然⁶','祝九阴¹','曲华裳¹','洛飞灵⁵','白千丈²','苏颜¹','卞雨晴¹','月聆雪⁶','欧阳烈¹','栾白凤¹','秋忆梦¹','蓝熏¹','徐灵公¹','楚乐儿⁶','余香蝶¹','康斯然¹','祝烈¹','钟良¹','鬼祖¹','法尊⁶','蝶幽¹','谢丹琼⁶','洛璃³','温清璇³','萧宇阳¹','嵇英¹','孟超然⁶','陈天肥¹','南门大军¹','扇轻罗¹','布留情⁶','李悠然⁴','郭子言¹','金乌²','段红尘¹','莫轻舞⁶','麻烦大师¹','白七¹','谈昙⁶','雪月¹','大金乌²','魏阙¹','华勇¹','君无意⁴','徐真¹','杜如风¹','鸾凤¹','楚飞凌⁶','独孤小艺⁴','祝炎¹','莫煌¹','钱通²¹','夏琳琅¹','姬瑶¹','宁天涯⁶','李红枭⁵','何云香¹','夏笙¹','梵蜈¹','秦朝阳¹','纪墨⁶','萧晨雨⁶','赤月¹','金角老王²','上官珑¹','凌音琴¹','厉雄图⁶','天衍¹','孟宏¹','方天赐¹','牧锋³','苗飞平¹','叶惜筠¹','吕心瑶⁵','白灼¹','赵百川¹','路景¹','风雨柔⁶','北璃陌¹','君惜竹⁶','尹乐生¹','沙雅¹','胡娇儿¹','萧白衣¹','董素竹¹','许灵云²','青鸾¹','刘纤云¹','厉春波⁶','叶箐晗¹','周政¹','李元望¹','杨雪¹','程云鹤⁶','紫宵洞主⁵','苗小苗⁴','裘染¹','赵夜白¹','丽蓉¹','伏谆¹','吕三娘¹','唐秋¹','秦钰¹','罗海依¹','萧晨¹','魏古昌¹','丁耀¹','乌云凉⁶','凰四娘¹','卢雪¹','妖宁宁⁶','徐汇¹','杨诏¹','洛听荷¹','狐仙姬²','苏映雪¹','高升⁶','高鑫鹏¹','东郭安平¹','叶轻灵³','墨泪儿⁶','墨眉¹','左无忧¹','恨天宁²','慕容晓晓¹','景梦魂⁶','曹国风⁴','李玄通³','杨应豪¹','杨霄¹','林枫¹','梵馨¹','穷奇¹','苏木¹','莫天云⁶','魏君阳¹','丹成子¹','乌蒙川¹','云中天⁶','公孙良¹','关傲⁵','叶恨¹','吴星河¹','左权晖¹','彩潇³','曼荼罗³','木娜¹','杜万¹','林静³','沈苍生³','紫陌¹','绯雨¹','苏萱³','莫师³','薛正茂¹','赵雅¹','长天¹','陈倩¹','项勇¹','顾盼¹','骆津¹','鹰飞¹','鹿叟²','乐东正¹','伏灵¹','傲天行⁶','凌暮阳⁶','南宫逝风⁶','厉无波⁶','夜沉沉⁶','夜醉⁶','妩衣¹','寒菲¹','方泰¹','李诗晴¹','林韵儿¹','柴虎¹','楚腾虎⁶','楚飞烟⁶','碧落¹','紫无极⁶¹','罗克敌⁶','翟耀¹','茅哲¹','莫胜¹','萧晨雷⁶','虞长道¹','裴文轩¹','裴步万¹','陶蓉芳¹','高明¹','鲲敖¹','鹰搏空⁴','乌桑儿²','云萱¹','俞伯阳¹','君邪⁴','唐源⁴','唐胜¹','夏凝裳¹','夜族神子²','天魁圣人⁵','天鹫皇³','应巧巧²','成独影⁶','李白狐⁵','杜宪¹','查虎¹','楚凌霄¹','王琼²','瑶池王母²','神荼¹','罗元¹','苗鸿¹','陆怀霜¹','马天元¹'],place:['星界⁵¹','小仙界⁵²','东皇山⁵','小玄界¹','魔域³¹','星域²¹','忘情岛⁵','大衍关¹','北域³²¹','罗海¹','魔渊⁵²','枫林城¹','龙岛³¹','沧澜海²','小竹峰⁵','鸿钧塔⁴','玄冥域¹','风雪银城⁴','南域³²¹','血海⁶³⁵⁴²¹','王城⁶¹','龙穴山¹','修行界⁵²','天罚森林⁴','灵山³²¹','阴阳关¹','南海⁵²','黑域¹','银城⁴','封禅山²','妖域⁵²¹','大荒星域¹','大月州¹','神宵峰⁵','龙脉⁶²¹','西域³²¹','至尊海³','大仙界⁵²','天香城⁴','碎星海¹','识界²','东域³²¹','北界³','昆仑山⁵²','乌迟国⁵','孤刃山²','气海³¹','青虚关¹','北神山²','无影山²','暮渊²','战城¹','玄域²','风云关¹','梦幻血海⁴','魔州²','定丰城¹','神州北域²','黑洞⁶³⁴²¹','金虹州¹','青丘山²','星帝山¹','越国⁵','铁云城⁶','灵兽岛¹','混乱死域¹','至尊金城⁴','西漠²','大圣山²','天香国⁶⁴²¹','负山⁵²','铁云国⁶','天柱山⁴','中域⁶²','域石山¹','天运城¹','新大域¹','双子岛¹','人皇城¹','灵脉⁶³⁵⁴²¹','纯阳关¹','墨脉³','溶洞³¹','相思域¹','困龙涧¹','无尽火域³','白帝城²','封镇²¹','幽魂岛¹','乾坤世界¹','虚空世界¹','云州⁵','浮屠塔³','天来城⁵','扶桑山²','牧域³','血鸿洲¹','小世界⁵²¹','仙界⁵²','剑峰⁴','平沙岭⁶','混沌仙园²','紫霞城⁶','小源界¹','恒罗星域¹','灵剑峰¹','虚空域¹','大罗金池³','云浮山⁵','厉东海⁶','天机城⁶','小石界¹','楚域²','黑血丛林⁶','上清山⁵','乾坤塔¹','古云岛¹','小塔³²','渤海国²','苍南村¹','圣灵山³','战天城¹','本源海¹','灵峰¹','乱流海²','双极域¹','风岚域¹','凌霄域¹','墨渊¹','祖域¹','紫星城¹','雷域³⁵','雷海³²¹','鬼国²','云隐峰²¹','清脉³','邙阴山³','魔怒城¹','东海⁵²¹','墨族王城¹','沼泽⁶³⁵²¹','镇魔关⁵','青阳域¹','圣浮屠塔³','混乱深渊¹','灵州¹','炉中世界¹','玄奕界¹','神兵界¹','篮原¹','落帝山¹','雷音山³','冰绝岛¹','天狼国¹','浮云城¹','深渊³²¹','神州中域²','落花城⁶','云海⁶³⁵²','墨海城¹','大荒山²','柳山¹','菊花城⁶⁴','上古圣渊³','乾坤炉关¹','定鼎山⁵','宝田峰¹','小岛³⁵²¹','灵宝山³','白骨山³²','碧波城¹','紫云峰⁵','苍茫山⁶¹','转轮界¹','龙吟峰⁵','天元城³¹','天兰城⁶','宝塔山⁶','寂虚岭¹','驼背负山⁵','上玄城²','侯青海¹','凶煞邪洞¹','北域原³','玄脉³²','紫竹园⁶','跨域¹','雷州⁵','黑木岭²','先天灵脉⁶','卧龙山¹','平荒原²','御神峰⁵','紫霄塔⁶','西天界³²','隐岛¹','飘香城¹','魔塔¹','中州城⁶','元磁山¹','兰香园⁶','极北荒原⁶','水晶塔³','血海骨山⁶','西青海³','阴阳桥⁶','霜雪城¹','分光云海¹','天人关⁵','天南城⁴','天武城¹','幽州⁵','庞海¹','木森城¹','烂石山⁵','穆山³','血魔山³','魔窟¹','黑色光塔³','龙凤池³','云山⁶⁵⁴²¹','会稽山²','北海³²','北苍界³','原初世界¹','多宝国²','大浮屠塔³','天圣山⁴','天妖山¹','巨石城²¹','幽冥山²¹','执法城⁶','死域²¹','海妖城²','阴风山¹','陨石海¹','霞光岛¹','鸿均塔⁴','黑冥渊³','龙界²'],sect:['凌霄宫¹','冰心谷¹','扶摇宫²','天兵阁⁶','凌霄宗¹','星神宫¹','青云宗³²','问情宗¹','牧府³','傲氏家族⁶','黄泉宗¹','东方世家⁴','玄天殿³¹','药王谷¹','无华殿¹','欧氏家族⁶','灵巧宗²','君府⁴','玄丹门¹','虚灵剑派¹','锻真谷²','遁世仙宫⁴','飘渺幻府⁴','顾氏家族⁶','圣皇宫⁶⁴','岁月神殿¹','海克家族¹','谢氏家族⁶','圣灵院³','邪君府⁴','幽冥宫³','罗刹门¹','天霄宗¹','琉璃门¹','白莲教¹','叶宗¹','天剑宫¹','孟府¹','弥天宗¹','雷台宗¹','风雨楼¹','宝器宗¹','离龙宫¹','龙魔宫³','乾天宗¹','天狼谷¹','风云阁¹','天罗府¹','飞圣宫¹','书文谷²','冰音宫²','栖霞谷²','董氏家族⁶','天行宫¹','尸灵教¹','执法堂⁶⁴¹','天枢门⁵','光明神教¹','兽灵宗⁵','战魂殿¹','厉氏家族⁶','慕容世家⁴','梦氏家族⁶','龙宫²¹','天香帝国⁴','山河谷⁵²','灵湖宫¹','紫凰宫¹','吞海宗¹','药丹门¹','梨花宫¹','碧羽宗¹','紫云宗³','玄剑宗⁵','飞烟殿¹','封神殿¹','巨蛟门⁵','木神殿³','烈火殿¹','罗氏家族⁶','血妖神宫¹','天机宫²','轮回阁¹','金雕府³','冰心阁¹','浩气殿¹','纪氏家族⁶','藏剑山庄¹','噬灵宗¹','屠氏家族⁶','幽魂宫¹','映月门¹','问心宫¹','水晶宫¹','水月楼⁶','琳琅宫¹','雷光神教¹','凌霄门⁶','夜氏家族⁶','虎啸门¹','飘渺殿¹','海心门¹','清幽宗⁵','玄奕门¹','破玄府¹','紫星宫¹','铁剑门⁶','墨羽门¹','妖帝阁²','武灵院³','水月府¹','血鹰殿³','修罗门¹','北苍门³','司空世家⁴','天照宫¹','青天灵院³','妖皇宫⁶','幽冥宗¹','端木世家⁴','飞羽阁¹','黄花堂⁴'],trea:['苍龙枪¹','楼船¹','山河钟¹','法舟⁵²','丹炉³⁵⁴²¹','墨刀⁶','黑龙剑⁶','斩魂刀¹','方天画戟²¹','龙骨剑¹','龙纹凶刀²','问天剑⁶','紫色盾牌¹','龙岛令¹','修罗剑¹','清虚剑¹','魔剑⁶⁵⁴²','洛神剑³','药王鼎¹','黑色巨剑²','噬龙魔枪³','炎阳刀⁶','虚天鼎¹','造化神炉¹','飞天梭¹','玄龟印³','白龙灵珠³','天刑剑¹','天帝剑³','玄霜神剑¹','白虎神印³','羽灵箭¹','银梭⁵²','魔印剑⁵','邪剑⁵','重水灵珠³','紫霄皇印⁶','金色战枪³','魔刀⁶³⁴²'],beast:['大鹏⁵²¹','雷龙³²¹','魔龙³¹','朱雀³⁵²¹','白龙³²¹','黑龙⁶³²¹','白虎³⁵²¹','金龙⁶³⁵²¹','金翅小鹏²','赤蛟¹','青龙⁶³⁵²¹','血妖¹','妖虫¹','冰玄灵蛟³','洪荒老龙²','沧澜海龙²','金羽鹰¹','金圣龙¹','真龙真凤³','圣龙¹','墨虫¹','剑龙²¹','远古天龙³','铁鹰²','金狼¹','风龙³¹','蚌妖¹','火灵猿³','噬金兽¹','碧绿巨龙¹','控魂虫¹','祖龙¹','巨鲲⁵','黑岩兽¹'],pill:['金丹⁶⁵⁴²','龙血花¹','开天丹¹','天灵莲³','驱墨丹¹','世界果¹','虚念晶¹','空灵晶¹','葫芦藤¹','阴阳妖参¹','玄牝灵果¹','阳液¹','焠骨丹⁴','玉雪灵参⁶','玲珑莲⁴','石精散²','龙血丹¹','大道丹¹','虚王丹¹','紫云丹⁶','凝虚丹¹','圣王丹⁴¹','劫厄难果¹','道源果¹','源凝丹¹','源天果¹','妖灵丹²','罚天圣果⁴'],tech:['噬天战法¹','真阳诀¹','传送大阵⁵²¹','剑魔大术²','大浮屠诀³','破阵经²','逍遥身法²','化龙诀¹','嗜血术¹','心印秘术¹','忘情天功⁵²','打牛秘术¹','聚灵阵³⁵²¹','乾坤遁法¹','大屠神法²','小清梦术⁵','生莲秘术¹','霸血狂术¹','驭雷术³','引力术²','舍身魔拳³','缚天阵³','逍遥经²'],blood:['龙族血脉²¹','药灵圣体¹']};
+let NOVEL_MIX = 1;
+function pickRealmPlace(r) { return (NOVEL_PLACE.area.length && r.chance(0.30 * NOVEL_MIX)) ? r.pick(NOVEL_PLACE.area) : r.pick(REALM_PLACE); }
+Object.assign(UI.prototype, {
+  guideV37() {
+    const S = NOVEL_LEX_SRC, L = NOVEL_LEX, cnt = (a) => a.length + ' 条';
+    const sec = (t, a) => `<div><b>${t}</b> <small>${cnt(a)}</small><br>${a.map(escHtml).join(' · ')}</div>`;
+    const SELF = { right: '正道宗门', demon: '魔道宗门', yao: '妖族势力' };
+    const sectAll = Object.keys(SELF).map(k => `<div><b>${SELF[k]}</b> <small>${L.sect[k].length} 条</small><br>${L.sect[k].map(escHtml).join(' · ')}</div>`).join('');
+    return `<h3 class="sec">六书词库</h3>
+      <p class="gp">从六部仙侠小说原文里一名一名拣出来、逐条做过语境核验的命名素材，共 {TOTAL} 条。词尾的上标是出处：¹武炼巅峰　²掠天记　³大主宰　⁴异世邪君　⁵大劫主　⁶傲世九重天。名字、宗门、功法、法宝、丹药、妖兽、地名都会按「设置 → 六书词典」的浓度混进生成器；调到「关」就只用原本词库。</p>
+      <div class="flowlist">
+        ${sec('人物', S.person)}
+        ${sec('地名', S.place)}
+        <div><b>宗门势力</b> <small>${cnt(S.sect)}</small></div>
+        ${sectAll}
+        ${sec('法宝器物', S.trea)}
+        ${sec('妖兽种族', S.beast)}
+        ${sec('丹药材料', S.pill)}
+        ${sec('功法武技', S.tech)}
+        ${sec('体质血脉', S.blood)}
+      </div>`;
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
