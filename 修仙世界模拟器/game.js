@@ -40219,7 +40219,7 @@ function forgeShelf(mac,realm){
       space:'虚空裂开，光刃交错',void:'黑洞张开，吞噬四方',bloodsea:'血浪翻涌，赤潮漫天',stampede:'群兽奔腾，冲向落点'
     };
     for(const kind of GOD_SPELLS)add('天威',{id:'spell_'+kind,name:kind==='fist'?'法天象地':godSpellName(kind,0),ic:'might',spell:kind,hint:lines[kind]+' · 敌我皆伤'});
-    nativeGroup('因果','grab','mate','enlighten','purify','guide');
+    nativeGroup('因果','grab','mate','discord','enlighten','purify','guide');
   }
   nativeGroup('机缘','bless','treasure','portal','tour','enter');
   for(const p of native)if(p.id!=='might'&&!by.has(p.id))add('机缘',p);
@@ -40470,8 +40470,19 @@ Object.assign(UI.prototype,{
     }
     this.spawnPanel(false);if(this.g.tool==='spawn')this.renderHint();
     const items=s.categories.get(s.cat);
-    box.innerHTML='<div class="fgHeading"><b>'+s.cat+' · 全览</b><span>'+items.length+' 项</span><button class="fgClose" type="button" aria-label="收起全览">×</button></div><div class="fgGrid">'+items.map(p=>this.forgeButton(p,true)).join('')+'</div>';
+    box.innerHTML='<div class="fgHeading"><b>'+s.cat+' · 全览</b><span>'+items.length+' 项</span><button class="fgClose" type="button" aria-label="收起全览">×</button></div>'
+      +'<label class="fgFindRow"><input type="search" id="fgFind" class="fgFind" placeholder="搜工具：结仇、祥兽、雷、红线……" aria-label="搜索造物工具" value="'+escHtml(s.find||'')+'"></label>'
+      +'<div class="fgGrid">'+items.map(p=>this.forgeButton(p,true)).join('')+'</div>';
     this.forgeColumns();
+    const fgGrid=box.querySelector('.fgGrid');
+    const fgFind=fgEl('fgFind');
+    if(fgFind)fgFind.oninput=()=>{
+      const q=fgFind.value.trim();s.find=q;
+      const list=q?s.all.filter(p=>(p.name||'').includes(q)||(p.hint||'').includes(q)):items;
+      fgGrid.innerHTML=list.length?list.map(p=>this.forgeButton(p,true)).join(''):'<div class="empty">没有找到「'+escHtml(q)+'」相关的工具</div>';
+      const cnt=box.querySelector('.fgHeading span');if(cnt)cnt.textContent=list.length+' 项';
+      if(list.length)this.forgeDetail(list[0].id);
+    };
     this.forgeDetail(items.find(p=>p.id===this.g.tool)?.id||items[0].id);
     for(const [id,d] of [['pwNext',1],['pwPrev',-1]]){
       const b=fgEl(id);b.title=s.keys[(s.keys.indexOf(s.cat)+d+s.keys.length)%s.keys.length];b.setAttribute('aria-label',b.title);
