@@ -10096,6 +10096,12 @@ class Renderer {
         const rc = REALM_COL[Math.min(u.realm, RMAX)];
         const ex = x - eye[0], ey = y - eye[1], ez = z - eye[2];
         if (meshOn && ex * ex + ey * ey + ez * ez < (this.economy?95*95:200*200)) {
+          // 落地阴影：脚下一片淡淡的暗斑（飞得越高越淡），人才不像飘着
+          if (!flying && !u.ride) {
+            const wg = (u.isle || u.goIsle) && this.footY ? this.footY(u, x, y, z) : Math.max(w.vY(x, z), w.SEA - 0.1);
+            const dy0 = y - wg;
+            if (dy0 > -1 && dy0 < 16) this.groundRot(this.decal, x, wg + 0.035, z, (0.58 + 0.1 * Math.min(1, dy0 * 0.06)) * sc * (u.race === 1 ? 1.45 : 1), u.id * 0.7, 0.03, 0.04, 0.07, (0.34 - dy0 * 0.015) * clamp(1 - dy0 * 0.06, 0, 1), 8);
+          }
           let pose = 0, ap = 0; const st = u.state, simT = sim.tick + alpha;
           if (u.jiang) pose = u.seal > sim.tick ? 12 : 11;
           else if (u.chan && u.race !== 1) { pose = 9; ap = clamp((simT - u.chan.start) / Math.max(1, u.chan.end - u.chan.start), 0, 1); }
