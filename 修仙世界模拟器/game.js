@@ -37564,9 +37564,15 @@ class Input {
     if ((e.code==='BracketLeft'||e.code==='BracketRight')&&!document.body.classList.contains('ctrl-on')) {g.ui.forgeTurn(e.code==='BracketLeft'?-1:1);e.preventDefault();return;}
     if(e.code==='KeyJ'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat){e.preventDefault();g.ui.showRealmMap();return}
     if (e.code === 'KeyP') { g.ui.dirPoster(); return; }
+    if (e.code === 'KeyO' && g.view === 'local') {                        // 第一人称：没在操控就先附身上去
+      if (g.renderer.cam.fpU) { g.ctrlFp(false); e.preventDefault(); return; }
+      if (!(g.ctrlOn && g.ctrlOn())) g.ctrlStart();
+      if (g.ctrlOn && g.ctrlOn()) g.ctrlFp(true);
+      else g.ui.note('此地没有人可以附身：先在人物卡或操控条上点「化身」「亲自操控」');
+      e.preventDefault(); return;
+    }
     if (g.ctrlOn && g.ctrlOn()) {                                        // 化身亲临的快捷键
       const ck = { KeyX: 'atk', Digit1: 'atk', Digit2: 'ult', Digit3: 'trea', Digit4: 'cult', Digit5: 'skill', KeyQ: 'dash', KeyV: 'guard', KeyR: 'ult', KeyT: 'trea', KeyC: 'cult', KeyZ: 'flee', KeyG: 'act', KeyF: 'fly', KeyE: 'talk' }[e.code];
-      if (e.code === 'KeyO') { g.ctrlFp(); e.preventDefault(); return; }
       if (ck) { g.ctrlCmd(ck); e.preventDefault(); return; }
       if (e.code === 'Escape') { if (g.renderer.cam.fpU) g.ctrlFp(false); else g.ctrlStop(); return; }
     }
