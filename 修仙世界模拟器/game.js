@@ -34650,7 +34650,9 @@ Object.assign(UI.prototype, {
     const n = 1 + ['spirit', 'immortal', 'demon','gu'].filter(k => st.realms[k]).length;
     const notes = [];
     if (st.size >= 3 && this.g.mobile) notes.push('手机上大地图过大可能卡顿。');
-    if (st.local >= 256) notes.push('小世界选「广」时，降临稍慢。');
+    if (st.local >= 320) notes.push('小世界选「极广」时，地皮是「广」的 1.6 倍，降临更慢、显存也涨。');
+    else if (st.local >= 256) notes.push('小世界选「广」时，降临稍慢。');
+    if (st.size >= 5) notes.push('「无垠」大界人多时年推演约 80ms 以上，手机慎选。');
     if (!st.realms.spirit) notes.push('不开灵界时，人界修士可一路修到渡劫，再飞升而去。');
     if (st.realms.demon) notes.push('魔界开启后，人界魔修将飞升魔界，魔劫亦会降临。');
     notes.push('进入游戏后，点「诸天万界」里的「开界」可再开新界。');
@@ -37564,8 +37566,8 @@ const TPS = 10;
 const QUALITY = { low: { dpr: 1, aa: false }, mid: { dpr: 1.5, aa: false }, high: { dpr: 2, aa: true } };
 
 // 大地图尺寸（格）与小世界边长
-const MAP_SIZES = [['小', 16, 11], ['中', 20, 14], ['大', 24, 16], ['广', 28, 19], ['浩瀚', 34, 22]];
-const LOCAL_SIZES = [['小', 128], ['中', 160], ['大', 192], ['广', 256]];
+const MAP_SIZES = [['小', 16, 11], ['中', 20, 14], ['大', 24, 16], ['广', 28, 19], ['浩瀚', 34, 22], ['无垠', 40, 26]];
+const LOCAL_SIZES = [['小', 128], ['中', 160], ['大', 192], ['广', 256], ['极广', 320]];
 
 // 在一块新画布上先试好三维资源，再替换当前画布。游戏状态和存档都不参与切换。
 const SceneMode = {
