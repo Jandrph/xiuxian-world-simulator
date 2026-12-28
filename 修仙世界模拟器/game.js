@@ -27604,10 +27604,11 @@ Object.assign(Macro.prototype, {
       for (const bid of [...A.wars]) {
         if (n <= 0) break;
         const B = this.fById.get(bid); if (!B || !B.alive) { A.wars.delete(bid); continue; }
+        const feud = (A.feuds && A.feuds.has(B.id)) || (B.feuds && B.feuds.has(A.id));
         if (this.armies.some(a => a.fid === A.id && a.def === B.id)) continue;
-        if (this.power(A) < this.power(B) * 0.35 && r.chance(0.6)) continue;
-        const tg = this.pickTarget(A, B); if (!tg) continue;
-        this.launchArmy(A, B, tg.from, tg.to); n--;
+        if (!feud && this.power(A) < this.power(B) * 0.35 && r.chance(0.6)) continue;
+        const times = feud ? 2 + r.int(0, 1) : 1;
+        for (let t = 0; t < times && n > 0; t++) { const tg = feud ? this.feudTarget(A, B) : this.pickTarget(A, B); if (!tg) break; this.launchArmy(A, B, tg.from, tg.to); n--; }
       }
     }
   },
@@ -27635,6 +27636,27 @@ Object.assign(Macro.prototype, {
     if (!A.feuds) A.feuds = new Set();
     if (!B.feuds) B.feuds = new Set();
     if (!A.feuds.has(B.id)) { A.feuds.add(B.id); B.feuds.add(A.id); }
+  },
+  // 天道结仇：倾巢而出、不死不休——当即宣战并各遣数路大军（不接壤也长途远征）
+  feudWar(A, B) {
+    if (!A.alive || !B.alive) return;
+    this.addFeud(A, B);
+    if (!A.wars.has(B.id)) this.declareWar(A, B);
+    A.rel[B.id] = B.rel[A.id] = -100; A.warT[B.id] = B.warT[A.id] = this.tick;
+    this.log(`${A.name}与${B.name}结下不死不休的血仇，举宗倾巢而出，誓要灭其满门`, 3, B.cap, null, A.id);
+    this.feudRush(A, B); this.feudRush(B, A);
+  },
+  feudTarget(A, B) {
+    const near = this.pickTarget(A, B);
+    if (near) return near;
+    if (A.cap < 0 || B.cap < 0) return null;
+    const hs = this.hexesOf(B); if (!hs.length) return null;
+    hs.sort((a, b) => hexDist(this.G, A.cap, a.i) - hexDist(this.G, A.cap, b.i));
+    return { from: A.cap, to: hs[0].i };
+  },
+  feudRush(A, B) {
+    if (!A.alive || !B.alive) return;
+    for (let k = 0; k < 3; k++) { const tg = this.feudTarget(A, B); if (!tg) return; this.launchArmy(A, B, tg.from, tg.to); }
   },
   makePeace(A, B, force) {
     // 结下世仇：不死不休，拒绝议和（force 为天道/秩序强制时除外）
@@ -27666,12 +27688,13 @@ Object.assign(Macro.prototype, {
   },
   launchArmy(A, B, from, to) {
     const r = this.rng, hf = this.hexes[from], ht = this.hexes[to];
-    const atk = this.power(A) * r.range(0.25, 0.4), top = this.topRealm(A);
+    const feud = (A.feuds && A.feuds.has(B.id)) || (B.feuds && B.feuds.has(A.id));
+    const atk = this.power(A) * r.range(feud ? 0.5 : 0.25, feud ? 0.8 : 0.4), top = this.topRealm(A);
     const gens = this.charsOf(A).filter(c => !c.inLocal && !c.trib && !c.portal && c.id !== A.leader && !this.isAv(c));
     const gen = gens.length && r.chance(0.7) ? r.pick(gens) : null;
     const dist = Math.max(1, Math.hypot(ht.x - hf.x, ht.z - hf.z)), fly = top >= 2 && A.kind !== 'kingdom';
     const travel = Math.max(20, Math.round(dist / (fly ? 0.5 : 0.2)));
-    const army = { id: this.nextArmy++, fid: A.id, def: B.id, from, to, atk, gen: gen ? gen.id : 0, t0: this.tick, tArr: this.tick + travel, tEnd: this.tick + travel + 36, phase: 0, n: clamp(Math.round(Math.log2(Math.max(4, atk) / 20)), 2, 6), av: [], dv: [], fly };
+    const army = { id: this.nextArmy++, fid: A.id, def: B.id, from, to, atk, gen: gen ? gen.id : 0, t0: this.tick, tArr: this.tick + travel, tEnd: this.tick + travel + 36, phase: 0, n: clamp(Math.round(Math.log2(Math.max(4, atk) / 20)), feud ? 3 : 2, feud ? 8 : 6), av: [], dv: [], fly };
     this.armies.push(army);
     const ux = (ht.x - hf.x) / dist, uz = (ht.z - hf.z) / dist;
     for (let k = 0; k < army.n; k++) {
@@ -34033,6 +34056,7 @@ const MACRO_POWERS = [
   { id: 'plague', cat: 3, ic: 'clock', name: '天灾', hint: '人界降下瘟疫、旱灾，凡人死伤；上界则灵气暴乱，修士走火入魔' },
   { id: 'tide', cat: 3, ic: 'tide', name: '兽潮', hint: '点击一格，此地妖兽成群，冲向邻近人烟最盛之处' },
   { id: 'discord', cat: 3, ic: 'discord', name: '挑拨', hint: '先点一个势力的地盘，再点另一个势力的地盘：两家就此结仇开战' },
+  { id: 'feud', cat: 3, ic: 'discord', name: '结仇', hint: '先点一个势力的地盘，再点另一个势力的地盘：两家结下不死不休的血仇——不许议和，倾巢而出，隔界也要远征，直到一方灭门' },
   { id: 'jiang', cat: 3, ic: 'jiang', name: '尸变', hint: '点击一格，此地坟土崩裂、僵尸横行：年年伤人，直到有修士把它们镇住（降临此格可亲眼看见）' },
   { id: 'xiong', cat: 3, ic: 'xiong', name: '凶兽', hint: '点击一格，唤醒一头上古凶兽盘踞此地：年年肆虐四邻，直到有名修将其斩杀（一界只容一头）' },
   { id: 'xiang', cat: 3, ic: 'bless', name: '祥兽', hint: '点击一格，请降一头上古祥兽栖居此地：泽被一方，凶险消弭、修士听道、人丁渐旺；功成归天后留一片福地（一界只容一头）' },
@@ -34905,6 +34929,7 @@ Object.assign(UI.prototype, {
           <div class="pli"><span class="pic">${svgI('trib')}</span><div><b>降劫</b><span>给指定修士强降天劫：火候未到硬渡更险；已在境界顶峰者，劫过便是飞升（或受天罚）</span></div></div>
           <div class="pli"><span class="pic">${svgI('mate')}</span><div><b>红线</b><span>先点一人、再点一人，结为道侣：一方遇袭另一方赶来相救，一方身死另一方寻仇；凡人则同住一处</span></div></div>
           <div class="pli"><span class="pic">${svgI('discord')}</span><div><b>挑拨</b><span>先点一人、再点一人：分属两宗则两宗就此开战（大地图上的势力也随之宣战）；否则二人反目成仇。大地图上也能点两个势力的地盘挑起战事</span></div></div>
+          <div class="pli"><span class="pic">${svgI('discord')}</span><div><b>结仇</b><span>大地图上先点一个势力的地盘、再点另一个：两家结下不死不休的血仇——不许议和，举宗倾巢而出，各遣数路大军，隔着几格也要长途远征，直到一方灭门</span></div></div>
         </div>
         <h3 class="sec">世间大事</h3><div class="plist">
           <div class="pli"><span class="pic">${svgI('portal')}</span><div><b>秘境开启</b><span>天现异象、门户初显，数年后才开：各宗遣弟子赶来，散修闻风而动，门前常先打起来。开启后蜂拥而入（禁制只容低阶修士，人界为结丹以下，高阶修士便守在门外），里头的争夺都真在洞天里发生（见下条），门外只偶有宝光外泄、划出一道弧线落地，引得群修争抢。关闭时得了至宝的那位周身金光，守在外面的人当场截杀——杀人夺宝，宝物易主，凶手又成了众矢之的。「机缘」里的「秘境」神通可亲手开一处</span></div></div>
@@ -37453,6 +37478,15 @@ const GAME_TOYS = {
     if (P.F.wars.has(F.id)) { ui.note(`${P.F.name}与${F.name}早已开战`); return; }
     M.declareWar(P.F, F); this.ach && this.ach('discord');
   },
+  // 大地图上的结仇：两家从此不死不休
+  macroFeud(hi) {
+    const M = this.macro, ui = this.ui, h = M.hexes[hi], F = h && h.owner ? M.fById.get(h.owner) : null;
+    if (!F || !F.alive) { ui.note('结仇须点在某个势力的地盘上'); return; }
+    const P = this.pick2;
+    if (!P || P.kind !== 'mfeud' || !P.F.alive || P.F === F) { this.pick2 = { kind: 'mfeud', F }; ui.note(`已选中${F.name}，再点另一个势力的地盘：两家就此结下不死不休的血仇`); return; }
+    this.pick2 = null;
+    M.feudWar(P.F, F); this.ach && this.ach('discord');
+  },
   // 换了神通、离开此界：就地放回
   releaseHeld() {
     const u = this.held; if (!u) return;
@@ -38207,6 +38241,7 @@ class Game {
     if (id === 'cfac') { ui.customFaction(hi); return; }
     if (id === 'cchar') { ui.customChar(hi); return; }
     if (id === 'discord') { this.macroDiscord(hi); if (TT_W.discord && M.addGrud) M.addGrud(TT_W.discord); return; }
+    if (id === 'feud') { this.macroFeud(hi); if (TT_W.discord && M.addGrud) M.addGrud(TT_W.discord); return; }
     if (id === 'spawn') { const res = M.spawnAt(hi, this.ui.spawnUse()); const m = { water: '水上无法降生', nopop: '此界没有凡人，凡人只能降在人界', barren: '此地寸草不生，凡人无法定居' }[res]; if (m) ui.note(m); else if (res) { this.ach('spawn'); if (res.id) ui.select('char', res, false); else ui.select('hex', M.hexes[hi], false); } return; }
     const peakHex=M.hexes[hi];
     if (M.ttCursed && M.ttCursed() && Math.random() < 0.35 * M.meritMul()) { ui.note('锁天大阵未破，神通之力被引偏了'); return; }
@@ -40554,7 +40589,7 @@ Object.assign(UI.prototype,{
     if(id==='lookduel'){this.forgeAtlas(false);WenJian.findDuel(this.g);return}
     const g=this.g,s=this.shelf,p=this.forgeTool(id);
     if(g.held&&p.id!=='grab')g.releaseHeld();
-    if(g.pick2&&p.id!==g.pick2.kind&&!(p.id==='discord'&&g.pick2.kind==='mdiscord')){g.pick2=null;g.renderer.markU=null;}
+    if(g.pick2&&p.id!==g.pick2.kind&&!((p.id==='discord'&&g.pick2.kind==='mdiscord')||(p.id==='feud'&&g.pick2.kind==='mfeud'))){g.pick2=null;g.renderer.markU=null;}
     if(p.group){
       if(!s.categories.get(s.cat).some(it=>it.id===p.id))s.cat=p.group;
       s.page=Math.floor(s.categories.get(s.cat).indexOf(p)/s.cap);
