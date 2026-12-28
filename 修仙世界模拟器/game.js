@@ -10085,7 +10085,7 @@ class Renderer {
         const flying = u.fly > 0.3 && (u.race !== 1 || !!(SPECIES[u.sp] && SPECIES[u.sp].fly));
         u._mv = (u._mv || 0) + ((dm > 0.0004 && !flying && !u.ride ? 1 : 0) - (u._mv || 0)) * Math.min(1, dt * 10);
         u._ph = ((u._ph || 0) + dm * (u.race === 1 ? 7.5 : 9.5) / Math.max(0.3, sc)) % 6283.19;
-        if (u.state === 4 && u.realm >= 3 && u.race !== 1) y += 0.22 + Math.sin(t * 2 + u.id) * 0.06;
+        if (u.state === 4 && u.realm >= 3 && u.race !== 1 && dm <= 0.0004) y += 0.22 + Math.sin(t * 2 + u.id) * 0.06;
         if (u.riseTk !== undefined && sim.tick + alpha - u.riseTk < 14) y -= (1 - (sim.tick + alpha - u.riseTk) / 14) * 1.7 * u.scale;   // 破土而出
         const rc = REALM_COL[Math.min(u.realm, RMAX)];
         const ex = x - eye[0], ey = y - eye[1], ez = z - eye[2];
@@ -10094,13 +10094,13 @@ class Renderer {
           if (u.jiang) pose = u.seal > sim.tick ? 12 : 11;
           else if (u.chan && u.race !== 1) { pose = 9; ap = clamp((simT - u.chan.start) / Math.max(1, u.chan.end - u.chan.start), 0, 1); }
           else if (flying) pose = st === ST.FIGHT && u.race !== 1 ? 10 : 3;
-          else if (st === ST.CULT) pose = 1;
+          else if (st === ST.CULT) pose = dm > 0.0004 && !flying && !u.ride ? 0 : 1;
           else if (st === ST.FIGHT) pose = 2;
           else if (st === ST.WORK) pose = 4;
           else if (st === ST.FLEE) pose = 5;
           else if (st === ST.TRIB) pose = 6;
           else if (st === ST.ASCEND) pose = 7;
-          else if (st === ST.REST) pose = u.race === 1 ? 8 : 1;
+          else if (st === ST.REST) pose = u.race === 1 ? 8 : (dm > 0.0004 && !u.ride ? 0 : 1);
           if (u.race === 1 && !u.jiang && pose !== 2 && pose !== 8 && !(pose === 3 && flying)) pose = 0;
           // 大比：登台抱拳见礼；胜者振臂；台下观者跟着叫好（三停里两停）
           if (u.race !== 1 && !u.jiang && st !== ST.FIGHT && !flying) {
@@ -10118,7 +10118,7 @@ class Renderer {
           if (u.dy && u.dy.at && u.race !== 1 && st !== ST.FIGHT && !flying) {
             const D = u.dy;
             if (D.k === 'bai' && D.role === 'd' && D.kneel !== undefined) { pose = 15; ap = clamp((simT - D.kneel) / DY_BAI, 0, 0.999); }
-            else if (D.k === 'lec') pose = 1;
+            else if (D.k === 'lec') pose = dm > 0.0004 ? 0 : 1;
             else if (D.k === 'drill' && D.t0 !== undefined) { const dd = Math.max(0, simT - D.t0); pose = 2; ap = (dd % 14) / 14; drillC = Math.floor(dd / 14) % 3; }
             else if (D.k === 'craft' && D.work !== undefined) pose = 4;
           }
@@ -33364,7 +33364,7 @@ class UI {
     if (this.isMobile() && this.sel) this.closeInsp();
     document.querySelectorAll('.tabs button[data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
     document.querySelectorAll('.topnav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    this.lastChronVer = -1; this.el.body.scrollTop = 0; this.renderPanel(true);
+    this.lastChronVer = -1; this.censView = false; this.censSig = ''; this.el.body.scrollTop = 0; this.renderPanel(true);
     const pb = this.el.body; pb.classList.remove('pb-in'); void pb.offsetWidth; pb.classList.add('pb-in');   // 换页签：内容自上而下显出
   }
   hidePanel() { this.tab = null; this.el.panel.classList.add('hidden'); this.el.hud.classList.remove('records'); document.querySelectorAll('.topnav button[data-tab]').forEach(b => b.classList.remove('on')); }
@@ -33382,6 +33382,13 @@ class UI {
     }
   }
   setBody(html) { const b = this.el.body, st = b.scrollTop; b.innerHTML = html; b.scrollTop = st; }
+  setBodyKeep(html) {   // 顶部新增条目时不打断阅读：以当前视口首条为锚，重绘后把它放回原处
+    const b = this.el.body, st = b.scrollTop, key = el => el.getAttribute('data-ci') || (el.getAttribute('data-vol') ? 'v' + el.getAttribute('data-vol') : '');
+    let k = null, off = 0;
+    if (st > 2) for (const el of b.querySelectorAll('.ev[data-ci],.cens-vol[data-vol]')) { if (el.offsetTop + el.offsetHeight > st + 1) { k = key(el); off = el.offsetTop - st; break; } }
+    b.innerHTML = html; b.scrollTop = st;
+    if (k !== null) for (const el of b.querySelectorAll('.ev[data-ci],.cens-vol[data-vol]')) if (key(el) === k) { b.scrollTop = Math.max(0, el.offsetTop - off); break; }
+  }
   renderChron(force) {
     const sim = this.g.sim;
     if (!force && sim.chronVer === this.lastChronVer) return;
@@ -33392,7 +33399,7 @@ class UI {
     const items = []; const C = sim.chronicle;
     for (let i = C.length - 1; i >= 0 && items.length < 180; i--) if (C[i].lv >= f) items.push([C[i], i]);
     this.chronItems = C;
-    this.setBody(items.length ? '<div class="tl">' + items.map(([e, i]) => `<div class="ev l${e.lv}${e.x !== null ? ' loc' : ''}" data-ci="${i}"><span class="t">${sim.dateStr(e.t)}</span><span class="d"></span><span class="s">${escHtml(e.s)}</span></div>`).join('') + '</div>' : '<div class="empty">天地初开，尚无大事。</div>');
+    this.setBodyKeep(items.length ? '<div class="tl">' + items.map(([e, i]) => `<div class="ev l${e.lv}${e.x !== null ? ' loc' : ''}" data-ci="${i}"><span class="t">${sim.dateStr(e.t)}</span><span class="d"></span><span class="s">${escHtml(e.s)}</span></div>`).join('') + '</div>' : '<div class="empty">天地初开，尚无大事。</div>');
   }
   renderRank() {
     const sim = this.g.sim, LL = this.g.cosmos && this.g.cosmos.local, M = LL ? LL.M : null;
@@ -34053,7 +34060,7 @@ Object.assign(UI.prototype, {
     if (n) { const sp = n.querySelector('span'); if (sp) sp.textContent = mac ? '势力' : '宗门'; n.title = mac ? '势力' : '宗门'; }
     this.renderBack(); this.renderLadder(true);
     if (this.pool) for (const L of this.pool) { L.key = ''; if (L.on) { L.el.style.display = 'none'; L.on = false; } }
-    this.mmDirty = true; this.mmT = 0; this.tStats = 0; this.lastChronVer = -1;
+    this.mmDirty = true; this.mmT = 0; this.tStats = 0; this.lastChronVer = -1; this.censView = false; this.censSig = '';
     if (this.tab) this.renderPanel(true);
     const p = g.pendingMacro; if (p && mac) { g.pendingMacro = null; setTimeout(p, 30); }
   },
@@ -34097,38 +34104,42 @@ Object.assign(UI.prototype, {
   // ---------- 面板 ----------
   renderMacroPanel(force) {
     switch (this.tab) {
-      case 'chron': this.macroChron(force); break;
+      case 'chron': if (this.censView) this.macroCens(); else this.macroChron(force); break;
       case 'rank': this.macroRank(); break;
       case 'sect': this.macroFactions(); break;
       case 'pop': if (!this.chartHover || force) { this.macroPop(); this.bindChart(); } break;
       case 'asc': this.macroAsc(); break;
     }
   },
-  macroCens() {
-    const M = this.g.macro, cens = M.cens || [];
+  macroCens(force) {
+    const M = this.g.macro, cens = M.cens || [], sig = M.chronVer + ':' + cens.length;
+    this.censView = true;
+    if (!force && sig === this.censSig) return;
+    this.censSig = sig;
     this.el.tools.innerHTML = `<button type="button" class="chip" data-back="1">← 编年史</button><span style="margin-left:auto">逢百年编卷，共 ${cens.length} 卷</span>`;
-    this.el.tools.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { this.lastChronVer = -1; this.renderMacroPanel(true); });
+    this.el.tools.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { this.lastChronVer = -1; this.macroChron(true); });
     if (!cens.length) { this.setBody('<div class="empty">尚无卷帙。此界推演满百年，史官便会编成第一卷风云录。</div>'); return; }
     const vol = V => {
-      let h = `<h3 class="sec">《百年风云录》第${V.vol}卷 · ${V.y0}—${V.y1}年</h3><p class="cens-pre">${escHtml(V.pre)}</p>`;
+      let h = `<div class="cens-vol" data-vol="${V.vol}"><h3 class="sec">《百年风云录》第${V.vol}卷 · ${V.y0}—${V.y1}年</h3><p class="cens-pre">${escHtml(V.pre)}</p>`;
       h += '<b class="cens-t">十大强者</b>' + (V.top.length ? V.top.map(o => `<div class="row"><span class="n${o.i < 4 ? ' top' : ''}">${o.i}</span><div class="main"><div class="nm">${escHtml(o.n)}</div><div class="sub">${escHtml(o.f)}</div></div><span class="pill">${escHtml(o.r)} · 战力${zlFmt(o.z)}</span></div>`).join('') : '<div class="empty">彼时无强者存世。</div>');
       h += '<b class="cens-t">势力格局</b>' + (V.powers.length ? V.powers.map(o => `<div class="row"><span class="n">${o.i}</span><div class="main"><div class="nm">${escHtml(o.n)}</div><div class="sub">${escHtml(o.k)}</div></div><span class="stars">${'★'.repeat(o.l)}</span></div>`).join('') : '<div class="empty">彼时无势力。</div>');
       h += '<b class="cens-t">大事撷英</b>' + (V.picks.length ? V.picks.map(p => `<div class="ev l3"><span class="t">${p.y}年</span><span class="d"></span><span class="s">${escHtml(p.s)}</span></div>`).join('') : '<div class="empty">其间无大事。</div>');
-      return h;
+      return h + '</div>';
     };
-    this.setBody([...cens].reverse().map(vol).join(''));
+    this.setBodyKeep([...cens].reverse().map(vol).join(''));
   },
   macroChron(force) {
     const M = this.g.macro;
+    this.censView = false; this.censSig = '';
     if (!force && M.chronVer === this.lastChronVer) return;
     this.lastChronVer = M.chronVer;
     const f = this.chronFilter;
     this.el.tools.innerHTML = `<button type="button" class="chip ${f === 2 ? 'on' : ''}" data-f="2">大事</button><button type="button" class="chip ${f === 1 ? 'on' : ''}" data-f="1">全部</button><button type="button" class="chip" data-cens="1">风云录</button><span style="margin-left:auto">点击条目可前往该处</span>`;
     this.el.tools.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { this.chronFilter = +b.dataset.f; this.macroChron(true); });
-    const cb = this.el.tools.querySelector('[data-cens]'); if (cb) cb.onclick = () => this.macroCens();
+    const cb = this.el.tools.querySelector('[data-cens]'); if (cb) cb.onclick = () => { this.el.body.scrollTop = 0; this.macroCens(true); };
     const items = [], C = M.chronicle;
     for (let i = C.length - 1; i >= 0 && items.length < 200; i--) if (C[i].lv >= f) items.push([C[i], i]);
-    this.setBody(items.length ? '<div class="tl">' + items.map(([e, i]) => `<div class="ev l${e.lv}${e.hex >= 0 ? ' loc' : ''}" data-ci="${i}"><span class="t">${M.dateStr(e.t)}</span><span class="d"></span><span class="s">${escHtml(e.s)}</span></div>`).join('') + '</div>' : '<div class="empty">天地初开，尚无大事。</div>');
+    this.setBodyKeep(items.length ? '<div class="tl">' + items.map(([e, i]) => `<div class="ev l${e.lv}${e.hex >= 0 ? ' loc' : ''}" data-ci="${i}"><span class="t">${M.dateStr(e.t)}</span><span class="d"></span><span class="s">${escHtml(e.s)}</span></div>`).join('') + '</div>' : '<div class="empty">天地初开，尚无大事。</div>');
   },
   facLine(M, c) {
     const F = c.fid ? M.fById.get(c.fid) : null;
