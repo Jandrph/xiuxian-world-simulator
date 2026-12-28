@@ -3352,6 +3352,16 @@ uniform vec4 uTian;
 float dofA(){ float z = 1.0 / gl_FragCoord.w, d = (z - uDof.x) / max(z, uDof.x); if (d < 0.0) d *= 0.6; return clamp(0.5 + 0.5 * d * uDof.y, 0.0, 1.0); }   // 焦前的虚化收着些：凑近看时挡在前头的屋檐不至于糊成一片
 float clH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float clN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(clH(i), clH(i + vec2(1.0, 0.0)), f.x), mix(clH(i + vec2(0.0, 1.0)), clH(i + vec2(1.0, 1.0)), f.x), f.y); }
+uniform sampler2D uShT; uniform mat4 uLVP; uniform vec2 uShK;   // x: 开关  y: 阴影图 texel 宽
+float shF(vec3 wp){
+  if (uShK.x < 0.5) return 1.0;
+  vec4 lp = uLVP * vec4(wp + vec3(0.0, 0.16, 0.0), 1.0);
+  vec3 pc = lp.xyz / lp.w * 0.5 + 0.5;
+  if (pc.x < 0.003 || pc.x > 0.997 || pc.y < 0.003 || pc.y > 0.997 || pc.z > 1.0) return 1.0;
+  float s = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += step(pc.z - 0.0026, texture(uShT, pc.xy + vec2(float(i), float(j)) * uShK.y).r);
+  return mix(0.42, 1.0, s / 9.0);      // 影中留四成天光，不至黑成一块
+}
 vec3 lightC(vec3 n, float ao, float sh){
   float ndl = max(dot(n, uSun), 0.0);
   vec3 amb = mix(uAmbB, uAmbT, n.y * 0.5 + 0.5);
@@ -3364,6 +3374,23 @@ vec3 tone(vec3 c){
 }
 `;
 const FS_DEPTH = GLSL_HEAD + `void main(){}`;
+const VS_SHADOW_T = GLSL_HEAD + `
+layout(location=0) in vec4 aP;
+uniform mat4 uLVP; uniform vec3 uOff;
+void main(){ gl_Position = uLVP * vec4(aP.xyz + uOff, 1.0); }`;
+const VS_SHADOW_M = GLSL_HEAD + `
+layout(location=0) in vec4 aP;
+layout(location=3) in vec4 iPY;
+layout(location=4) in vec4 iS;
+layout(location=6) in vec4 iB;
+uniform mat4 uLVP; uniform vec3 uOff;
+void main(){
+  float c = cos(iPY.w), s = sin(iPY.w);
+  vec3 p = aP.xyz * iS.xyz;
+  if (iS.w > 3.5) { float pc = cos(iB.a), ps = sin(iB.a); p = vec3(p.x, p.y * pc - p.z * ps, p.y * ps + p.z * pc); }
+  vec3 rp = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+  gl_Position = uLVP * vec4(rp + iPY.xyz + uOff, 1.0); }`;
+const FS_SHADOW = GLSL_HEAD + `void main(){}`;
 const VS_TERRAIN = GLSL_HEAD + `
 layout(location=0) in vec4 aPos;
 layout(location=1) in vec4 aCol;
@@ -3453,7 +3480,7 @@ void main(){
     float fade = 1.0 - smoothstep(0.08, 0.25, max(w.x, w.y));
     col *= 1.0 - e * 0.07 * fade * uGrid;
   }
-  vec3 Lc = lightC(n, vAO, 1.0);
+  vec3 Lc = lightC(n, vAO, shF(vW));
   // 雪面不吃暖色日光：亮处近白，背阴处泛青
   if (vK == 11 || snowK > 0.01) { float sl = dot(Lc, vec3(0.3, 0.5, 0.2)); Lc = mix(Lc, sl * vec3(0.97, 1.0, 1.07), 0.72 * (vK == 11 ? 1.0 : snowK)); }
   float sh = clamp(dot(Lc, vec3(0.34)), 0.35, 1.05);
@@ -3659,7 +3686,7 @@ void main(){
     float cov = smoothstep(0.5, 0.82, n.y) * (1.0 - uAl) * (1.0 - vEm) * smoothstep(hz * 0.6, hz * 0.6 + 0.3, uTian.z);
     bc = mix(bc, vec3(0.92, 0.95, 1.0), cov);
   }
-  vec3 lit = tone(bc * lightC(n, vAO, 1.0) * uTint);
+  vec3 lit = tone(bc * lightC(n, vAO, shF(vW)) * uTint);
   vec3 c = mix(lit, vC * 1.12, vEm);
   if(uValley>.01){
     float a=clN(vW.xz*.102+vec2(uMistTime*.05,0.));
@@ -3917,7 +3944,7 @@ void main(){
   vec3 col = t.rgb;
   if (a < 125.0) col *= vHair; else if (a < 175.0) col *= vTrim; else if (a < 225.0) col *= vRobe;
   vec3 n = normalize(vN);
-  col *= (lightC(n, 1.0, 1.0) * 0.86 + 0.14) * mix(vec3(1.0), uTint, 0.7);
+  col *= (lightC(n, 1.0, shF(vW)) * 0.86 + 0.14) * mix(vec3(1.0), uTint, 0.7);
   col = mix(tone(col), vec3(1.0, 0.92, 0.62), vSel * 0.3);
   o = vec4(mix(col, uFogC, vFog), dofA());
   g = vec4(0.0, 0.0, 0.0, 1.0);
@@ -4035,7 +4062,7 @@ void main(){
   else if (m == 4) { col *= vTB * 1.275; em = 1.0; } else if (m == 5) em = 1.0;
   else if (m == 8) { int e = int(vEye + 0.5); if (e == 1) { col = vec3(1.0, 0.8, 0.32); em = 0.85; } else if (e == 2) { col = vec3(1.0, 0.28, 0.16); em = 0.9; } else if (e == 3) { col = vec3(0.45, 1.0, 0.86); em = 0.85; } }
   vec3 n = normalize(vN);
-  vec3 lit = tone(col * lightC(n, vAO, 1.0) * mix(vec3(1.0), uTint, 0.7));
+  vec3 lit = tone(col * lightC(n, vAO, shF(vW)) * mix(vec3(1.0), uTint, 0.7));
   vec3 c = mix(lit, col * 1.12, em);
   c = mix(c, vec3(1.0, 0.92, 0.62), vSel * 0.3);
   o = vec4(mix(c, uFogC, vFog * (1.0 - em * 0.6)), dofA());
@@ -9079,7 +9106,7 @@ class Renderer {
       terrain: glCompile(gl, VS_TERRAIN, FS_TERRAIN), water: glCompile(gl, VS_WATER, FS_WATER),
       model: glCompile(gl, VS_MODEL, FS_MODEL), skin: glCompile(gl, VS_SKIN, FS_SKIN), fx: glCompile(gl, VS_FX, FS_FX),
       pts: glCompile(gl, VS_PTS, FS_PTS), sky: glCompile(gl, VS_SKY, FS_SKY),
-      vbeast: glCompile(gl, VS_VBEAST, FS_VBEAST),
+      vbeast: glCompile(gl, VS_VBEAST, FS_VBEAST), shadowT: glCompile(gl, VS_SHADOW_T, FS_SHADOW), shadow: glCompile(gl, VS_SHADOW_M, FS_SHADOW),
     };
     // 抗锯齿改在离屏缓冲里做（见 34i），画布本身不开多重采样
     this.aaWant = !!this.opt.aa; this.postWant = this.opt.post !== false; this.bloomK = 1; this.vigK = 0.16; this.dofWant = true; this.dofS = 0; this.dofZ = 1; this.postInit();
@@ -9243,6 +9270,11 @@ class Renderer {
     gl.uniform4fv(p.u.uTian, on ? TL.tian : [0, 0, 0, 0]);
     if(p.u.uMistTime)gl.uniform1f(p.u.uMistTime,this.time);
     gl.uniform2f(p.u.uDof, Math.max(1, this.dofZ || 1), this.dofS || 0);
+    if (p.u.uShK) {
+      if (this.shTex) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.shTex); gl.uniform1i(p.u.uShT, 4); }
+      if (p.u.uLVP && this.shLVP) gl.uniformMatrix4fv(p.u.uLVP, false, this.shLVP);
+      gl.uniform2f(p.u.uShK, this.shOn && this.shOk && this.shTex ? 1 : 0, 1 / (this.shN || 1536));
+    }
   }
   texParams() {
     const gl = this.gl;
@@ -9869,6 +9901,7 @@ class Renderer {
     // 天地变色：大神通蓄势时天光渐暗（各类神通各有其色）
     if (sm && sm.k > 0.01) { const m3 = (a, b, o) => { for (let j = 0; j < 3; j++) o[j] = lerp(a[j], b[j], sm.k); return o; }; FOG = m3(FOG, sm.fog, this._skF || (this._skF = [0, 0, 0])); TINT = m3(TINT, sm.tint, this._skT || (this._skT = [0, 0, 0])); SKY = m3(SKY, sm.sky, this._skS || (this._skS = [0, 0, 0])); }
     this.fillDynamic(alpha, dt);
+    this.shPass(cam);
     this.postBegin();
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(FOG[0], FOG[1], FOG[2], 1);
@@ -13535,6 +13568,56 @@ void main(){
 const POST_ZERO = new Float32Array([0, 0, 0, 0]);
 const DOF_R = 0.016;   // 最大虚化半径：半幅高度的这一比例
 Object.assign(Renderer.prototype, {
+  // ---------- 日光阴影：只在高画质档开 ----------
+  shInit() {
+    const gl = this.gl; if (this.shFbo) return;
+    const S = 1536; this.shN = S;
+    this.shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.shFbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shTex, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    this.shLVP = m4();
+  },
+  shPass(cam) {
+    const gl = this.gl; this.shOk = 0;
+    if (!this.shOn || !this.P.shadow || !this.P.shadowT) return;
+    this.shInit();
+    const c = cam.c, R = 64, tx = c.tx, ty = c.ty, tz = c.tz;
+    const lx = SUN_DIR[0], ly = SUN_DIR[1], lz = SUN_DIR[2];
+    if (ly < 0.12) return;                       // 太阳落在地平线下：不投影
+    const V = this._shV || (this._shV = m4()), O = this._shO || (this._shO = m4());
+    m4LookAt(V, tx + lx * 110, ty + ly * 110, tz + lz * 110, tx, ty, tz, 0, 1, 0);
+    m4Ortho(O, -R, R, -R, R, 30, 240);
+    m4Mul(this.shLVP, O, V);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo);
+    gl.viewport(0, 0, this.shN, this.shN);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    let p = this.P.shadowT; gl.useProgram(p.p);
+    gl.uniformMatrix4fv(p.u.uLVP, false, this.shLVP);
+    gl.uniform3f(p.u.uOff, 0, 0, 0);
+    for (const ch of this.chunks) {
+      if (!ch.q) continue;
+      const dx = ch.x0 + CS / 2 - tx, dz = ch.z0 + CS / 2 - tz;
+      if (dx * dx + dz * dz > (R + CS) * (R + CS)) continue;
+      gl.uniform3f(p.u.uOff, ch.x0, 0, ch.z0);
+      gl.bindVertexArray(ch.vao); gl.drawElements(gl.TRIANGLES, ch.q * 6, gl.UNSIGNED_INT, 0);
+    }
+    p = this.P.shadow; gl.useProgram(p.p);
+    gl.uniformMatrix4fv(p.u.uLVP, false, this.shLVP);
+    if (p.u.uOff) gl.uniform3f(p.u.uOff, 0, 0, 0);
+    for (const b of this.inView) b.draw();
+    for (const b of [this.bSword, this.bOrb, this.bPortal, this.bCube, this.bSpike]) b.draw();
+    for (const b of this.bTL) b.draw();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindVertexArray(null);
+    this.shOk = 1;
+  },
   postInit() {
     const gl = this.gl;
     try {
@@ -34080,7 +34163,7 @@ class UI {
       ${Soundscape.panel(s)}
       <div class="f" role="group" aria-label="六书词典">六书词典<small class="fx">从六部仙侠小说取的名字、地名、宗门、功法、法宝、丹药与妖兽混进生成器的比例；「关」只用原本词库</small>${seg('lexmix',[['关','0'],['淡','0.5'],['标准','1'],['浓','1.5']])}</div>
       <div class="f" role="group" aria-label="开局倍速">开局倍速<small class="fx">进入世界时生效。局内可随时切换，轻点暂停键可恢复原速。</small>${seg('startRate',[['0.1×','0.1'],['0.5×','0.5'],['1×','1']])}</div>
-      <div class="f" role="group" aria-label="画质">画质<small class="fx">流畅档减轻远景负担，保留近景招式与光照</small>${seg('quality', [['流畅', 'low'], ['均衡', 'mid'], ['精美', 'high']])}</div>
+      <div class="f" role="group" aria-label="画质">画质<small class="fx">流畅档减轻远景负担，保留近景招式与光照；「精美」在电脑上还会按日光方向投下阴影</small>${seg('quality', [['流畅', 'low'], ['均衡', 'mid'], ['精美', 'high']])}</div>
       <div class="f" role="group" aria-label="攻性">世界攻性<small class="fx">魔修凶性、修士好斗与宗门内乱的烈度；血雨腥风档战火连绵，炼狱档见人便杀。改动即时生效</small>${seg('aggro', [['和平', 'peace'], ['正常', 'normal'], ['血雨腥风', 'storm'], ['炼狱', 'hell']])}</div>
       <p class="tx-draw"><b>本机表现</b>　${g.pacer.reading()}</p>
       <div class="f" role="group" aria-label="场景模式">场景模式<small class="fx" id="sceneState" aria-live="polite">${SceneMode.describe(g)}</small>${seg('mapMode',[['立体优先','auto'],['卷轴','flat']])}</div>
@@ -38487,6 +38570,7 @@ class Game {
     // 后期处理（泛光、抗锯齿、暗角）：流畅档不开；精美档在电脑上用四倍多重采样，其余用 FXAA
     r.postWant = s.quality !== 'low' && !undefined; r.aaWant = !!q.aa && !this.mobile; r.bloomK = s.bloom === false ? 0 : 1; r.dofWant = s.dof !== false;
     if(r.spareGL){r.aaWant=false;r.postWant=false;r.bloomK=0;r.dofWant=false;r.dpr=1}
+    r.shOn = s.quality === 'high' && !this.mobile && !r.spareGL ? 1 : 0;   // 日光阴影：仅精美档（电脑）
     r.vbNear = s.quality === 'low' ? 0.35 : this.mobile ? 0.55 : s.quality === 'mid' ? 0.8 : 1;   // 体素妖兽：低档、手机上早些换简模
     r.humHD = s.quality === 'low' ? 17 : this.mobile ? 28 : s.quality === 'mid' ? 36 : 42; r.humMD = s.quality === 'low' ? 32 : this.mobile ? 56 : s.quality === 'mid' ? 72 : 84;
     r.decoOn = s.quality !== 'low'; r.gq = s.quality === 'low' ? 0.5 : s.quality === 'mid' ? 0.75 : 1; r.lodNear = s.quality === 'low' ? 16 : this.mobile ? 30 : 38; r.lodMid = s.quality === 'low' ? 38 : this.mobile ? 72 : 90; r.lodFar = s.quality === 'low' ? 78 : this.mobile ? 160 : 200; r.distDirty = true;
