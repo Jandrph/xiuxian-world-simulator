@@ -27644,7 +27644,24 @@ Object.assign(Macro.prototype, {
     if (!A.wars.has(B.id)) this.declareWar(A, B);
     A.rel[B.id] = B.rel[A.id] = -100; A.warT[B.id] = B.warT[A.id] = this.tick;
     this.log(`${A.name}与${B.name}结下不死不休的血仇，举宗倾巢而出，誓要灭其满门`, 3, B.cap, null, A.id);
+    this.feudAllies(A, B);
     this.feudRush(A, B); this.feudRush(B, A);
+  },
+  // 结仇引来的亲厚之盟：只认交情极深者（亲密度 ≥ 70）；与两家都亲的闭门观望
+  feudAllies(A, B) {
+    for (const C of this.factions) {
+      if (!C.alive || C === A || C === B || C.cap < 0) continue;
+      const ra = C.rel[A.id] || 0, rb = C.rel[B.id] || 0;
+      if (ra < 70 && rb < 70) continue;
+      if (ra >= 70 && rb >= 70) { this.log(`${C.name}与两家皆有旧谊，两不相帮，闭门观望`, 2, C.cap, null, C.id); continue; }
+      const side = ra >= 70 ? A : B, foe = side === A ? B : A;
+      if (C.wars.has(foe.id) || C.wars.has(side.id)) continue;
+      if (this.pactOn && this.pactOn(C, foe)) continue;
+      C.wars.add(foe.id); foe.wars.add(C.id); C.warT[foe.id] = foe.warT[C.id] = this.tick;
+      C.rel[foe.id] = foe.rel[C.id] = Math.min(C.rel[foe.id] || 0, -60);
+      this.log(`${C.name}与${side.name}交厚，仗义助战，向${foe.name}宣战`, 3, C.cap, null, C.id);
+      this.feudRush(C, foe);
+    }
   },
   feudTarget(A, B) {
     const near = this.pickTarget(A, B);
@@ -34056,7 +34073,7 @@ const MACRO_POWERS = [
   { id: 'plague', cat: 3, ic: 'clock', name: '天灾', hint: '人界降下瘟疫、旱灾，凡人死伤；上界则灵气暴乱，修士走火入魔' },
   { id: 'tide', cat: 3, ic: 'tide', name: '兽潮', hint: '点击一格，此地妖兽成群，冲向邻近人烟最盛之处' },
   { id: 'discord', cat: 3, ic: 'discord', name: '挑拨', hint: '先点一个势力的地盘，再点另一个势力的地盘：两家就此结仇开战' },
-  { id: 'feud', cat: 3, ic: 'discord', name: '结仇', hint: '先点一个势力的地盘，再点另一个势力的地盘：两家结下不死不休的血仇——不许议和，倾巢而出，隔界也要远征，直到一方灭门' },
+  { id: 'feud', cat: 3, ic: 'discord', name: '结仇', hint: '先点一个势力的地盘，再点另一个势力的地盘：两家结下不死不休的血仇——不许议和，倾巢而出，隔界也要远征，直到一方灭门；与某家交情极深的宗门会仗义助战，与两家都交好的则闭门观望' },
   { id: 'jiang', cat: 3, ic: 'jiang', name: '尸变', hint: '点击一格，此地坟土崩裂、僵尸横行：年年伤人，直到有修士把它们镇住（降临此格可亲眼看见）' },
   { id: 'xiong', cat: 3, ic: 'xiong', name: '凶兽', hint: '点击一格，唤醒一头上古凶兽盘踞此地：年年肆虐四邻，直到有名修将其斩杀（一界只容一头）' },
   { id: 'xiang', cat: 3, ic: 'bless', name: '祥兽', hint: '点击一格，请降一头上古祥兽栖居此地：泽被一方，凶险消弭、修士听道、人丁渐旺；功成归天后留一片福地（一界只容一头）' },
@@ -34929,7 +34946,7 @@ Object.assign(UI.prototype, {
           <div class="pli"><span class="pic">${svgI('trib')}</span><div><b>降劫</b><span>给指定修士强降天劫：火候未到硬渡更险；已在境界顶峰者，劫过便是飞升（或受天罚）</span></div></div>
           <div class="pli"><span class="pic">${svgI('mate')}</span><div><b>红线</b><span>先点一人、再点一人，结为道侣：一方遇袭另一方赶来相救，一方身死另一方寻仇；凡人则同住一处</span></div></div>
           <div class="pli"><span class="pic">${svgI('discord')}</span><div><b>挑拨</b><span>先点一人、再点一人：分属两宗则两宗就此开战（大地图上的势力也随之宣战）；否则二人反目成仇。大地图上也能点两个势力的地盘挑起战事</span></div></div>
-          <div class="pli"><span class="pic">${svgI('discord')}</span><div><b>结仇</b><span>大地图上先点一个势力的地盘、再点另一个：两家结下不死不休的血仇——不许议和，举宗倾巢而出，各遣数路大军，隔着几格也要长途远征，直到一方灭门</span></div></div>
+          <div class="pli"><span class="pic">${svgI('discord')}</span><div><b>结仇</b><span>大地图上先点一个势力的地盘、再点另一个：两家结下不死不休的血仇——不许议和，举宗倾巢而出，各遣数路大军，隔着几格也要长途远征，直到一方灭门。亲密度极高（≥70）的宗门会仗义助战，与两家都交好的则闭门观望</span></div></div>
         </div>
         <h3 class="sec">世间大事</h3><div class="plist">
           <div class="pli"><span class="pic">${svgI('portal')}</span><div><b>秘境开启</b><span>天现异象、门户初显，数年后才开：各宗遣弟子赶来，散修闻风而动，门前常先打起来。开启后蜂拥而入（禁制只容低阶修士，人界为结丹以下，高阶修士便守在门外），里头的争夺都真在洞天里发生（见下条），门外只偶有宝光外泄、划出一道弧线落地，引得群修争抢。关闭时得了至宝的那位周身金光，守在外面的人当场截杀——杀人夺宝，宝物易主，凶手又成了众矢之的。「机缘」里的「秘境」神通可亲手开一处</span></div></div>
