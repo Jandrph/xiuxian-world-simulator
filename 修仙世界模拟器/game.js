@@ -16098,6 +16098,17 @@ class Sim {
     const r = this.rng, w = this.world;
     if (u.boss) return this.thinkBoss(u);
     if (u.owner && this.petThink(u)) return;
+    if (SPECIES[u.sp].aquatic) {
+      if (!w.waterAt(u.x, u.z)) {
+        let fx = u.x, fz = u.z;
+        for (let k = 0; k < 14; k++) { const ang = r.next() * TAU, dd = r.range(3, 14), nx = clamp(u.x + Math.cos(ang) * dd, 2, w.W - 3), nz = clamp(u.z + Math.sin(ang) * dd, 2, w.D - 3); if (w.waterAt(nx, nz)) { fx = nx; fz = nz; break; } }
+        this.setState(u, ST.WANDER, fx, fz); return;
+      }
+      if (!u.moving && r.chance(0.3)) {
+        for (let k = 0; k < 10; k++) { const ang = r.next() * TAU, dd = r.range(4, 13), nx = clamp(u.x + Math.cos(ang) * dd, 2, w.W - 3), nz = clamp(u.z + Math.sin(ang) * dd, 2, w.D - 3); if (w.waterAt(nx, nz)) { this.setState(u, ST.WANDER, nx, nz); break; } }
+      }
+      return;
+    }
     const bird = SPECIES[u.sp].fly;
     if (bird && w.waterAt(u.x, u.z)) { const s = this.bestQiSpot(u, 22); this.setState(u, ST.WANDER, s.x, s.z); u.wantFly = true; return; }
     u.hunger += u.think;
@@ -18404,7 +18415,7 @@ Object.assign(Sim.prototype, {
     for (let k = 0; k < n; k++) {
       if (beasts.length && r.chance(0.8)) {
         const p = r.pick(beasts); const x = p.x + r.range(-3, 3), z = p.z + r.range(-3, 3);
-        if (w.inb(x | 0, z | 0) && !w.waterAt(x, z)) this.makeBeast(x, z, p.sp, 0);
+        if (w.inb(x | 0, z | 0) && (SPECIES[p.sp].aquatic ? w.waterAt(x, z) : !w.waterAt(x, z))) this.makeBeast(x, z, p.sp, 0);
       } else {
         const p = w.findLand(r, (x, z, i) => (w.mat[i] === MAT.FOREST || w.mat[i] === MAT.STONE) && !this.nearestVillage(x, z, 18), 100);
         if (p) this.makeBeast(p.x + 0.5, p.z + 0.5);
@@ -18431,7 +18442,9 @@ Object.assign(Sim.prototype, {
   },
   fixPos(u) {
     const w = this.world, r = this.rng;
-    for (let k = 0; k < 30 && w.waterAt(u.x, u.z); k++) { u.x = clamp(u.x + r.range(-3, 3), 1, w.W - 2); u.z = clamp(u.z + r.range(-3, 3), 1, w.D - 2); }
+    const aq = u.race === 1 && SPECIES[u.sp] && SPECIES[u.sp].aquatic;
+    if (aq) { for (let k = 0; k < 30 && w.inb(u.x | 0, u.z | 0) && !w.waterAt(u.x, u.z); k++) { u.x = clamp(u.x + r.range(-4, 4), 1, w.W - 2); u.z = clamp(u.z + r.range(-4, 4), 1, w.D - 2); } }
+    else for (let k = 0; k < 30 && w.waterAt(u.x, u.z); k++) { u.x = clamp(u.x + r.range(-3, 3), 1, w.W - 2); u.z = clamp(u.z + r.range(-3, 3), 1, w.D - 2); }
     u.px = u.x; u.pz = u.z; u.tx = u.x; u.tz = u.z; u.y = u.py = w.hAt(u.x, u.z); u._sv = -1;
     if (u.isle) { const o = w.skyAt(u.x, u.z); if (o && o.id === u.isle) u.y = u.py = w._skyY; else u.isle = 0; }
   },
@@ -31777,6 +31790,17 @@ Object.assign(Sim.prototype, {
     for (let k = 0; k < nB; k++) {
       const p = w.findLand(r, (x, z, i) => (w.mat[i] === MAT.FOREST || w.mat[i] === MAT.STONE || w.mat[i] === MAT.GRASS || w.mat[i] === MAT.SWAMP) && !this.nearestVillage(x, z, 16) && !this.sects.some(s => d2(s.hq.x, s.hq.z, x, z) < 14 * 14), 200);
       if (p) this.makeBeast(p.x + 0.5, p.z + 0.5, undefined, r.weighted([60 - h.danger * 10, 25, 10 + h.danger * 4, 5 + h.danger * 3]));
+    }
+    // 水族：湖、河、浅海里也养着鱼、龟与蛟蛇
+    {
+      const AQ = SPECIES.map((s2, i2) => s2.aquatic ? i2 : -1).filter(i2 => i2 >= 0), nW = M.barren ? Math.min(6, r.int(2, 4)) : Math.round(this.maxBeasts * 0.12) + r.int(1, 3);
+      for (let k = 0; k < nW; k++) {
+        let wp = null;
+        for (let t = 0; t < 240 && !wp; t++) { const x = r.int(2, w.W - 3), z = r.int(2, w.D - 3); if (w.waterAt(x, z)) wp = { x: x + 0.5, z: z + 0.5 }; }
+        if (!wp) break;
+        const u = this.makeBeast(wp.x, wp.z, r.pick(AQ), r.chance(0.15) ? 1 : 0);
+        this.fixPos(u);
+      }
     }
     // 本土散修
     const nN = M.barren||h.cleared ? 0 : K === 'human' ? r.int(0, 2) : Math.round(this.land / 1600);
