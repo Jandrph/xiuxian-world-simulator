@@ -15618,6 +15618,7 @@ const AGGRO_PRESETS = {
   hell:   { demonKill: 1,    demonRange: 24, demonVillage: 0.85, goodHunt: 1.4,  yaoRaid: 0.5,  beastHunt: 0.2,  brawl: 0.12,  betray: 0.09 },
 };
 const RACE_NAME = ['人族', '妖兽', '妖族'];
+const SKILL_NM = { 1: '剑气斩', 2: '五行术潮', 3: '崩山拳', 4: '人兽合击', 5: '金刚伏魔', 6: '血煞噬灵', 7: '真身扑击', 8: '断岳刀', 9: '穿云枪', 10: '乱神曲' };
 const ST = { IDLE: 0, WANDER: 1, WORK: 2, REST: 3, CULT: 4, TRAVEL: 5, FIGHT: 6, FLEE: 7, TRIB: 8, ASCEND: 9, SEEK: 10, SETTLE: 11, RAID: 12, PORTAL: 13, DEFEND: 14 };
 const STATE_NAME = ['发呆', '闲逛', '劳作', '歇息', '打坐修炼', '赶路', '激战', '逃命', '渡劫', '飞升', '寻宝', '迁徙', '劫掠', '探秘', '守山'];
 const GOAL = { NONE: 0, CULT: 1, JOIN: 2, FOUND: 3, SECT: 4, HOME: 5 };
@@ -16504,6 +16505,11 @@ class Sim {
     const r = this.rng, TU = traitsOf(u), TT = traitsOf(t);
     u.cd = hit?hit.rest:9 + r.int(0, 5);
     // 闪避、魅惑：一击落空（血脉、天赋、主修、法宝合计）
+    if (t.dodgeTk > this.tick) {                       // 闪身：这一下落了空
+      this.push({ k: 'hit', x: t.x, y: t.y + 0.6 * t.scale, z: t.z, c: [0.78, 0.94, 1] });
+      if (t.state !== ST.FIGHT && t.state !== ST.TRIB && t.state !== ST.ASCEND && t.realm > 0) this.engage(t, u);
+      return;
+    }
     const dodge = TT.dodge || 0, charm = u.race !== 1 ? (TT.charm || 0) : 0;
     if ((dodge && r.chance(dodge)) || (charm && r.chance(charm))) {
       if(hit)FeiJian.dodge(this,t,u,hit);
@@ -16517,7 +16523,7 @@ class Sim {
     // 绝招：金丹以上的修士（与化形大妖）时而倾力一击，威力更盛
     const ult = u.ultForce || accent&&((u.race !== 1 ? u.realm >= 3 : u.realm >= 5) && this.tick >= (u.ultT || 0) && r.chance(0.35)) ? 1 : 0;
     if (u.ultForce) { u.ultForce = 0; dmg *= 1.25; this.push({ k: 'ctrl', e: 'ultHit', id: u.id, ti: t.id }); }   // 天道号令的一击
-    if (u.heroForce) { u.heroForce = 0; dmg *= 1.3; this.push({ k: 'ctrl', e: 'ultHit', id: u.id, ti: t.id }); }   // 化身亲临：天道亲手抢攻的一击
+    if (u.heroForce) { dmg *= u.heroForce; u.heroForce = 0; this.push({ k: 'ctrl', e: 'ultHit', id: u.id, ti: t.id }); }   // 化身亲临：天道亲手抢攻 / 运功出招的一击
     if (ult) { u.ultT = this.tick + 60 + r.int(0, 50); dmg *= 1.3; }
     if (u.hp < u.maxHp * 0.5 && ((u.tal && u.tal.length && giftOf(u).rage) || TU.rage)) dmg *= 1.35;
     if (TU.anti && t.align === 2) dmg *= TU.anti;
@@ -16548,6 +16554,7 @@ class Sim {
     dmg *= this.tianMul(u) * this.zmMul(u);                             // 夜里鬼修影修更凶，月圆妖兽更凶；封魔阵中魔修力衰
     if (TT.armor && !TU.sunder) dmg *= TT.armor;
     if (t.shieldT > this.tick) { dmg *= 0.45; this.push({ k: 'trea', id: t.id, ti: u.id, fx: 'guardHit', g: t.shieldG || 1 }); }
+    if (t.guardTk > this.tick) { dmg *= 0.22; this.push({ k: 'trea', id: t.id, ti: u.id, fx: 'guardHit', g: 2 }); }   // 格挡：凝气护体，刀剑难伤
     if(hit?.parry)dmg*=.43;
     if(cut)t.hp=0;else t.hp -= dmg;
     if (u.jiang && t.race !== 1) t.bitTk = this.tick;                // 被僵尸咬伤
@@ -22092,7 +22099,7 @@ Object.assign(Sim.prototype, {
         if (u.state === ST.FIGHT && u.target === t) {                     // 已经交手：天道亲自动手抢攻，出手更快更重
           if (u.cd > 0) return `气息未匀，再候半息`;
           if (this.tick < (u.heroAtkCd || 0)) return '连出重手，须得片刻回气';
-          u.heroAtkCd = this.tick + 28; u.heroForce = 1;
+          u.heroAtkCd = this.tick + 28; u.heroForce = 1.3;
           this.attack(u, t);
           if (u.alive) u.cd = Math.min(u.cd || 0, 6);
           this.push({ k: 'ctrl', e: 'atk', id: u.id, ti: t.id });
@@ -22140,6 +22147,38 @@ Object.assign(Sim.prototype, {
         FeiJian.startEscape(this,u,e,false,true);
         if (u.mjIn) u.wantFly = false;
         return u.realm >= 2 && !u.mjIn ? '驾起遁光，远遁而去' : '拔腿就走';
+      }
+      case 'dash': {   // 闪身：朝背离对手的方向纵出数步，瞬息间刀剑不着身
+        if (this.tick < (u.dashCd || 0)) return `气血未平，再候 ${Math.max(1, Math.ceil(((u.dashCd || 0) - this.tick) / 10))} 息`;
+        const e = (u.state === ST.FIGHT && u.target) || this.ctrlNearFoe(u, 14);
+        let dx = 0, dz = 1;
+        if (e) { const l = Math.hypot(u.x - e.x, u.z - e.z) || 1; dx = (u.x - e.x) / l; dz = (u.z - e.z) / l; }
+        const nx = clamp(u.x + dx * 4.4, 1, w.W - 1), nz = clamp(u.z + dz * 4.4, 1, w.D - 1);
+        u.dashAt = this.tick; u.dashLen = Math.hypot(nx - u.x, nz - u.z);
+        u.x = nx; u.z = nz;
+        u.dodgeTk = this.tick + 20; u.dashCd = this.tick + 40;
+        this.push({ k: 'ctrl', e: 'dash', id: u.id });
+        return '';
+      }
+      case 'guard': {  // 格挡：凝气护体，片刻之间受创只剩两成
+        if (this.tick < (u.guardCd || 0)) return `护体真气未复（${Math.max(1, Math.ceil(((u.guardCd || 0) - this.tick) / 10))} 息）`;
+        u.guardTk = this.tick + 30; u.guardCd = this.tick + 60;
+        this.push({ k: 'ctrl', e: 'guard', id: u.id });
+        return '凝气护体，刀剑难伤';
+      }
+      case 'skill': {  // 功法杀招：按主修分支的一记重手
+        const t = u.target;
+        if (u.state !== ST.FIGHT || !t || !t.alive) return '先与人交上手，再运功出招';
+        if (u.realm < 2) return '筑基之后方能运使功法杀招';
+        if (this.tick < (u.skillCd || 0)) return `功法尚在回转（${Math.ceil(((u.skillCd || 0) - this.tick) / 10)} 息）`;
+        const K = PATHS[u.path] || {}, nm = SKILL_NM[u.path] || (K.n ? K.n + '绝艺' : '绝艺');
+        u.skillCd = this.tick + 80;
+        u.heroForce = u.path === 1 ? 1.85 : u.path === 3 ? 1.8 : u.path === 6 ? 1.65 : 1.55;
+        if (u.cd > 0) u.cd = 0;
+        this.attack(u, t);
+        if (u.alive) u.cd = Math.min(u.cd || 0, 4);
+        this.push({ k: 'ctrl', e: 'skill', id: u.id, ti: t.id });
+        return `运起「${nm}」`;
       }
       case 'act': return this.ctrlAct(u);
     }
@@ -22845,7 +22884,7 @@ Object.assign(Sim.prototype, {
       const F = this.cosmos && this.cosmos.flags; if (F) { if (n >= 25) F.xia = 1; if (n <= -25) F.emo = 1; }
     }
   },
-  jhDisc(u) { const n = this.jhNet(u); return n >= 60 ? 0.8 : n >= 25 ? 0.9 : n <= -25 ? 1.25 : 1; },
+  jhDisc(u) { const n = this.jhNet(u) + (u.bargainTk > this.tick ? 26 : 0); return n >= 60 ? 0.8 : n >= 25 ? 0.9 : n <= -25 ? 1.25 : 1; },
   jhTreaGrade(u, d) { const rb = RB[this.realm] || RB.human; return clamp(Math.round((u.realm - rb.lo) * 0.7) + 1 + (d || 0), 1, 5); },
   // 附近一块能落脚的空地
   jhSpot(x, z, r0, r1, ok) {
@@ -36487,7 +36526,7 @@ Object.assign(UI.prototype, {
 }
 // ---- 66c_ui_ctrl.js ----
 // ===== 化身亲临的操控条：化身气血、对手、御剑/出手/绝招/法宝/打坐/遁走/交互/放手；化身在场时的「亲自操控」入口 =====
-const CTRL_BTNS = [['fly', 'yun', '御剑', 'F'], ['atk', 'might', '出手', 'X'], ['ult', 'bolt', '绝招', 'R'], ['trea', 'treasure', '法宝', 'T'], ['cult', 'qi', '打坐', 'C'], ['flee', 'migrate', '遁走', 'Z'], ['talk', 'mate', '交谈', 'E'], ['act', 'enter', '交互', 'G'], ['fp', 'inspect', '视角', 'O'], ['stop', 'close', '放手', 'Esc']];
+const CTRL_BTNS = [['fly', 'yun', '御剑', 'F'], ['atk', 'might', '出手', 'X'], ['skill', 'scroll', '功法', '5'], ['ult', 'bolt', '绝招', 'R'], ['trea', 'treasure', '法宝', 'T'], ['dash', 'follow', '闪身', 'Q'], ['guard', 'flag', '格挡', 'V'], ['cult', 'qi', '打坐', 'C'], ['flee', 'migrate', '遁走', 'Z'], ['talk', 'mate', '交谈', 'E'], ['act', 'enter', '交互', 'G'], ['fp', 'inspect', '视角', 'O'], ['stop', 'close', '放手', 'Esc']];
 const CTRL_ACT_IC = { enter: 'portal', gather: 'treasure', out: 'portal', jiao: 'rank', bai: 'sect', abid: 'treasure', none: 'enter', busy: 'clock' };
 Object.assign(UI.prototype, {
   ctrlBar() {
@@ -36524,7 +36563,8 @@ Object.assign(UI.prototype, {
     const C = sim.ctrlCtx(u), now = sim.tick;
     const stN = u.state === ST.FIGHT ? '斗法中' : u.state === ST.CULT ? '打坐' : u.state === ST.FLEE ? '遁走' : u.mjG ? '采集机缘' : u.dy ? '行拜师礼' : u.duel ? '擂台比试' : u.fly > 0.5 ? '御剑' : u.moving ? '行走' : '待命';
     const ultCd = Math.max(0, (u.ultCd || 0) - now), treaCd = Math.max(0, (u.treaCd || 0) - now);
-    const key = [u.id, Math.round(u.hp / u.maxHp * 40), stN, t ? t.id + ':' + Math.round(t.hp / t.maxHp * 40) : '', C ? C.k + C.n : '', ultCd > 0 ? Math.ceil(ultCd / 10) : 0, treaCd > 0 ? 1 : 0, !!u.ctrlFly, u.realm].join('|');
+    const skillCd = Math.max(0, (u.skillCd || 0) - now), dashCd = Math.max(0, (u.dashCd || 0) - now), guardCd = Math.max(0, (u.guardCd || 0) - now);
+    const key = [u.id, Math.round(u.hp / u.maxHp * 40), stN, t ? t.id + ':' + Math.round(t.hp / t.maxHp * 40) : '', C ? C.k + C.n : '', ultCd > 0 ? Math.ceil(ultCd / 10) : 0, treaCd > 0 ? 1 : 0, skillCd > 0 ? Math.ceil(skillCd / 10) : 0, dashCd > 0 ? Math.ceil(dashCd / 10) : 0, guardCd > 0 ? Math.ceil(guardCd / 10) : 0, !!u.ctrlFly, u.realm].join('|');
     if (this._ctrlK === key) return; this._ctrlK = key;
     el.querySelector('.cb-me b').textContent = sim.short(u);
     el.querySelector('.cb-me small').textContent = `${REALM[u.realm] || ''} · ${stN}`;
@@ -36541,6 +36581,9 @@ Object.assign(UI.prototype, {
     const ub = B('ult'); ub.disabled = u.state !== ST.FIGHT || ultCd > 0; ub.querySelector('.cd').textContent = ultCd > 0 ? Math.ceil(ultCd / 10) : '';
     const tb = B('trea'); tb.disabled = !(u.trea || u.bag) || u.state !== ST.FIGHT || treaCd > 0;
     B('cult').disabled = u.state === ST.FIGHT;
+    const sb = B('skill'); if (sb) { sb.disabled = u.state !== ST.FIGHT || !u.target || u.realm < 2 || skillCd > 0; sb.querySelector('.cd').textContent = skillCd > 0 ? Math.ceil(skillCd / 10) : ''; }
+    const db = B('dash'); if (db) { db.disabled = dashCd > 0; db.querySelector('.cd').textContent = dashCd > 0 ? Math.ceil(dashCd / 10) : ''; }
+    const gb = B('guard'); if (gb) { gb.disabled = guardCd > 0; gb.querySelector('.cd').textContent = guardCd > 0 ? Math.ceil(guardCd / 10) : ''; }
     B('flee').disabled = !(u.state === ST.FIGHT || sim.ctrlNearFoe(u, 16));
     const ab = B('act'); ab.disabled = !C || C.k === 'none' || C.k === 'busy';
     ab.querySelector('span').textContent = C ? C.n : '交互';
@@ -37354,7 +37397,7 @@ class Input {
     if(e.code==='KeyJ'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat){e.preventDefault();g.ui.showRealmMap();return}
     if (e.code === 'KeyP') { g.ui.dirPoster(); return; }
     if (g.ctrlOn && g.ctrlOn()) {                                        // 化身亲临的快捷键
-      const ck = { KeyX: 'atk', Digit1: 'atk', Digit2: 'ult', Digit3: 'trea', Digit4: 'cult', KeyR: 'ult', KeyT: 'trea', KeyC: 'cult', KeyZ: 'flee', KeyG: 'act', KeyF: 'fly', KeyE: 'talk' }[e.code];
+      const ck = { KeyX: 'atk', Digit1: 'atk', Digit2: 'ult', Digit3: 'trea', Digit4: 'cult', Digit5: 'skill', KeyQ: 'dash', KeyV: 'guard', KeyR: 'ult', KeyT: 'trea', KeyC: 'cult', KeyZ: 'flee', KeyG: 'act', KeyF: 'fly', KeyE: 'talk' }[e.code];
       if (e.code === 'KeyO') { g.ctrlFp(); e.preventDefault(); return; }
       if (ck) { g.ctrlCmd(ck); e.preventDefault(); return; }
       if (e.code === 'Escape') { if (g.renderer.cam.fpU) g.ctrlFp(false); else g.ctrlStop(); return; }
@@ -37648,7 +37691,7 @@ const GAME_CTRL = {
     const cam = this.renderer.cam; cam.follow = u; cam.dist = clamp(cam.dist, 12, 42);
     document.body.classList.add('ctrl-on'); this.ui.ctrlTgt = null; this.ui.ctrlK = '';
     if (this.ui.isMobile && this.ui.isMobile()) this.ui.closeInsp();
-    this.ui.note(`亲自驱使${sim.short(u)}：点地面行走，点敌人出手${this.ui.isMobile && this.ui.isMobile() ? '' : '；WASD 走动，战中标着「抢攻」的 X 亲自动手重击，R 绝招、T 祭宝、F 御剑、C 打坐、Z 遁走、G 交互、Esc 放手'}`);
+    this.ui.note(`亲自驱使${sim.short(u)}：点地面行走，点敌人出手${this.ui.isMobile && this.ui.isMobile() ? '' : '；WASD 走动，X 抢攻、5 功法、R 绝招、T 祭宝、Q 闪身、V 格挡、F 御剑、C 打坐、Z 遁走、E 交谈、G 交互、O 视角、Esc 放手'}`);
     this.ach('ctrl');
   },
   ctrlStop(silent) {
@@ -37706,13 +37749,17 @@ const GAME_CTRL = {
     this.talkRender(`你与${sim.short(t)}相对而立，抱拳一礼。`);
   },
   talkClose() { const el = document.getElementById('talkBox'); if (el) el.classList.add('hidden'); this.talkT = 0; },
+  talkAff(u, t) { return (u.aff && u.aff[t.id]) || 0; },
   talkOpts(u, t) {
-    const sim = this.sim, o = [];
-    o.push({ k: 'hi', n: '寒暄几句', tip: '打个招呼，混个脸熟' });
+    const sim = this.sim, o = [], aff = this.talkAff(u, t);
+    o.push({ k: 'hi', n: '寒暄几句', tip: '打个招呼，混个脸熟（每次添一分交情）' });
     o.push({ k: 'ask', n: '请教修行', tip: t.realm >= u.realm ? '向对方请教修行上的疑难' : '与后辈论道，指点一二' });
-    if (!u.mate && !t.mate && u.sex !== t.sex) o.push({ k: 'mate', n: '结为道侣', tip: '与对方结为道侣，此后双修同进' });
+    const S = sim.jhKeeperNear && sim.jhKeeperNear(u, 3.2);
+    if (S) o.push({ k: 'bargain', n: '讨价还价', tip: sim.tick < (u.bargainTk || 0) ? '对方已肯让价' : '磨一磨嘴皮子，兴许能得个折扣' });
+    if (!u.mate && !t.mate && u.sex !== t.sex) o.push({ k: 'mate', n: '结为道侣', tip: aff >= 3 ? '与对方结为道侣，此后双修同进' : '交情还浅（需三分交情，先寒暄几句）' });
     if (u.mate === t.id) o.push({ k: 'dual', n: '一起双修', tip: '与道侣双修，两人同得进益' });
-    const S = sim.jhKeeperNear && sim.jhKeeperNear(u, 3.2); if (S) o.push({ k: 'shop', n: '买卖', tip: '与对方做买卖' });
+    if (S) o.push({ k: 'shop', n: '买卖', tip: '与对方做买卖' });
+    if (!u.sect || !t.sect || u.sect !== t.sect) o.push({ k: 'feud', n: '翻脸结仇', tip: '就此翻脸，结下不死不休的私仇' });
     o.push({ k: 'exit', n: '告辞', tip: '结束交谈' });
     return o;
   },
@@ -37723,7 +37770,8 @@ const GAME_CTRL = {
     if (!el) { el = document.createElement('div'); el.id = 'talkBox'; el.className = 'talk-box surface'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '交谈'); this.ui.el.dockWrap.appendChild(el); }
     el.classList.remove('hidden');
     const opts = this.talkOpts(u, t);
-    el.innerHTML = `<div class="tb-hd"><b>${escHtml(sim.short(t))}</b><small>${escHtml(REALM[t.realm] || '')}${t.sect ? ' · ' + escHtml(t.sect.name) : ''}</small><button type="button" class="tb-x" data-k="exit" aria-label="结束交谈" title="结束交谈">✕</button></div>`
+    const aff = this.talkAff(u, t), affN = aff >= 10 ? '莫逆' : aff >= 5 ? '熟络' : aff >= 1 ? '脸熟' : '萍水相逢';
+    el.innerHTML = `<div class="tb-hd"><b>${escHtml(sim.short(t))}</b><small>${escHtml(REALM[t.realm] || '')}${t.sect ? ' · ' + escHtml(t.sect.name) : ''} · 交情：${affN}${u.mate === t.id ? ' · 道侣' : ''}</small><button type="button" class="tb-x" data-k="exit" aria-label="结束交谈" title="结束交谈">✕</button></div>`
       + (msg ? `<p class="tb-line">${escHtml(msg)}</p>` : '')
       + `<div class="tb-opts">${opts.map(o => `<button type="button" data-k="${o.k}" title="${escHtml(o.tip || o.n)}">${o.n}</button>`).join('')}</div>`;
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => this.talkDo(b.dataset.k));
@@ -37741,8 +37789,16 @@ const GAME_CTRL = {
     switch (k) {
       case 'hi': {
         const lines = ['「道友近来可好？」', '「同在此间修行，也算有缘。」', '「今日天气不错。」', '「我观道友气色上佳。」'];
-        msg = `${nm}回了一礼：${lines[Math.floor(Math.random() * lines.length)]}`;
         u.aff = u.aff || {}; u.aff[t.id] = (u.aff[t.id] || 0) + 1;
+        const a2 = u.aff[t.id], lv = a2 >= 10 ? '两人已是莫逆之交。' : a2 >= 5 ? `${nm}待你又亲近了几分。` : a2 >= 1 ? `${nm}点头应了一声，算是认得了。` : '';
+        msg = `${nm}回了一礼：${lines[Math.floor(Math.random() * lines.length)]}${lv}`;
+        break;
+      }
+      case 'bargain': {
+        if (!sim.jhKeeperNear || !sim.jhKeeperNear(u, 3.2)) { msg = '眼前并无买卖可讲。'; break; }
+        if (sim.tick < (u.bargainTk || 0)) { msg = `${nm}已肯让价，再磨就恼了。`; break; }
+        if (sim.rng.chance(0.6)) { u.bargainTk = sim.tick + 600; msg = `${nm}被你磨得没法，叹道：「罢了罢了，给你让些利。」（片刻之内采买有折扣）`; }
+        else msg = `${nm}摇头道：「小本经营，实在让不得。」`;
         break;
       }
       case 'ask': {
@@ -37757,9 +37813,15 @@ const GAME_CTRL = {
       }
       case 'mate': {
         if (u.mate || t.mate || u.sex === t.sex) { msg = '此事不成。'; break; }
+        if (this.talkAff(u, t) < 3) { msg = `${nm}道：「你我不过萍水相逢，谈什么道侣。」（多寒暄几句再说）`; break; }
         const ok = sim.pairMates(u, t);
         msg = ok === true || ok === undefined || ok ? `你与${nm}交换信物，就此结为道侣。` : '此事不成。';
         break;
+      }
+      case 'feud': {
+        const r = sim.sowDiscord(u, t);
+        msg = r === 'feud' ? `你与${nm}就此翻脸，从此江湖路远，相见即是仇敌。` : `${nm}并未翻脸。`;
+        this.talkRender(msg); return;
       }
       case 'dual': {
         if (u.mate !== t.id) { msg = '并非道侣，何来双修。'; break; }
