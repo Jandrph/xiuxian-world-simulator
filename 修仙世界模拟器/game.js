@@ -37190,7 +37190,19 @@ class Input {
   }
   move(e) {
     const p = this.ptrs.get(e.pointerId);
-    if (!p) { if (e.pointerType === 'mouse' && e.target === this.c) this.hoverXY = [e.clientX, e.clientY]; return; }
+    if (!p) {
+      // 中键兜底：有的浏览器/触控板把中键拖拽吃掉、不派 pointerdown，只看指针移动里的按键位
+      if ((e.pointerType === 'mouse' || !e.pointerType) && (e.buttons & 4) && this.g.mode === 'play') {
+        const L = this.rotLast;
+        if (L && L[2] === e.pointerId) this.g.renderer.cam.rotate(e.clientX - L[0], e.clientY - L[1]);
+        this.rotLast = [e.clientX, e.clientY, e.pointerId];
+        this.g.renderer.dirUserT = this.g.renderer.time;
+        return;
+      }
+      if (this.rotLast && !(e.buttons & 4)) this.rotLast = null;
+      if (e.pointerType === 'mouse' && e.target === this.c) this.hoverXY = [e.clientX, e.clientY];
+      return;
+    }
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy);
     const cam = this.g.renderer.cam;
     if (this.mode === 'gesture') { this.gestureMove(); return; }
@@ -40263,7 +40275,7 @@ function forgeShelf(mac,realm){
   for(const p of terrain) if(p.el!=null)add('灵脉',p);
   nativeGroup('灵脉','vein','qi');
   for(const p of people) if(p.group==='王朝')add('王朝',p);
-  nativeGroup('王朝','s_kingdom','s_sect','s_yao','s_demon','migrate','discord');
+  nativeGroup('王朝','s_kingdom','s_sect','s_yao','s_demon','migrate','discord','feud');
   const role=(id,name,kind,align,hint)=>add('人物',{id,name,ic:'human',preset:{kind,align},hint});
   role('folk','凡人','mortal',-1,mac?'在宜居地安家，聚集人烟':'在附近落户，无村则开村');
   role('wanderer','散修','xian',0,'在陆地降下不分正邪的散修');
