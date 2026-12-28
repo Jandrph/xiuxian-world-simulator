@@ -32500,6 +32500,7 @@ const Soundscape={
 };
 
 // 竖屏人物卷。总览不嵌入长列表，分页保留原有事件和数据源。
+const ITAB_TIP = { gen: '根骨：灵根、体质、天赋与六维', gear: '法宝：随身法宝、功法与战绩', bond: '羁绊：宗门、师承、亲族与道侣', life: '生平：一生行止与大事', god: '神通：天道可施加的造化与劫数', hero: '命途：天道化身的际遇与抉择' };
 const PersonFolio={
   match(ui){
     return (ui.sel?.k==='unit'||ui.sel?.k==='char') && (innerWidth<=760 || innerHeight<=500);
@@ -32507,7 +32508,7 @@ const PersonFolio={
   build(ui,d){
     const {k,o}=ui.sel,g=ui.g,M=g.macro,unit=k==='unit',beast=o.race===1;
     const esc=v=>escHtml(String(v??'')), gotTal=(o.tal||[]).map(i=>TAL[i]?.n).filter(Boolean);
-    const mk=(l,v,t='gen',cls='')=>`<button type="button" class="fo-line ${cls}" data-a="itab:${t}"><small>${l}</small><span>${esc(v||'无')}</span></button>`;
+    const mk=(l,v,t='gen',cls='')=>`<button type="button" class="fo-line ${cls}" data-a="itab:${t}" title="${esc(l + '：' + (v||'无'))}"><small>${l}</small><span>${esc(v||'无')}</span></button>`;
     const age=Math.floor((unit?g.sim:M).age(o)), life=o.life>=900000?'无量':Math.round(o.life).toLocaleString();
     const lt=unit?g.sim:M, realm=lt.realmStr(o), f=unit?o.sect:M.fById.get(o.fid);
     const kin=unit?o.owner?g.sim.short(o.owner)+'的灵宠':f?.name||ALIGN_NAME[o.align]:ui.facLine(M,o);
@@ -32520,11 +32521,11 @@ const PersonFolio={
     const art=gu?Gu.label(gu):beast?o.blood?purWord(o.bpur||0):'未觉醒':PHYS[o.phys]?.n||'凡体';
     const tabs=d.tabs.filter(t=>t.html);
     const cur=tabs.find(t=>t.k===ui.inspTab);
-    const btn=(key,n)=>`<button type="button" role="tab" class="${(cur?.k||'sum')===key?'on':''}" data-a="itab:${key}" aria-selected="${(cur?.k||'sum')===key}">${n}</button>`;
+    const btn=(key,n)=>`<button type="button" role="tab" class="${(cur?.k||'sum')===key?'on':''}" data-a="itab:${key}" aria-selected="${(cur?.k||'sum')===key}" title="${key==='sum'?'总览：境界、年岁与六维':ITAB_TIP[key] || n}">${n}</button>`;
     const hd=`<header class="fo-head">
        <div class="fo-picture"><span class="pslot"></span></div>
        <div class="fo-name"><b class="nm">${esc(d.name)}</b><small>${esc(d.title||kin||race)}</small></div>
-       <div class="fo-tools">${d.hdBtns||''}${d.fav?`<button type="button" class="x fv${d.fav.on?' on':''}" data-a="${d.fav.act}" aria-label="关注" aria-pressed="${d.fav.on}">${svgI('star')}</button>`:''}<button type="button" class="x" data-a="close" aria-label="关闭">${svgI('close')}</button></div>
+       <div class="fo-tools">${d.hdBtns||''}${d.fav?`<button type="button" class="x fv${d.fav.on?' on':''}" data-a="${d.fav.act}" aria-label="关注" aria-pressed="${d.fav.on}" title="${d.fav.on ? '取消关注' : '关注：其大事随时提醒'}">${svgI('star')}</button>`:''}<button type="button" class="x" data-a="close" aria-label="关闭" title="关闭">${svgI('close')}</button></div>
       </header>
       <div class="fo-id"><strong>${esc(realm)}</strong><span>${esc(kin)}</span><b>${esc(vis)}</b></div>`;
     const stat=(l,v)=>`<div><small>${l}</small><strong>${esc(v)}</strong></div>`;
@@ -33600,13 +33601,13 @@ class UI {
     if(PersonFolio.match(this))return PersonFolio.build(this,d);
 
     const col = rgbToCss(d.rc);
-    let h = `<div class="hd"><div class="por" style="--rc:${col};--rcg:${rgbToCss(d.rc, 0.35)}"><span class="pslot"></span></div><div class="hdm"><div class="nm">${escHtml(d.name)}</div>${d.title ? `<div class="ttl">${escHtml(d.title)}</div>` : ''}${d.badges ? `<div class="bgs">${d.badges}</div>` : ''}</div><div class="hd-acts">${d.hdBtns || ''}${d.fav ? `<button type="button" class="x fv${d.fav.on ? ' on' : ''}" data-a="${d.fav.act}" aria-pressed="${d.fav.on}" title="${d.fav.on ? '取消关注' : '关注：其大事随时提醒'}" aria-label="关注">${svgI('star')}</button>` : ''}<button type="button" class="x" data-a="close" aria-label="关闭">${svgI('close')}</button></div></div>`;
-    h += `<div class="line">${d.line}</div><div class="pills${this.pillsOpen ? ' open' : ''}">${d.pills.join('')}<button type="button" class="pill more" data-a="pills" aria-label="展开全部标签">${this.pillsOpen ? '收起' : '更多'}</button></div>`;
+    let h = `<div class="hd"><div class="por" style="--rc:${col};--rcg:${rgbToCss(d.rc, 0.35)}"><span class="pslot"></span></div><div class="hdm"><div class="nm">${escHtml(d.name)}</div>${d.title ? `<div class="ttl">${escHtml(d.title)}</div>` : ''}${d.badges ? `<div class="bgs">${d.badges}</div>` : ''}</div><div class="hd-acts">${d.hdBtns || ''}${d.fav ? `<button type="button" class="x fv${d.fav.on ? ' on' : ''}" data-a="${d.fav.act}" aria-pressed="${d.fav.on}" title="${d.fav.on ? '取消关注' : '关注：其大事随时提醒'}" aria-label="关注">${svgI('star')}</button>` : ''}<button type="button" class="x" data-a="close" aria-label="关闭" title="关闭">${svgI('close')}</button></div></div>`;
+    h += `<div class="line">${d.line}</div><div class="pills${this.pillsOpen ? ' open' : ''}">${d.pills.join('')}<button type="button" class="pill more" data-a="pills" aria-label="展开全部标签" title="${this.pillsOpen ? '收起标签' : '展开全部标签'}">${this.pillsOpen ? '收起' : '更多'}</button></div>`;
     if (d.dead) h += d.dead;
     if (d.zl !== undefined) h += `<div class="zlbox${d.radar ? '' : ' flat'}"><div class="zlL"><div class="zlk">战力</div><div class="zlv">${zlFmt(d.zl)}</div>${d.zlSub ? `<div class="zls">${d.zlSub}</div>` : ''}</div>${d.radar ? radarSvg(d.radar, col) : ''}</div>`;
     h += d.meters || '';
     const tabs = d.tabs.filter(t => t.html), cur = tabs.find(t => t.k === this.inspTab) || tabs[0];
-    if (tabs.length > 1) h += `<div class="itabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" data-a="itab:${t.k}" class="${t === cur ? 'on' : ''}" aria-selected="${t === cur}">${t.n}</button>`).join('')}</div>`;
+    if (tabs.length > 1) h += `<div class="itabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" data-a="itab:${t.k}" class="${t === cur ? 'on' : ''}" aria-selected="${t === cur}" title="${ITAB_TIP[t.k] || t.n}">${t.n}</button>`).join('')}</div>`;
     if (cur) h += `<div class="ipane">${cur.html}</div>`;
     if (d.acts) h += `<div class="acts">${d.acts.indexOf('<span class="sp"></span>') >= 0 ? d.acts.replace('<span class="sp"></span>', '<span class="acts-ic">') + '</span>' : d.acts}</div>`;
     return h;
@@ -33644,7 +33645,7 @@ class UI {
   godTab(o, macro, M) {
     const beast = o.race === 1, mortal = o.race === 0 && o.realm === 0;
     const ops = CHAR_OPS.filter(p => beast ? p.k === 'xuemai' : mortal ? (p.k === 'xuemai' || p.k === 'xisui') : true);
-    let x = `<div class="gods">${ops.map(p => `<button type="button" class="godb${p.bad ? ' bad' : ''}" data-a="op:${p.k}">${svgI(p.ic)}<span><b>${p.n}</b><small>${p.d}</small></span></button>`).join('')}</div>`;
+    let x = `<div class="gods">${ops.map(p => `<button type="button" class="godb${p.bad ? ' bad' : ''}" data-a="op:${p.k}" title="${escHtml(p.n + '：' + p.d)}">${svgI(p.ic)}<span><b>${p.n}</b><small>${p.d}</small></span></button>`).join('')}</div>`;
     if (beast || mortal || !M) return x;
     x += `<h4 class="gh">改修<small>改换主修之道</small></h4><div class="gchips">${PATHS.map((P, i) => P && (i !== 7 || o.race === 2) ? `<button type="button" class="chip${o.path === i ? ' on' : ''}" data-a="op:path:${i}" title="${escHtml(P.d)}">${P.n}</button>` : '').join('')}</div>`;
     const c = macro ? o : (o.cid ? M.cById.get(o.cid) : null), loc = macro ? o.loc : this.g.cosmos.local.hex;
@@ -33718,11 +33719,11 @@ class UI {
     if (mc) bond += this.bondsHtml(mc, LL.M);
     bond += '</dl>';
     if (bond === '<dl></dl>') bond = '';
-    const life = this.deedsHtml(u.deeds, t => sim.year(t)) + (u.cid ? `<div class="acts in"><button type="button" data-a="mx:bio:${u.cid}">${svgI('chron')}读其列传</button></div>` : '');
+    const life = this.deedsHtml(u.deeds, t => sim.year(t)) + (u.cid ? `<div class="acts in"><button type="button" data-a="mx:bio:${u.cid}" title="列传：翻阅此人一生">${svgI('chron')}读其列传</button></div>` : '');
     let acts = '';
     if (u.alive) {
       const fol = g.renderer.cam.follow === u;
-      acts = `${WenJian.opponent(g,u)?'<button type="button" class="primary" data-a="observe">观战</button>':''}<button type="button" data-a="follow" class="${fol ? 'on' : ''}">${svgI('follow')}${fol ? '取消跟随' : '跟随'}</button>${u.cid ? `<button type="button" data-a="mx:bio:${u.cid}">${svgI('chron')}列传</button>` : ''}<span class="sp"></span>${this.ib('enlighten', 'enlighten', '点化：开启灵智、提升修为')}${this.ib('bless', 'bless', '赐福：护佑、疗伤、修炼加速')}${u.race !== 1 && u.realm > 0 && u.stage === 3 && u.realm >= sim.capOf(u) && sim.ascendTo(u) ? this.ib('guide', 'guide', '接引：助其渡劫飞升') : ''}${this.ib('smite', 'bolt', '天雷：降下天罚', 'danger')}`;
+      acts = `${WenJian.opponent(g,u)?'<button type="button" class="primary" data-a="observe" title="观战：看这一场斗法">观战</button>':''}<button type="button" data-a="follow" class="${fol ? 'on' : ''}" title="${fol ? '取消跟随：镜头放开此人' : '跟随：镜头随此人而行'}">${svgI('follow')}${fol ? '取消跟随' : '跟随'}</button>${u.cid ? `<button type="button" data-a="mx:bio:${u.cid}" title="列传：翻阅此人一生">${svgI('chron')}列传</button>` : ''}<span class="sp"></span>${this.ib('enlighten', 'enlighten', '点化：开启灵智、提升修为')}${this.ib('bless', 'bless', '赐福：护佑、疗伤、修炼加速')}${u.race !== 1 && u.realm > 0 && u.stage === 3 && u.realm >= sim.capOf(u) && sim.ascendTo(u) ? this.ib('guide', 'guide', '接引：助其渡劫飞升') : ''}${this.ib('smite', 'bolt', '天雷：降下天罚', 'danger')}`;
     }
     return this.card({
       name: u.name, title, rc, badges: mc ? this.bangBadges(mc, 'mx:bang:') : '', line, pills, dead, hdBtns: u.alive ? this.ib('edit', 'pen', '天道编修：改写命格', 'x hx') + (!beast && u.realm >= 1 ? this.ib('possess', 'avatar', isHero ? '已是你的化身' : '化身：附于其身，替其抉择', 'x hx' + (isHero ? ' on' : '')) : '') + (!beast && u.realm >= 1 && this.g.view === 'local' ? this.ib('ctrl', 'might', u.ctrl ? '正在亲自操控' : '亲自操控：附其身，直接驱使此人行走斗法', 'x hx' + (u.ctrl ? ' on' : '')) : '') : '', fav: u.alive && u.race !== 1 && u.realm >= 1 ? { on: !!(u.cid && FAVS.has(u.cid)), act: 'fav' } : null,
@@ -34262,7 +34263,7 @@ Object.assign(UI.prototype, {
   hexHtml(h) {
     const M = this.g.macro, F = h.owner ? M.fById.get(h.owner) : null, d = HTD[h.t], K = M.kind;
     const col = rgbToCss(d.col.map(v => v / 255));
-    let x = `<div class="hd"><div class="por" style="--rc:${col};--rcg:${rgbToCss(d.col.map(v => v / 255), 0.35)}"><span class="ph" style="color:${tc(col)}">${svgI('hex')}</span></div><div><div class="nm">${escHtml(h.name)}<button type="button" class="rnb" data-a="mx:rnh" title="为此地改名" aria-label="为此地改名">改名</button></div><div class="ttl">${d.water ? htName(h.t, K) : escHtml(M.regions[h.reg].name) + ' · ' + htName(h.t, K)}</div></div><div class="hd-acts"><button type="button" class="x" data-a="close" aria-label="关闭">${svgI('close')}</button></div></div>`;
+    let x = `<div class="hd"><div class="por" style="--rc:${col};--rcg:${rgbToCss(d.col.map(v => v / 255), 0.35)}"><span class="ph" style="color:${tc(col)}">${svgI('hex')}</span></div><div><div class="nm">${escHtml(h.name)}<button type="button" class="rnb" data-a="mx:rnh" title="为此地改名" aria-label="为此地改名">改名</button></div><div class="ttl">${d.water ? htName(h.t, K) : escHtml(M.regions[h.reg].name) + ' · ' + htName(h.t, K)}</div></div><div class="hd-acts"><button type="button" class="x" data-a="close" aria-label="关闭" title="关闭">${svgI('close')}</button></div></div>`;
     x += '<dl>';
     if (F) x += `<dt>归属</dt><dd><span class="link" data-a="mx:f:${F.id}" style="color:${tc(rgbToCss(F.color.map(v => lerp(v, 1, 0.4))))}">${escHtml(F.name)}</span>${PeakLaw.school(F.kind)?' · '+PeakLaw.seatName(F,h):F.cap===h.i?' · '+(F.kind==='kingdom'?'王都':'驻地'):''}</dd>`;
     else if (!d.water) x += `<dt>归属</dt><dd style="color:var(--text-dim)">无主之地</dd>`;
@@ -34295,13 +34296,13 @@ Object.assign(UI.prototype, {
     x += '</dl>';
     const cs = M.chars.filter(c => c.alive && c.loc === h.i).sort((a, b) => b.realm - a.realm).slice(0, 12);
     if (cs.length) x += '<div class="deeds" style="max-height:200px">' + cs.map(c => `<div class="member" data-a="mx:c:${c.id}"><span>${escHtml(M.short(c))}<span style="color:var(--text-dim)"> · ${escHtml(c.fid && c.title ? c.title : this.facLine(M, c))}</span></span><span style="color:${tc(rgbToCss(REALM_COL[Math.min(c.realm, RMAX)]))}">${M.realmStr(c)}</span></div>`).join('') + '</div>';
-    if (seaK) x += `<div class="acts"><button type="button" data-a="mx:enter" class="primary">${svgI('enter')}渡海降临</button></div>`;
+    if (seaK) x += `<div class="acts"><button type="button" data-a="mx:enter" class="primary" title="降临：进入这片海的小世界">${svgI('enter')}渡海降临</button></div>`;
     if (!d.water) x += `<div class="acts"><button type="button" data-a="mx:enter" class="primary">${svgI('enter')}降临此地</button><button type="button" data-a="mx:hp:bless">${svgI('bless')}赐福</button><button type="button" data-a="mx:hp:vein">${svgI('vein')}灵脉</button><button type="button" data-a="mx:hp:bolt" class="danger">${svgI('bolt')}天雷</button></div>`;
     return x;
   },
   facHtml(F) {
     const M = this.g.macro, c = rgbToCss(F.color), cl = rgbToCss(F.color.map(v => lerp(v, 1, 0.45)));
-    let x = `<div class="hd"><div class="por banner" style="--rc:${c};--rcg:${rgbToCss(F.color, 0.35)}">${bannerSVG(F, 30)}</div><div><div class="nm" style="color:${tc(cl)}">${escHtml(F.name)}${F.alive ? `<button type="button" class="rnb" data-a="mx:rnf" title="为${F.kind === 'kingdom' ? '此国' : '此宗'}改名" aria-label="改名">改名</button>` : ''}</div><div class="ttl">${ALIGN_TAG[F.align]}${fkName(F, M.key)} · ${'★'.repeat(F.level)}</div></div><div class="hd-acts"><button type="button" class="x" data-a="close" aria-label="关闭">${svgI('close')}</button></div></div>`;
+    let x = `<div class="hd"><div class="por banner" style="--rc:${c};--rcg:${rgbToCss(F.color, 0.35)}">${bannerSVG(F, 30)}</div><div><div class="nm" style="color:${tc(cl)}">${escHtml(F.name)}${F.alive ? `<button type="button" class="rnb" data-a="mx:rnf" title="为${F.kind === 'kingdom' ? '此国' : '此宗'}改名" aria-label="改名">改名</button>` : ''}</div><div class="ttl">${ALIGN_TAG[F.align]}${fkName(F, M.key)} · ${'★'.repeat(F.level)}</div></div><div class="hd-acts"><button type="button" class="x" data-a="close" aria-label="关闭" title="关闭">${svgI('close')}</button></div></div>`;
     if (!F.alive) x += `<div class="dead">已于 ${M.year(F.ended || F.founded)} 年${escHtml(F.cause || '覆灭')}</div>`;
     const L = M.cById.get(F.leader), cap = F.cap >= 0 ? M.hexes[F.cap] : null;
     x += '<dl>';
@@ -34340,7 +34341,7 @@ Object.assign(UI.prototype, {
     x += '</dl>';
     const cs = M.charsOf(F).sort((a, b) => b.realm - a.realm || b.stage - a.stage).slice(0, 14);
     if (cs.length) x += '<div class="deeds" style="max-height:210px">' + cs.map(c2 => `<div class="member" data-a="mx:c:${c2.id}"><span>${escHtml(M.short(c2))}<span style="color:var(--text-dim)"> · ${escHtml(c2.title || '门人')}</span></span><span style="color:${tc(rgbToCss(REALM_COL[Math.min(c2.realm, RMAX)]))}">${M.realmStr(c2)}</span></div>`).join('') + '</div>';
-    if (F.alive && cap) x += `<div class="acts"><button type="button" data-a="mx:enterf" class="primary">${svgI('enter')}降临${F.kind === 'kingdom' ? '都城' : '山门'}</button><button type="button" data-a="mx:focusf">${svgI('follow')}前往</button><button type="button" data-a="mx:hp:bless">${svgI('bless')}赐福</button><button type="button" data-a="mx:hp:bolt" class="danger">${svgI('bolt')}天罚</button></div>`;
+    if (F.alive && cap) x += `<div class="acts"><button type="button" data-a="mx:enterf" class="primary" title="降临：进入其山门所在的小世界">${svgI('enter')}降临${F.kind === 'kingdom' ? '都城' : '山门'}</button><button type="button" data-a="mx:focusf" title="前往：把镜头移到其山门">${svgI('follow')}前往</button><button type="button" data-a="mx:hp:bless" title="赐福：护佑此方水土与门人">${svgI('bless')}赐福</button><button type="button" data-a="mx:hp:bolt" class="danger" title="天罚：降下天雷，此方门人死伤">${svgI('bolt')}天罚</button></div>`;
     return x;
   },
   charAvatar(c) {
@@ -34374,12 +34375,12 @@ Object.assign(UI.prototype, {
     if (F) bond += `<dt>宗门</dt><dd><span class="link" data-a="mx:f:${F.id}">${escHtml(F.name)}</span>${c.title ? ' · ' + escHtml(c.title) : ''}</dd>`;
     if (h && c.alive) bond += `<dt>所在</dt><dd><span class="link" data-a="mx:h:${h.i}">${escHtml(h.name)}</span></dd>`;
     bond += this.bondsHtml(c, M) + '</dl>';
-    const life = this.deedsHtml(c.deeds, x => M.year(x)) + `<div class="acts in"><button type="button" data-a="mx:bio:${c.id}">${svgI('chron')}读其列传</button></div>`;
+    const life = this.deedsHtml(c.deeds, x => M.year(x)) + `<div class="acts in"><button type="button" data-a="mx:bio:${c.id}" title="列传：翻阅此人一生">${svgI('chron')}读其列传</button></div>`;
     let acts = '';
-    if (!c.alive) acts = `<button type="button" data-a="mx:bio:${c.id}">${svgI('chron')}列传</button>`;
+    if (!c.alive) acts = `<button type="button" data-a="mx:bio:${c.id}" title="列传：翻阅此人一生">${svgI('chron')}列传</button>`;
     else {
       const asc = c.realm >= M.capOf(c) && c.stage === 3 && M.ascendTo(c);
-      acts = `<button type="button" data-a="mx:enterc" class="primary" title="降临其所在的小世界">${svgI('enter')}降临</button><button type="button" data-a="mx:bio:${c.id}">${svgI('chron')}列传</button><button type="button" data-a="mx:rnc" title="为这位修士改名">${svgI('pen')}改名</button><span class="sp"></span>${this.ib('mx:cp:enlighten', 'enlighten', '点化：提升悟性与修为')}${this.ib('mx:cp:bless', 'bless', '赐福：护佑其修行')}${asc ? this.ib('mx:cp:guide', 'guide', '接引：助其渡劫飞升') : ''}${this.ib('mx:cp:bolt', 'bolt', '天雷：降下天罚', 'danger')}`;
+      acts = `<button type="button" data-a="mx:enterc" class="primary" title="降临其所在的小世界">${svgI('enter')}降临</button><button type="button" data-a="mx:bio:${c.id}" title="列传：翻阅此人一生">${svgI('chron')}列传</button><button type="button" data-a="mx:rnc" title="改名：为这位修士另取姓名">${svgI('pen')}改名</button><span class="sp"></span>${this.ib('mx:cp:enlighten', 'enlighten', '点化：提升悟性与修为')}${this.ib('mx:cp:bless', 'bless', '赐福：护佑其修行')}${asc ? this.ib('mx:cp:guide', 'guide', '接引：助其渡劫飞升') : ''}${this.ib('mx:cp:bolt', 'bolt', '天雷：降下天罚', 'danger')}`;
     }
     return this.card({
       name: c.name, title: (c.nick ? '「' + c.nick + '」' : '') + t, rc, badges: this.bangBadges(c, 'mx:bang:'), line, pills, dead, fav: { on: FAVS.has(c.id), act: 'mx:fav' },
@@ -35591,11 +35592,11 @@ Object.assign(UI.prototype, {
       const fame = JH_FAME.find(f => net >= f[0])[1];
       if (ls !== undefined || src.shan || src.evil || src.jhN) x += `<div class="hero-jh">${svgI('coin')}<span>灵石 <b>${jhNum(ls || 0)}</b></span><span>名声 <b class="${net >= 8 ? 'good' : net <= -8 ? 'bad' : ''}">${fame}</b><small>善 ${src.shan || 0} · 恶 ${src.evil || 0}</small></span>${src.jhN ? `<span>悬赏 <b>${src.jhN}</b> 桩</span>` : ''}</div>`;
     }
-    if (busy && hereU && !c.trib) return x + `<p class="hint">化身就在眼前这片小世界里：大地图上的号令要回去才能下，但你可以亲自驱使他行走、斗法、闯秘境、收徒。</p><div class="acts in"><button type="button" data-a="hero:ctrl" class="primary">${svgI('avatar')}亲自操控</button><button type="button" data-a="hero:release" class="danger">${svgI('close')}解除化身</button></div>`;
-    if (busy) return x + `<p class="hint">化身${busy}，此时无法发号施令${c.inLocal ? '；回到大地图后即可' : '，静候片刻'}。</p><div class="acts in"><button type="button" data-a="hero:release" class="danger">${svgI('close')}解除化身</button></div>`;
+    if (busy && hereU && !c.trib) return x + `<p class="hint">化身就在眼前这片小世界里：大地图上的号令要回去才能下，但你可以亲自驱使他行走、斗法、闯秘境、收徒。</p><div class="acts in"><button type="button" data-a="hero:ctrl" class="primary" title="亲自操控：附其身，直接驱使此人行走斗法">${svgI('avatar')}亲自操控</button><button type="button" data-a="hero:release" class="danger" title="解除化身：放你回到天上，此人重归命数">${svgI('close')}解除化身</button></div>`;
+    if (busy) return x + `<p class="hint">化身${busy}，此时无法发号施令${c.inLocal ? '；回到大地图后即可' : '，静候片刻'}。</p><div class="acts in"><button type="button" data-a="hero:release" class="danger" title="解除化身：放你回到天上，此人重归命数">${svgI('close')}解除化身</button></div>`;
     const S = this.heroSub;
     if (S && S.id === c.id) return x + this.heroSubHtml(c, M, S.k);
-    const b = (act, ic, n, sm, cls, dis) => `<button type="button" class="hb${cls ? ' ' + cls : ''}" data-a="hero:${act}"${dis ? ' disabled' : ''}>${svgI(ic)}<span><b>${n}</b>${sm ? `<small>${sm}</small>` : ''}</span></button>`;
+    const b = (act, ic, n, sm, cls, dis) => `<button type="button" class="hb${cls ? ' ' + cls : ''}" data-a="hero:${act}" title="${escHtml(n + (sm ? '：' + sm : ''))}"${dis ? ' disabled' : ''}>${svgI(ic)}<span><b>${n}</b>${sm ? `<small>${sm}</small>` : ''}</span></button>`;
     const n = k => M.heroCands(k).length;
     const h = M.hexes[c.loc], F = c.fid ? M.fById.get(c.fid) : null, HF = h && h.owner ? M.fById.get(h.owner) : null;
     // 修行
@@ -35627,14 +35628,14 @@ Object.assign(UI.prototype, {
       x += b('found', 'flag', '开宗立派', c.realm >= rb.found ? '择灵地立派' : `需${Gu.turned(M,rb.found)}`, '', c.realm < rb.found);
     }
     x += '</div>';
-    return x + `<div class="acts in"><button type="button" data-a="hero:release" class="danger">${svgI('close')}解除化身</button></div>`;
+    return x + `<div class="acts in"><button type="button" data-a="hero:release" class="danger" title="解除化身：放你回到天上，此人重归命数">${svgI('close')}解除化身</button></div>`;
   },
   heroSubHtml(c, M, k) {
     const T = HERO_SUB[k] || ['', ''], G = M.G, list = M.heroCands(k);
-    let x = `<div class="hsub-hd"><button type="button" class="link" data-a="hero:back">‹ 返回</button><b>${T[0]}</b><small>${T[1]}</small></div>`;
+    let x = `<div class="hsub-hd"><button type="button" class="link" data-a="hero:back" title="返回命途">‹ 返回</button><b>${T[0]}</b><small>${T[1]}</small></div>`;
     if (!list.length) return x + '<div class="empty sm">眼下没有合适的对象。</div>';
     const row = (main, sub, btns, rc) => `<div class="hrow"${rc ? ` style="--rc:${rc}"` : ''}><span class="hn"><b>${main}</b><small>${sub}</small></span>${btns}</div>`;
-    const btn = (act, n, cls) => `<button type="button" class="${cls || ''}" data-a="hero:${act}">${n}</button>`;
+    const btn = (act, n, cls) => `<button type="button" class="${cls || ''}" data-a="hero:${act}" title="${n}">${n}</button>`;
     if (k === 'seek') return x + list.map(t => row(escHtml(M.trDesc(t)), `${escHtml(M.hexes[t.hex].name)} · 距 ${hexDist(G, t.hex, c.loc)} 格`, btn('seek:' + t.id, '前往'))).join('');
     if (k === 'portal') return x + list.map(p => row(escHtml(p.name), `距 ${hexDist(G, p.hex, c.loc)} 格 · ${p.inside.filter(o => o.alive).length} 人在内 · 余 ${Math.max(1, Math.ceil((p.until - M.tick) / TPY))} 年关闭`, btn('portal:' + p.id, '入内'))).join('');
     const myP = Math.max(1e-6, M.cpow(c));
@@ -35698,7 +35699,7 @@ Object.assign(UI.prototype, {
         <h4 class="gh">薪火相传<small>${heirs.length ? '附身其子嗣、弟子或故交，替其走完未竟之路' : '身后无人可继'}</small></h4>
         <div class="heirs">${rows || '<div class="empty sm">此人生前没有留下子嗣、弟子或故交。</div>'}</div>
       </div>
-      <footer class="pg-ft"><span class="status">也可在任一人物卡上点「化身」另择他人</span><button type="button" class="btn" data-h="end">回归天道</button></footer></div>`, 'pg-herod');
+      <footer class="pg-ft"><span class="status">也可在任一人物卡上点「化身」另择他人</span><button type="button" class="btn" data-h="end" title="回归天道：结束这段化身的命途">回归天道</button></footer></div>`, 'pg-herod');
     const done = () => { this.closePages(); if (prev) g.setSpeed(prev); };
     const pick = v => {
       if (v === 'soul') { done(); this.note('静候化身转世重来'); return; }
