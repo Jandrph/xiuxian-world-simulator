@@ -35169,6 +35169,7 @@ Object.assign(UI.prototype, {
       <section class="mgrp"><h3>手札与设置</h3><div class="grid">
         <button type="button" data-m="guide">${svgI('book')}天道手札<small>境界、诸界、神通</small></button>
         <button type="button" data-m="ach">${svgI('trophy')}天道成就<small>已达成 ${ACHS.filter(a => (g.settings.ach || {})[a.id]).length} / ${ACHS.length}</small></button>
+        <button type="button" data-m="challenge">${svgI('dice')}种子挑战<small>给定种子与百年目标，破局上榜</small></button>
         <button type="button" data-m="settings">${svgI('gear')}设置<small>${this.g.settings.sound?'画质、配乐、音效':'声音已关 · 点此开启'}</small></button>
         <button type="button" data-m="photo">${svgI('photo')}摄影模式<small>隐藏界面，按 ~ 返回</small></button>
       </div></section>
@@ -35185,6 +35186,7 @@ Object.assign(UI.prototype, {
       case 'save': this.closeModal(); this.showLoad(true); break;
       case 'load': this.closeModal(); this.showLoad(false); break;
       case 'new': this.closeModal(); this.showCreate(); break;
+      case 'challenge': this.closeModal(); this.showChallenge(); break;
       case 'guide': this.closeModal(); this.showGuide(0); break;
       case 'settings': this.closeModal(); this.showSettings(); break;
       case 'photo': this.closeModal(); this.photo(true); break;
@@ -57981,6 +57983,85 @@ ACHS.push(
   { id: 'huntpet', g: '宗门', n: '以核饲宠', d: '以妖核喂养灵宠，灵兽血脉精进', ic: 'paw', ck: C => C.keys().some(k => (C.realms[k].macro.huntPetN || 0) > 0) },
   { id: 'huntsale', g: '宗门', n: '妖材易石', d: '皮毛骨血售与坊市，换得灵石', ic: 'coin', ck: C => C.keys().some(k => (C.realms[k].macro.huntSaleN || 0) > 0) }
 );
+
+// ---- 48f_seedchallenge.js ----
+// ===== 种子挑战：给定天地种子与百年目标，破局记入本地榜并留复现码 =====
+const SeedCh = {
+  KEY: 'xx_seedch_board',
+  GOALS: [
+    { id: 'huashen', n: '化神出世', d: '百年之内，人界有人修至化神', span: 100, ok: M => M.chars.some(c => c.alive && c.race === 0 && c.realm >= 5) },
+    { id: 'unify', n: '一统人界', d: '百年之内，一宗占下人界六成陆地', span: 100, ok: M => { let land = 0; const cnt = new Map(); for (const h of M.hexes) { if (HTD[h.t].water) continue; land++; if (h.owner) cnt.set(h.owner, (cnt.get(h.owner) || 0) + 1); } for (const n of cnt.values()) if (n >= land * 0.6) return true; return false; } },
+    { id: 'ascend', n: '飞升第一人', d: '百年之内，有人渡劫飞升', span: 100, ok: M => M.chars.some(c => c.asc) },
+  ],
+  board() { try { return JSON.parse(localStorage.getItem(SeedCh.KEY) || '[]'); } catch (e) { return []; } },
+  save(rows) { try { localStorage.setItem(SeedCh.KEY, JSON.stringify(rows)); } catch (e) {} },
+  code(seed, gid) { return 'XX-' + (seed >>> 0).toString(36).toUpperCase() + '-' + String(gid).toUpperCase(); },
+  roll() { return { seed: (Math.random() * 0xFFFFFFFF) >>> 0, gid: SeedCh.GOALS[(Math.random() * SeedCh.GOALS.length) | 0].id }; },
+  record(row) { const a = SeedCh.board(); a.push(row); a.sort((x, y) => (x.years - y.years) || ((y.at || 0) - (x.at || 0))); SeedCh.save(a.slice(0, 10)); return a.slice(0, 10); },
+  step(M) {
+    if (M.kind !== 'human' || !M.cosmos || !M.cosmos.flags) return;
+    const ch = M.cosmos.flags.challenge; if (!ch || ch.done || ch.fail) return;
+    const goal = SeedCh.GOALS.find(x => x.id === ch.id); if (!goal) return;
+    const yrs = Math.max(0, (M.tick - (ch.t0 || 0)) / TPY), at = (M.hexes.find(h => h.owner) || M.hexes[0] || {}).i;
+    if (goal.ok(M)) {
+      ch.done = 1; ch.y = Math.round(yrs * 10) / 10;
+      SeedCh.record({ seed: ch.seed, gid: goal.id, years: ch.y, at: Date.now(), code: SeedCh.code(ch.seed, goal.id) });
+      if (M.log) M.log(`种子挑战「${goal.n}」达成！种子 ${ch.seed}，历时 ${ch.y} 年`, 3, at);
+    } else if (yrs > ch.span) {
+      ch.fail = 1;
+      if (M.log) M.log(`种子挑战「${goal.n}」百年期满，种子 ${ch.seed} 未能破局`, 2, at);
+    }
+  },
+};
+const _newWorldSeedCh = Game.prototype.newWorld;
+Game.prototype.newWorld = async function (o, opts) {
+  const C = await _newWorldSeedCh.call(this, o, opts);
+  try {
+    const p = SeedCh.pending;
+    if (p && C && (C.seed >>> 0) === (p.seed >>> 0)) {
+      SeedCh.pending = null;
+      const goal = SeedCh.GOALS.find(x => x.id === p.gid) || SeedCh.GOALS[0];
+      C.flags = C.flags || {};
+      C.flags.challenge = { id: goal.id, seed: C.seed >>> 0, t0: C.tick || 0, span: goal.span, done: 0, fail: 0 };
+      const M = C.macro && C.macro('human');
+      if (M && M.log) M.log(`种子挑战「${goal.n}」开局：种子 ${C.seed >>> 0}，百年为期`, 2, (M.hexes[0] || {}).i);
+    }
+  } catch (e) { /* 挑战登记失败不影响开局 */ }
+  return C;
+};
+const _yrSeedCh = Macro.prototype.yearly;
+Macro.prototype.yearly = function () { _yrSeedCh.call(this); try { SeedCh.step(this); } catch (e) {} };
+
+Object.assign(UI.prototype, {
+  showChallenge() {
+    const g = this.g, C = g.cosmos, ch = C && C.flags && C.flags.challenge;
+    const cur = this.chPick || (this.chPick = SeedCh.roll());
+    const goal = SeedCh.GOALS.find(x => x.id === cur.gid) || SeedCh.GOALS[0];
+    const rows = SeedCh.board();
+    const board = rows.length ? rows.map((r, i) => `<div class="row"><span class="n">${i + 1}</span><div class="main"><div class="nm">${escHtml((SeedCh.GOALS.find(x => x.id === r.gid) || {}).n || r.gid)} · 种子 ${r.seed}</div><div class="sub">用时 ${r.years} 年 · 复现码 ${escHtml(r.code)}</div></div></div>`).join('') : '<div class="empty">尚无记录。给定种子，百年为期，破局即可上榜。</div>';
+    const cur2 = ch ? (ch.done ? `当前这一局已达成：${ch.y} 年` : ch.fail ? '当前这一局未成：百年已过' : `当前这一局进行中：${(SeedCh.GOALS.find(x => x.id === ch.id) || {}).n || ch.id} · ${Math.max(0, Math.floor((C.tick - (ch.t0 || 0)) / TPY))} / ${ch.span} 年`) : '当前没有进行中的挑战';
+    this.openPage(`<div class="pg seedch">${this.pageHead('种子挑战', '给定天地种子与百年目标，破局即上榜。')}
+      <div class="pg-body">
+        <h3 class="sec">本局</h3><p class="gp">${escHtml(cur2)}</p>
+        <h3 class="sec">抽一题</h3>
+        <p class="gp">种子 <b>${cur.seed}</b> · 目标 <b>${escHtml(goal.n)}</b>（${escHtml(goal.d)}）</p>
+        <p class="gp">复现码 <b>${escHtml(SeedCh.code(cur.seed, goal.id))}</b>　把这个种子填进「开天辟地」的天地种子，便是同一方天地。</p>
+        <div class="row2"><button type="button" class="btn" id="chRoll">换一题</button><button type="button" class="btn primary" id="chGo">以此种子开天辟地</button></div>
+        <h3 class="sec">本地榜</h3>
+        <div class="plist">${board}</div>
+      </div></div>`, 'pg-seedch');
+    const p = this.el.page;
+    p.querySelector('#chRoll').onclick = () => { this.chPick = SeedCh.roll(); this.showChallenge(); };
+    p.querySelector('#chGo').onclick = () => {
+      SeedCh.pending = { seed: cur.seed, gid: goal.id };
+      const st = this.cst || (this.cst = { name: WORLD_NAMES[(Math.random() * WORLD_NAMES.length) | 0], seed: 0, size: g.mobile ? 1 : 2, local: g.mobile ? 160 : 192, shape: 'continent', qi: 2, pop: 1, fac: 1, start: 'full', realms: { spirit: true, immortal: true, demon: true } });
+      st.seed = cur.seed;
+      this.showCreate();
+      const se = document.getElementById('cfSeed'); if (se) se.value = cur.seed;
+      this.note(`种子挑战「${goal.n}」：种子 ${cur.seed}，点「开辟此界」开始`);
+    };
+  },
+});
 
 const game = new Game();
 if (typeof window !== 'undefined') window.__XG = game;                 // 调试/验证钩子
