@@ -32346,6 +32346,7 @@ const Soundscape={
  silence(fx){
    clearInterval(fx.timer);fx.timer=0;
    if(fx.out)fx.out.gain.value=0;
+   if(fx.cust&&!fx.cust.paused)try{fx.cust.pause()}catch(e){}
    if(fx.ctx?.state==='running')try{fx.ctx.suspend().catch(()=>{})}catch{}
  },
  unlock(fx){
@@ -32377,7 +32378,10 @@ const Soundscape={
  tick(fx){
    if(!fx.on||!fx.ctx||fx.ctx.state!=='running'||fx.stopped||document.hidden||!fx.game.settings.musicVol)return;
    try{
-     const c=fx.ctx,id=this.choose(fx.game);
+     const c=fx.ctx,mc=MusicCustom.match(fx.game);
+     if(mc){this.custom(fx,mc);return}
+     this.stopCustom(fx);
+     const id=this.choose(fx.game);
      if(!fx.player){
        fx.player=new ShanScore.Player(c,fx.out);
        fx.player.bus.gain.value=fx.game.settings.musicVol*.0063;
@@ -32408,7 +32412,7 @@ const Soundscape={
  label(fx){
    const g=fx.game;if(!g)return;
    const s=g.settings;
-   const name=ShanScore.tunes[this.choose(g)].name;
+   const mcn=MusicCustom.match(g), name=mcn?mcn.name:ShanScore.tunes[this.choose(g)].name;
    const el=document.getElementById('musicName');
    if(el)el.textContent=!s.sound?'声音已关闭':fx.unsupported?'声音暂不可用':!s.musicVol?'配乐已静音':fx.ctx?.state!=='running'?'点按画面启音':'《'+name+'》';
    const button=document.getElementById('musicAuto');
@@ -33933,6 +33937,7 @@ class UI {
       <div class="f" role="group" aria-label="界面风格">界面风格<small class="fx">宣纸用暖黄书页与朱砂印。墨夜调暗卷宗和详情页，适合夜间阅读。</small>${seg('theme', [['宣纸', 'paper'], ['墨夜', 'ink']])}</div>
       <div class="f" role="group" aria-label="界面大小">界面大小<small class="fx">调整局内工具栏与人物卡，地图视野保持不变。</small>${seg('hudSize',[['小巧','small'],['紧凑','trim'],['标准','full']])}</div>
       ${Soundscape.panel(s)}
+      ${MusicCustom.panel()}
       <div class="f" role="group" aria-label="六书词典">六书词典<small class="fx">从六部仙侠小说取的名字、地名、宗门、功法、法宝、丹药与妖兽混进生成器的比例；「关」只用原本词库</small>${seg('lexmix',[['关','0'],['淡','0.5'],['标准','1'],['浓','1.5']])}</div>
       <div class="f" role="group" aria-label="开局倍速">开局倍速<small class="fx">进入世界时生效。局内可随时切换，轻点暂停键可恢复原速。</small>${seg('startRate',[['0.1×','0.1'],['0.5×','0.5'],['1×','1']])}</div>
       <div class="f" role="group" aria-label="画质">画质<small class="fx">流畅档减轻远景负担，保留近景招式与光照</small>${seg('quality', [['流畅', 'low'], ['均衡', 'mid'], ['精美', 'high']])}</div>
@@ -33965,7 +33970,7 @@ class UI {
       s[k] = v === 'true' ? true : v === 'false' ? false : v; g.applySettings();
     }));
     md.querySelector('[data-m=done]').onclick = () => this.closeModal();
-    Soundscape.connect(md,g);
+    Soundscape.connect(md,g); MusicCustom.connect(md,g);
     md.querySelector('#sceneRetry').onclick=()=>SceneMode.change(g,'auto');
     md.querySelector('[data-m=exitSet]').onclick = () => this.closeModal();
   }
@@ -58099,6 +58104,104 @@ Object.assign(UI.prototype, {
       this.note(`种子挑战「${goal.n}」：种子 ${cur.seed}，点「开辟此界」开始`);
     };
   },
+});
+
+// ---- 48g_music_custom.js ----
+// ===== 自定义配乐：把本地音频放进配乐池，按场景与界域决定何时播放 =====
+const MusicCustom = {
+  KEY: 'xx_music_custom', blobs: new Map(),
+  SCENES: [['any', '任意场景'], ['title', '标题页'], ['play', '游玩中'], ['court', '仙门演武 / 观战'], ['judging', '观心']],
+  REALMS: [['any', '任意界域'], ['human', '人界'], ['spirit', '灵界'], ['immortal', '仙界'], ['demon', '魔界'], ['gu', '蛊道世界']],
+  list() { try { const a = JSON.parse(localStorage.getItem(this.KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+  save(a) { try { localStorage.setItem(this.KEY, JSON.stringify(a)); } catch (e) { /* 无存储 */ } },
+  sceneOf(g) {
+    if (g.court || g.renderer?.watch || g.quest?.running) return 'court';
+    if (g.judging) return 'judging';
+    if (g.mode !== 'play') return 'title';
+    return 'play';
+  },
+  match(g) {
+    const a = this.list(); if (!a.length) return null;
+    const sc = this.sceneOf(g), rk = g.realm ? rkKind(g.realm) : 'human';
+    for (const t of a) if ((!t.scene || t.scene === 'any' || t.scene === sc) && (!t.realm || t.realm === 'any' || t.realm === rk)) return t;
+    return null;
+  },
+  sceneLabel(k) { const f = this.SCENES.find(x => x[0] === k); return f ? f[1] : '任意场景'; },
+  realmLabel(k) { const f = this.REALMS.find(x => x[0] === k); return f ? f[1] : '任意界域'; },
+  uid() { return 'mc' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); },
+  urlOf(t) {
+    if (!t.blob) return t.url || '';
+    const b = this.blobs.get(t.id); if (!b) return '';
+    if (!t._u) { try { t._u = URL.createObjectURL(b); } catch (e) { return ''; } }
+    return t._u;
+  },
+  add(o) {
+    o = o || {};
+    const t = { id: o.id || this.uid(), name: String(o.name || '未命名'), scene: o.scene || 'any', realm: o.realm || 'any', url: o.url || '', blob: 0 };
+    if (o.blob) { t.blob = 1; this.blobs.set(t.id, o.blob); this.putBlob(t.id, o.blob); }
+    if (!t.url && !t.blob) throw new Error('自定义配乐需要 url 或 blob');
+    const a = this.list(); a.push(t); this.save(a);
+    return t;
+  },
+  remove(id) { this.save(this.list().filter(t => t.id !== id)); this.blobs.delete(id); this.delBlob(id); },
+  putBlob(id, blob) { try { const q = indexedDB.open('xianxia', 1); q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains('kv')) q.result.createObjectStore('kv'); }; q.onsuccess = () => { try { q.result.transaction('kv', 'readwrite').objectStore('kv').put(blob, 'music:' + id); } catch (e) {} }; } catch (e) {} },
+  delBlob(id) { try { const q = indexedDB.open('xianxia', 1); q.onsuccess = () => { try { q.result.transaction('kv', 'readwrite').objectStore('kv').delete('music:' + id); } catch (e) {} }; } catch (e) {} },
+  restore() {
+    try {
+      const ids = this.list().filter(t => t.blob).map(t => t.id); if (!ids.length) return;
+      const q = indexedDB.open('xianxia', 1);
+      q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains('kv')) q.result.createObjectStore('kv'); };
+      q.onsuccess = () => { try { const st = q.result.transaction('kv', 'readonly').objectStore('kv'); for (const id of ids) { const r = st.get('music:' + id); r.onsuccess = () => { if (r.result) this.blobs.set(id, r.result); }; } } catch (e) {} };
+    } catch (e) {}
+  },
+  panel() {
+    const a = this.list();
+    const rows = a.length ? a.map(t => `<div class="song-row notes"><span style="flex:1">♪ ${escHtml(t.name)}<small> · ${escHtml(this.sceneLabel(t.scene))} / ${escHtml(this.realmLabel(t.realm))}</small></span><button type="button" data-mcdel="${escHtml(t.id)}" aria-label="删除自定义配乐">×</button></div>`).join('') : '<div class="song-row notes"><span style="flex:1;opacity:.7">还没有自定义歌曲</span></div>';
+    return `<section class="ink-music" aria-label="自定义配乐">
+      <div class="song-row"><b>自定义配乐</b><span style="font-size:12px;opacity:.7">本地音频只存在本机；条件命中时顶掉随境曲</span></div>
+      ${rows}
+      <div class="song-row notes">
+        <select id="mcScene" aria-label="什么时候播放（场景）" style="max-width:46%">${this.SCENES.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
+        <select id="mcRealm" aria-label="什么时候播放（界域）" style="max-width:46%">${this.REALMS.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
+      </div>
+      <div class="song-row notes"><input type="file" id="mcFile" accept="audio/*" aria-label="添加本地歌曲"></div>
+      <p style="font-size:12px;opacity:.7">也可以在控制台加外链：<code>__XGMusic.add({name:'曲名', url:'https://…mp3', scene:'play', realm:'human'})</code></p>
+    </section>`;
+  },
+  connect(md, g) {
+    const rebind = () => { const sec = md.querySelector('section[aria-label="自定义配乐"]'); if (sec) { sec.outerHTML = this.panel(); this.connect(md, g); } };
+    const f = md.querySelector('#mcFile');
+    if (f) f.onchange = () => {
+      const file = f.files && f.files[0]; if (!file) return;
+      const sc = (md.querySelector('#mcScene') || {}).value || 'any', rk = (md.querySelector('#mcRealm') || {}).value || 'any';
+      const t = this.add({ name: file.name.replace(/\.[a-z0-9]+$/i, ''), blob: file, scene: sc, realm: rk });
+      if (g.ui && g.ui.note) g.ui.note(`已加入自定义配乐《${t.name}》：${this.sceneLabel(sc)} / ${this.realmLabel(rk)}`);
+      rebind();
+    };
+    md.querySelectorAll('[data-mcdel]').forEach(b => b.onclick = () => { this.remove(b.dataset.mcdel); rebind(); });
+  },
+};
+MusicCustom.restore();
+window.__XGMusic = {
+  add: o => MusicCustom.add(o),
+  list: () => MusicCustom.list(),
+  remove: id => MusicCustom.remove(id),
+  clear: () => { MusicCustom.save([]); },
+};
+Object.assign(Soundscape, {
+  custom(fx, t) {
+    const g = fx.game, s = g.settings;
+    if (!fx.cust) fx.cust = new Audio();
+    const el = fx.cust, vol = Math.max(0, Math.min(1, (s.musicVol || 0) / 100)) * .85;
+    if (fx.player) { try { fx.player.bus.gain.setTargetAtTime(0, fx.ctx.currentTime, .25); } catch (e) {} fx.player = null; }
+    if (fx.custId !== t.id) {
+      const u = MusicCustom.urlOf(t); if (!u) return;
+      fx.custId = t.id; el.src = u; el.loop = true; el.volume = vol;
+      const pr = el.play(); if (pr && pr.catch) pr.catch(() => {});
+      this.label(fx);
+    } else { el.volume = vol; if (el.paused) { const pr = el.play(); if (pr && pr.catch) pr.catch(() => {}); } }
+  },
+  stopCustom(fx) { if (fx.cust && !fx.cust.paused) { try { fx.cust.pause(); } catch (e) {} } fx.custId = null; },
 });
 
 const game = new Game();
