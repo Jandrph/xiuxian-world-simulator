@@ -26676,7 +26676,7 @@ class Macro {
   cpow(c) {
     const G = giftOf(c), Z = zlMul(c);
     let p = 10 * PW(c.realm) * (1 + 0.22 * c.stage) * treaMul(c) * techMul(c) * Math.sqrt(G.pow * Z.atk * G.hp * Z.hp * (c.race === 1 ? 1 : treaHp(c))) * traitPow(c);
-    if (c.pet && c.path === 4) p += petPow(c.pet) * 0.45;
+    if (c.pet && c.path === 4) p += Math.min(petPow(c.pet) * 0.45, p);
     if(this.gu&&c.fid)p*=Gu.factor(this.gu.houses[c.fid]);
     return p;
   }
@@ -46978,7 +46978,8 @@ Object.assign(Macro.prototype, {
       if (!c.alive || c.inLocal || c.race !== 0 || !c.pet) continue;
       const p = c.pet, nm = p.n || SPECIES[p.sp].name;
       c.cult = Math.min(1, c.cult + 0.02);
-      if (p.realm < 9 && r.chance(0.05)) {
+      if (p.realm > c.realm + 1) p.realm = Math.max(1, c.realm + 1);
+      if (p.realm < Math.min(9, c.realm + 1) && r.chance(0.05)) {
         p.realm++;
         this.deed(c, '灵兽' + nm + '进阶');
         this.petN = (this.petN || 0) + 1;
@@ -58002,7 +58003,7 @@ Object.assign(Macro.prototype, {
           this.log(`${this.dn(c)}取三枚妖核投入炉中，把「${c.trea.name}」重炼一番，晋为${TREA_GRADE[c.trea.grade]}`, 2, c.loc, c, c.fid);
         }
       }
-      const pets = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.pet && c.pet.realm < 9);
+      const pets = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.pet && c.pet.realm < Math.min(9, c.realm + 1));
       if (m.core >= 1 && pets.length) {
         const c = r.pick(pets), p = c.pet, pn = p.n || SPECIES[p.sp].name; m.core--; p.realm++;
         this.huntPetN = (this.huntPetN || 0) + 1;
