@@ -37313,8 +37313,10 @@ const GAME_HERO = {
     C.setHero(k, c);
     const M = C.macro(k);
     M.log(`冥冥之中，天道意志降于${M.dn(c)}之身`, 1, c.loc, c, c.fid);
-    this.ui.note(`已化身为${M.dn(c)}：人物卡「命途」页可替其抉择`);
-    this.ui.inspTab = 'hero'; this.ui.heroSub = null; this.ui.tInsp = 0; this.ui.renderLadder();
+    this.ui.inspTab = 'hero'; this.ui.heroSub = null; this.ui.tInsp = 0;
+    this.ui.select('char', c, true); this.ui.inspTab = 'hero'; this.ui.renderInsp();
+    this.ui.note(`已化身为${M.dn(c)}：人物卡已切到「命途」页——闭关、游历、斗法、收徒、开宗都在那里；左下角的化身卡随时点回来`);
+    this.ui.renderLadder();
     this.ach('hero');
   },
   unpossess(silent) {
