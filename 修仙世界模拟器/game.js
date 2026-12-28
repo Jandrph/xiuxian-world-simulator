@@ -33183,7 +33183,7 @@ function tc(c) {
 // ---- 60_ui.js ----
 // ===== 界面 =====
 const POWERS = [
-  { id: 'inspect', cat: -1, ic: 'inspect', name: '查看', hint: '点选生灵、宗门或村落查看详情；拖动平移，滚轮或双指缩放，右键或双指旋转' },
+  { id: 'inspect', cat: -1, ic: 'inspect', name: '查看', hint: '点选生灵、宗门或村落查看详情；拖动平移，滚轮或双指缩放，中键或右键拖动旋转视角（Shift + 左键亦可）' },
   { id: 'raise', cat: 0, ic: 'raise', name: '隆起', brush: true, r: 3, hint: '按住拖动抬升地势，可填海造陆、堆山成岳' },
   { id: 'lower', cat: 0, ic: 'lower', name: '沉降', brush: true, r: 3, hint: '按住拖动压低地势，可开江辟海' },
   { id: 'forest', cat: 0, ic: 'forest', name: '植林', brush: true, r: 4, hint: '按住拖动，催生草木' },
@@ -33996,7 +33996,7 @@ function memHint(F, M) {
 // ---- 61_ui_macro.js ----
 // ===== 大地图界面：神通、面板、格子 / 势力 / 名修详情、地图标签、降临过场 =====
 const MACRO_POWERS = [
-  { id: 'inspect', cat: -1, ic: 'inspect', name: '查看', hint: '点选一格，查看地貌、势力与名修；双击一格降临其中的小世界。拖动平移，滚轮缩放，右键旋转' },
+  { id: 'inspect', cat: -1, ic: 'inspect', name: '查看', hint: '点选一格，查看地貌、势力与名修；双击一格降临其中的小世界。拖动平移，滚轮缩放，中键或右键拖动旋转视角' },
   { id: 't_plain', cat: 0, ic: 'plain', name: '平原', paint: true, hint: '点击或拖过诸格，化为平原：地势平坦，宜耕宜居，城镇易兴' },
   { id: 't_forest', cat: 0, ic: 'forest', name: '森林', paint: true, hint: '点击或拖过诸格，化为森林：草木繁茂，灵气稍盛，妖兽出没' },
   { id: 't_hill', cat: 0, ic: 'hill', name: '丘陵', paint: true, hint: '点击或拖过诸格，化为丘陵' },
@@ -34941,7 +34941,7 @@ Object.assign(UI.prototype, {
       h = `<div class="keys">
         <kbd>拖动</kbd><span>「查看」时平移视角；小世界中神通为刷子时直接施放</span>
         <kbd>滚轮 / 双指</kbd><span>缩放；双指扭转可旋转</span>
-        <kbd>右键拖动</kbd><span>旋转、俯仰视角（Shift + 左键亦可）</span>
+        <kbd>中键 / 右键拖动</kbd><span>旋转、俯仰视角（Shift + 左键亦可）</span>
         <kbd>双击</kbd><span>大地图上双击一格，降临其中</span>
         <kbd>拖过诸格</kbd><span>大地图上选「地形」或「迁民」后，按住拖动可连片施放</span>
         <kbd>B / 退格</kbd><span>自小世界返回大地图</span>
@@ -37102,6 +37102,7 @@ class Input {
     c.addEventListener('pointerleave', () => { if (!this.ptrs.size) this.hoverXY = null; });
     c.addEventListener('wheel', e => { this.g.renderer.dirUserT = this.g.renderer.time; this.wheel(e); }, { passive: false });
     c.addEventListener('contextmenu', e => e.preventDefault());
+    c.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     window.addEventListener('keydown', e => this.key(e, true));
     window.addEventListener('keyup', e => this.key(e, false));
     window.addEventListener('blur', () => this.keys.clear());
@@ -37122,8 +37123,7 @@ class Input {
       const g=this.g,r=g.renderer,hit=r.pickGround(p.x,p.y);
       p.landing={map:g.macro,hi:hit?g.hexAt(hit.x,hit.z):-1,w:innerWidth,h:innerHeight}
     }
-    if (e.button === 2 || (e.button === 0 && (e.shiftKey || e.altKey) && e.pointerType === 'mouse')) this.mode = 'rotate';
-    else if (e.button === 1) this.mode = 'pan';
+    if (e.button === 2 || e.button === 1 || (e.button === 0 && (e.shiftKey || e.altKey) && e.pointerType === 'mouse')) { this.mode = 'rotate'; if (e.button === 1) e.preventDefault(); }
     else if (t.brush || (t.paint && this.g.view === 'macro')) { this.mode = 'paint'; this.hoverXY = [p.x, p.y]; this.paint(p.x, p.y, true); }
     else this.mode = 'press';
     if (this.mode === 'pan' || this.mode === 'press') this.c.style.cursor = '';
