@@ -20789,6 +20789,34 @@ Object.assign(Sim.prototype, {
     this.toyBox().fateOn = true;
     return 'feud';
   },
+  // ---------- 结仇：不死不休 ----------
+  sowFeud(a, b) {
+    if (!a || !b || a === b || !a.alive || !b.alive || a.inRealm || b.inRealm) return 'bad';
+    const sa = a.sect && a.sect.alive ? a.sect : null, sb = b.sect && b.sect.alive ? b.sect : null;
+    const res = this.sowDiscord(a, b);
+    if (res === 'bad') return res;
+    const M = this.macro, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    if (sa && sb && sa !== sb) {
+      this.addFeud(sa, sb);
+      if (M && sa.fid && sb.fid && sa.fid !== sb.fid) {
+        const A = M.fById.get(sa.fid), B = M.fById.get(sb.fid);
+        if (A && B && A.alive && B.alive && M.feudWar) M.feudWar(A, B);
+      }
+      this.log(`不死不休：${sa.name}与${sb.name}结下血仇，举宗相攻，不许议和`, 3, mx, mz);
+      for (const u of this.units) {
+        if (!u.alive || u.hidden || u.realm < 1 || (u.sect !== sa && u.sect !== sb) || u.state === ST.FIGHT || u.state === ST.TRIB || u.state === ST.ASCEND) continue;
+        const foe = this.nearest(u, 40, o => o.alive && o.sect && o.sect !== u.sect && (o.sect === sa || o.sect === sb) && !o.hidden);
+        if (foe) this.engage(u, foe);
+      }
+      if (!this.siege) { const pw = s => [...s.members].reduce((t, u) => t + (u.alive ? u.power : 0), 0); const [att, def] = pw(sa) >= pw(sb) ? [sa, sb] : [sb, sa]; this.siegeStart(att, def, '为血仇'); }
+    } else {
+      for (const [u, t] of [[a, b], [b, a]]) { u.foe = t.id; if (u.state !== ST.TRIB && u.state !== ST.ASCEND) { u.state = ST.FIGHT; u.target = t; u.stT = 240; u.arr = false; u.stuck = 0; u._hitTk = this.tick; } }
+      this.log(`不死不休：${this.dn(a)}与${this.dn(b)}结下死仇，见面即分生死`, a.realm >= 3 || b.realm >= 3 ? 3 : 2, mx, mz, a);
+      this.deed(a, `与${this.short(b)}结下死仇`); this.deed(b, `与${this.short(a)}结下死仇`);
+    }
+    this.toyBox().fateOn = true;
+    return 'feud';
+  },
   // 道侣相随、宿仇相寻（在 decide 里先问一句）
   fateDecide(u) {
     const r = this.rng;
@@ -33428,6 +33456,7 @@ const POWERS = [
   { id: 'trib', cat: 4, ic: 'trib', name: '降劫', target: true, hint: '点一个修士：天道强降天劫。渡过便破境（境界到顶则飞升，无界可升便是天罚）；火候未到时硬渡，凶多吉少' },
   { id: 'mate', cat: 4, ic: 'mate', name: '红线', target: true, hint: '先点一人，再点另一人：结为道侣（凡人结为夫妻）。此后形影相随，一方遇袭另一方必来相救，一方身死另一方誓报血仇' },
   { id: 'discord', cat: 4, ic: 'discord', name: '挑拨', target: true, hint: '先点一人，再点另一人：二人分属两个宗门时，两宗就此开战（大地图上的势力也随之宣战）；否则二人反目成仇，当场动手' },
+  { id: 'feud', cat: 4, ic: 'discord', name: '结仇', target: true, hint: '先点一人，再点另一人：二人分属两个宗门时，两宗结下不死不休的血仇——不许议和，举宗相攻，大地图上的势力也一并死战，交情极深的宗门会仗义助战；否则二人结下死仇，见面即拼命' },
   { id: 'tsunami', cat: 4, ic: 'wave', name: '海啸', hint: '点击海边：外海卷起滔天巨浪扑上岸来，低处的人畜房舍首当其冲，火势也一并扑灭（离海太远掀不起来）' },
   { id: 'volcano', cat: 4, ic: 'volcano', name: '火山', hint: '点击一片空地，平地隆起一座火山：此后十余年不时喷发，火弹四溅、岩浆横流（至多三座）' },
   { id: 'xiong', cat: 4, ic: 'xiong', name: '凶兽', hint: '点击荒野唤醒一头上古凶兽：体大如山、所过之处生灵涂炭，四方修士会合力围猎，斩杀者得其内丹遗宝' },
@@ -35113,7 +35142,7 @@ Object.assign(UI.prototype, {
           <div class="pli"><span class="pic">${svgI('trib')}</span><div><b>降劫</b><span>给指定修士强降天劫：火候未到硬渡更险；已在境界顶峰者，劫过便是飞升（或受天罚）</span></div></div>
           <div class="pli"><span class="pic">${svgI('mate')}</span><div><b>红线</b><span>先点一人、再点一人，结为道侣：一方遇袭另一方赶来相救，一方身死另一方寻仇；凡人则同住一处</span></div></div>
           <div class="pli"><span class="pic">${svgI('discord')}</span><div><b>挑拨</b><span>先点一人、再点一人：分属两宗则两宗就此开战（大地图上的势力也随之宣战）；否则二人反目成仇。大地图上也能点两个势力的地盘挑起战事</span></div></div>
-          <div class="pli"><span class="pic">${svgI('discord')}</span><div><b>结仇</b><span>大地图上先点一个势力的地盘、再点另一个：两家结下不死不休的血仇——不许议和，举宗倾巢而出，各遣数路大军，隔着几格也要长途远征，直到一方灭门。亲密度极高（≥70）的宗门会仗义助战，与两家都交好的则闭门观望</span></div></div>
+          <div class="pli"><span class="pic">${svgI('discord')}</span><div><b>结仇</b><span>小世界里先点一人、再点另一人：分属两宗则两宗结下不死不休的血仇（大地图上势力一并死战）；大地图上先点一个势力的地盘、再点另一个：两家结下不死不休的血仇——不许议和，举宗倾巢而出，各遣数路大军，隔着几格也要长途远征，直到一方灭门。亲密度极高（≥70）的宗门会仗义助战，与两家都交好的则闭门观望</span></div></div>
         </div>
         <h3 class="sec">世间大事</h3><div class="plist">
           <div class="pli"><span class="pic">${svgI('portal')}</span><div><b>秘境开启</b><span>天现异象、门户初显，数年后才开：各宗遣弟子赶来，散修闻风而动，门前常先打起来。开启后蜂拥而入（禁制只容低阶修士，人界为结丹以下，高阶修士便守在门外），里头的争夺都真在洞天里发生（见下条），门外只偶有宝光外泄、划出一道弧线落地，引得群修争抢。关闭时得了至宝的那位周身金光，守在外面的人当场截杀——杀人夺宝，宝物易主，凶手又成了众矢之的。「机缘」里的「秘境」神通可亲手开一处</span></div></div>
@@ -37742,13 +37771,13 @@ const GAME_TOYS = {
   },
   // 红线、挑拨：先点一人，再点另一人
   twoTap(kind, x, z, unit) {
-    const sim = this.sim, ui = this.ui, u = unit || sim.pickNear(x, z, 2.5), word = kind === 'mate' ? '红线' : '挑拨';
+    const sim = this.sim, ui = this.ui, u = unit || sim.pickNear(x, z, 2.5), word = kind === 'mate' ? '红线' : kind === 'feud' ? '结仇' : '挑拨';
     if (!u || !u.alive) { ui.note(word + '须点在人身上'); return; }
     if (kind === 'mate' && (u.race === 1 || u.jiang)) { ui.note('红线只牵人（与化形的妖修）'); return; }
     const P = this.pick2, nm = sim.short ? sim.short(u) : u.name;
-    if (!P || P.kind !== kind || !P.u.alive || P.u === u) { this.pick2 = { kind, u }; this.renderer.markU = u; ui.note(`已选中${nm}，再点另一人${kind === 'mate' ? '牵上红线' : '挑起仇怨'}`); return; }
+    if (!P || P.kind !== kind || !P.u.alive || P.u === u) { this.pick2 = { kind, u }; this.renderer.markU = u; ui.note(`已选中${nm}，再点另一人${kind === 'mate' ? '牵上红线' : kind === 'feud' ? '结下死仇' : '挑起仇怨'}`); return; }
     this.pick2 = null; this.renderer.markU = null;
-    const res = kind === 'mate' ? sim.pairMates(P.u, u) : sim.sowDiscord(P.u, u);
+    const res = kind === 'mate' ? sim.pairMates(P.u, u) : kind === 'feud' ? sim.sowFeud(P.u, u) : sim.sowDiscord(P.u, u);
     if (res === 'bad') ui.note('这两人牵不到一处');
     else this.ach && this.ach(kind);
   },
@@ -37811,7 +37840,7 @@ const GAME_TOYS = {
         else this.ach && this.ach('trib');
         return true;
       }
-      case 'mate': case 'discord': this.twoTap(id, x, z, unit); return true;
+      case 'mate': case 'discord': case 'feud': this.twoTap(id, x, z, unit); return true;
       case 'tour': {
         const res = sim.tourAt(x, z);
         if (res === 'busy') { const T = sim.tour; ui.note(`${T.name}正在进行`); this.renderer.cam.focus(T.x, T.z); }
@@ -40668,8 +40697,8 @@ function forgeShelf(mac,realm){
   for(const p of terrain) if(p.tree!=null)add('草木',p);
   for(const p of terrain) if(p.el!=null)add('灵脉',p);
   nativeGroup('灵脉','vein','qi');
-  for(const p of people) if(p.group==='王朝')add('王朝',p);
   nativeGroup('王朝','s_kingdom','s_sect','s_yao','s_demon','migrate','discord','feud');
+  for(const p of people) if(p.group==='王朝')add('王朝',p);
   const role=(id,name,kind,align,hint)=>add('人物',{id,name,ic:'human',preset:{kind,align},hint});
   role('folk','凡人','mortal',-1,mac?'在宜居地安家，聚集人烟':'在附近落户，无村则开村');
   role('wanderer','散修','xian',0,'在陆地降下不分正邪的散修');
