@@ -26686,9 +26686,13 @@ class Macro {
   memTotal(F) { let s = 0; for (let r = 1; r <= RMAX; r++) s += this.memOf(F, r); return s; }
   charsOf(F) { return this.chars.filter(c => c.alive && c.fid === F.id); }
   power(F) {
+    const ck = this._pwC || (this._pwC = { t: this.tick, m: new Map() });
+    if (ck.t !== this.tick) { ck.t = this.tick; ck.m.clear(); }
+    const hit = ck.m.get(F.id); if (hit !== undefined) return hit;
     let p = 0; for (let r = 1; r <= RMAX; r++) p += this.memOf(F, r) * PW(r) * 10;
     if(this.gu)p*=Gu.factor(this.gu.houses[F.id]);
     for (const c of this.chars) if (c.alive && c.fid === F.id) p += this.cpow(c);
+    ck.m.set(F.id, p);
     return p;
   }
   topRealm(F) { let t = 0; for (let r = 1; r <= RMAX; r++) if (this.memOf(F, r) >= 0.5) t = r; for (const c of this.chars) if (c.alive && c.fid === F.id && c.realm > t) t = c.realm; return t; }
@@ -27778,15 +27782,17 @@ Object.assign(Macro.prototype, {
   },
   updTreasures() {
     const r = this.rng, G = this.G;
+    if (!this.treasures.length) return;
+    const movers = this.chars.filter(c => c.alive && !c.inLocal && !c.trib && !c.portal && c.race !== 1);
     for (const tr of this.treasures.slice()) {
       if (this.isOpenHex(tr.hex)) continue;
-      for (const c of this.chars) {
-        if (!c.alive || c.inLocal || c.trib || c.portal || c.race === 1 || c.loc === tr.hex || hexDist(G, c.loc, tr.hex) > 3 || this.isAv(c)) continue;
+      for (const c of movers) {
+        if (!c.alive || c.loc === tr.hex || hexDist(G, c.loc, tr.hex) > 3 || this.isAv(c)) continue;
         const F = c.fid ? this.fById.get(c.fid) : null;
         const greed = c.align === 2 ? 0.75 : F ? (F.leader === c.id ? 0.08 : 0.3) : 0.6;
         if (r.chance(greed * 0.6)) this.moveChar(c, tr.hex, 'seek');
       }
-      const here = this.chars.filter(c => c.alive && !c.inLocal && !c.trib && !c.portal && c.race !== 1 && c.loc === tr.hex);
+      const here = movers.filter(c => c.alive && c.loc === tr.hex);
       if (here.length && this.tick - tr.born >= TPY) {
         this.rankFortune(here,.6,1.4);
         const win = here[0];
