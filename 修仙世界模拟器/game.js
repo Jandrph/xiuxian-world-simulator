@@ -37420,7 +37420,8 @@ class Input {
       const g=this.g,r=g.renderer,hit=r.pickGround(p.x,p.y);
       p.landing={map:g.macro,hi:hit?g.hexAt(hit.x,hit.z):-1,w:innerWidth,h:innerHeight}
     }
-    if (e.button === 2 || e.button === 1 || (e.button === 0 && (e.shiftKey || e.altKey) && e.pointerType === 'mouse')) { this.mode = 'rotate'; if (e.button === 1) e.preventDefault(); }
+    const midBtn = e.button === 1 || ((e.buttons & 4) !== 0 && e.button !== 2);     // 有的浏览器把中键报成 0 号键，只看按键位
+    if (e.button === 2 || midBtn || (e.button === 0 && (e.shiftKey || e.altKey) && e.pointerType === 'mouse')) { this.mode = 'rotate'; if (midBtn) e.preventDefault(); }
     else if (t.brush || (t.paint && this.g.view === 'macro')) { this.mode = 'paint'; this.hoverXY = [p.x, p.y]; this.paint(p.x, p.y, true); }
     else this.mode = 'press';
     if (this.mode === 'pan' || this.mode === 'press') this.c.style.cursor = '';
@@ -37451,6 +37452,7 @@ class Input {
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy);
     const cam = this.g.renderer.cam;
     if (this.mode === 'gesture') { this.gestureMove(); return; }
+    if ((e.buttons & 4) !== 0 && e.pointerType === 'mouse' && this.g.mode === 'play') this.mode = 'rotate';   // 中键按住就一定是转视角，不走平移
     if (this.mode === 'rotate') cam.rotate(dx, dy);
     else if (this.mode === 'pan') cam.pan(dx, dy);
     else if (this.mode === 'press') { if (p.moved > 8 && !cam.fpU) { this.mode = 'pan'; cam.pan(p.x - p.sx, p.y - p.sy); } }
