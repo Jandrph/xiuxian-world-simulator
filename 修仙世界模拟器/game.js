@@ -20408,8 +20408,10 @@ Object.assign(Sim.prototype, {
     const bl = BLOOD.findIndex(B => B && B.n === K.bl); if (bl < 0) return false;
     if (x === undefined) { const p = w.findLand(r, (px, pz) => (w.mat[px + pz * w.W] === MAT.GRASS || w.mat[px + pz * w.W] === MAT.FOREST) && !this.nearestVillage(px, pz, 26), 300) || w.findLand(r, null, 200); if (!p) return false; x = p.x + 0.5; z = p.z + 0.5; }
     if (w.waterAt(x, z)) return false;
-    const u = this.makeBeast(x, z, SPECIES.findIndex(s => s.key === K.sp), 2);
-    u.boss = true; u.blood = bl; u.bpur = 100; u.name = K.n; u.stage = 2; u.hunger = 999; u.life = 1e9; u.broot = 1.6; u.xiang = XIANG_DEFS.indexOf(K); u.passive = 1;
+    const rs = []; for (const o of this.units) if (o.alive && o.race !== 1 && o.realm >= 2) rs.push(o.realm); rs.sort((a, b) => b - a); const top = rs.length ? rs[Math.min(2, rs.length - 1)] : 0;
+    const realm = clamp(top, 3, Math.min(this.capOf({ align: 3 }), RMAX));
+    const u = this.makeBeast(x, z, SPECIES.findIndex(s => s.key === K.sp), realm);
+    u.boss = true; u.blood = bl; u.bpur = 100; u.name = K.n; u.stage = 3; u.hunger = 999; u.life = 1e9; u.broot = 1.6; u.xiang = XIANG_DEFS.indexOf(K); u.passive = 1;
     this.recalc(u); u.hp = u.maxHp;
     this.fixPos(u);
     this.xiang = u;
@@ -29982,7 +29984,7 @@ Object.assign(Macro.prototype, {
     if (this.xiangHex()) return 'one';
     const k = ki === undefined || ki < 0 || ki >= XIANG_DEFS.length ? this.rng.int(0, XIANG_DEFS.length - 1) : ki;
     const D = XIANG_DEFS[k];
-    h.xiang = { k, realm: Math.max(2, Math.min(this.capOf({ align: 3 }), RMAX - 3)), born: this.tick };
+    h.xiang = { k, realm: Math.min(this.capOf({ align: 3 }), RMAX), born: this.tick };   // 与凶兽同级：直取本界天花板
     h.danger = 0; if (h.jiang) { h.jiang = null; this.visDirty.add(h.i); }
     this.log(`上古祥兽${D.n}降临${h.name}！${D.w}，方圆千里草木沾瑞、灾厄消弭`, 3, h.i);
     this.cosmos.pushNews(this.key, `祥兽${D.n}降临${h.name}`, 2, h.x, h.z, 0);
@@ -31698,7 +31700,8 @@ Object.assign(Sim.prototype, {
   populateFromHex(M, h, L) {
     this.populating = true;
     try { this.populateHex0(M, h, L); if (h.jiang && h.jiang.n > 0) { const Jh = h.jiang, rr = this.rng, v = this.villages.find(q => q.alive), base = v ? [v.x, v.z] : null; let made = 0; for (let k = 0; k < Math.min(Jh.n, 24); k++) { const p = base ? { x: base[0] + rr.range(-16, 16), z: base[1] + rr.range(-16, 16) } : this.world.findLand(rr, null, 80); if (p && this.spawnJiang(p.x, p.z, Math.min(Jh.top || 2, 1 + rr.int(0, (Jh.top || 2) - 1)), { quiet: true })) made++; } if (made) this.log(`此地尸变未平，${made}具僵尸仍在四野游荡`, 3, base ? base[0] : this.world.W / 2, base ? base[1] : this.world.D / 2); }
-      if (h.xiong) { const X = h.xiong; if (this.spawnXiong(X.k, undefined, undefined, X)) this.log(`上古凶兽${this.xiong.name}盘踞于此，已肆虐${Math.max(1, Math.round((this.tick - (X.born || this.tick)) / TPY))}年`, 3, this.xiong.x, this.xiong.z, this.xiong); } } finally { this.populating = false; }
+      if (h.xiong) { const X = h.xiong; if (this.spawnXiong(X.k, undefined, undefined, X)) this.log(`上古凶兽${this.xiong.name}盘踞于此，已肆虐${Math.max(1, Math.round((this.tick - (X.born || this.tick)) / TPY))}年`, 3, this.xiong.x, this.xiong.z, this.xiong); }
+      if (h.xiang) { const Xg = h.xiang; const ug = this.spawnXiang(Xg.k, undefined, undefined); if (ug && ug !== 'one' && ug !== false) { ug.realm = Math.max(ug.realm, Math.min(this.capOf({ align: 3 }), RMAX)); this.recalc(ug); ug.hp = ug.maxHp; this.log(`上古祥兽${ug.name}栖居于此，已泽被${Math.max(1, Math.round((this.tick - (Xg.born || this.tick)) / TPY))}年`, 3, ug.x, ug.z, ug); } } } finally { this.populating = false; }
   },
   populateHex0(M, h, L) {
     const w = this.world, r = this.rng, K = M.kind, rb = RB[K];
