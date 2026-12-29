@@ -9924,7 +9924,7 @@ class Renderer {
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     this.vigK = 0.16 + 0.1 * (TL.on ? TL.night : 0) + 0.05 * (TL.on ? TL.fogK : 0);   // 入夜、起雾时暗角略重
     // 景深：焦点在镜头所看之处，镜头越近越浓，拉远到 95 开外就没有了
-    this.dofS = this.postOn && this.dofWant ? DOF_S * (1 - smooth(20, 86, cam.c.dist)) : 0;
+    this.dofS = this.postOn && this.dofWant && !cam.fpU ? DOF_S * (1 - smooth(20, 86, cam.c.dist)) : 0;   // 第一人称不景深：眼里近乎贴脸，虚化了什么都看不清
     if(cam.duet)this.dofS*=.39;
     if(this.daoVis?.length&&!this.hexM){
       const q=this.daoVis[this.daoVis.length-1];
@@ -10128,7 +10128,8 @@ class Renderer {
     const vis = (x, y, z, r) => this.boxVisible(planes, x - r, y - r, z - r, x + r, y + r + 2, z + r);
     const look = this.look || (this.look = {}); this.tmpTrim = this.tmpTrim || [0, 0, 0];
     const normalHD=this.humHD||40,fastCrowd=this.fastView&&!!sim&&sim.units.length>110;
-    const hd = fastCrowd?Math.min(normalHD,27):normalHD, md = fastCrowd?Math.min(this.humMD||80,58):this.humMD||80, hd2 = hd * hd, md2 = md * md;   // 人形精细模型、中景简模的可视距离（随画质、机型而定）
+    const fpm = cam.fpU ? 0.68 : 1;   // 第一人称贴地看：远处人形再收回一些，省下每帧的人形开销
+    const hd = (fastCrowd?Math.min(normalHD,27):normalHD) * fpm, md = (fastCrowd?Math.min(this.humMD||80,58):this.humMD||80) * fpm, hd2 = hd * hd, md2 = md * md;   // 人形精细模型、中景简模的可视距离（随画质、机型而定）
     if (!far || (w.isles && w.isles.length) || (this.wonders && this.wonders.length)) this.grandFx(dt, t);
     if ((w.sky && w.sky.length) || (sim && sim.boats && sim.boats.length) || (this.gpads && this.gpads.length)) this.skyFx(dt, t, alpha);
     this.gloryFx(dt, t, alpha);
@@ -22211,6 +22212,39 @@ Object.assign(Sim.prototype, {
   ctrlNearFoe(u, r) {
     return this.nearest(u, r || 14, o => o.alive && !o.hidden && (o.isle | 0) === (u.isle | 0) && this.ctrlHostile(u, o));
   },
+  // 眼前那一片里的敌人（空放时自动锁定用）
+  ctrlFrontFoe(u, range) {
+    const f = u.yaw || 0, dx0 = Math.sin(f), dz0 = Math.cos(f);
+    let best = null, bd = (range || 24) * (range || 24);
+    for (const o of this.units) {
+      if (!o.alive || o.hidden || o === u) continue;
+      const dx = o.x - u.x, dz = o.z - u.z, d = dx * dx + dz * dz;
+      if (d < bd && d > 0.04 && (dx * dx0 + dz * dz0) > 0 && this.ctrlHostile(u, o)) { bd = d; best = o; }
+    }
+    return best;
+  },
+  // 空放：以自身为心的一圈气劲，伤了周围的对手，也摧折草木
+  ctrlBlast(u, rad, mult, nm) {
+    const w = this.world, r = this.rng;
+    this.push({ k: 'ring', x: u.x, y: u.y + 0.5, z: u.z, r: rad, c: [1, 0.93, 0.66], life: 1.1 });
+    for (const o of this.units) {
+      if (!o.alive || o.hidden || o === u) continue;
+      if (Math.hypot(o.x - u.x, o.z - u.z) > rad) continue;
+      if (!this.ctrlHostile(u, o)) continue;
+      o.hp -= u.power * (mult || 0.8) * r.range(0.55, 1.05);
+      this.push({ k: 'hit', x: o.x, y: o.y + 0.6 * o.scale, z: o.z, c: [1, 0.92, 0.6] });
+      if (o.hp <= 0) this.kill(o, '被' + (nm || '气劲') + '余波震杀', u);
+    }
+    const R0 = Math.ceil(rad); let cut = 0;
+    for (let dz = -R0; dz <= R0; dz++) for (let dx = -R0; dx <= R0; dx++) {
+      if (dx * dx + dz * dz > rad * rad) continue;
+      const x = Math.round(u.x) + dx, z = Math.round(u.z) + dz;
+      if (!w.inb(x, z)) continue;
+      const i = w.idx(x, z);
+      if (w.veg[i]) { w.veg[i] = 0; w.treeCount--; w.treesVer++; cut++; }
+    }
+    return cut;
+  },
   // 待命：不自作主张；出关的路上到了接引台就出去
   ctrlThink(u) {
     u.think = 12;
@@ -22271,9 +22305,15 @@ Object.assign(Sim.prototype, {
         u.ctrlFly = !u.ctrlFly; u.wantFly = u.ctrlFly || (u.state === ST.FIGHT && u.wantFly);
         return u.ctrlFly ? '御剑而起' : '按落遁光';
       case 'ult': {
-        const t = u.target;
-        if (u.state !== ST.FIGHT || !t || !t.alive) return '先与人交上手，再出绝招';
         if (this.tick < (u.ultCd || 0)) return `绝招尚在调息（${Math.ceil(((u.ultCd || 0) - this.tick) / 10)} 息）`;
+        let t = u.target && u.target.alive ? u.target : (this.ctrlNearFoe(u, 18) || this.ctrlFrontFoe(u, 24));
+        if (t && u.state !== ST.FIGHT) { this.engage(u, t); }
+        if (!t) {   // 空放：气劲四散，周近草木摧折
+          u.ultCd = this.tick + 150;
+          this.ctrlBlast(u, 6, 0.9, '绝招');
+          this.push({ k: 'ctrl', e: 'ult', id: u.id });
+          return '绝招空放：气劲四散，草木摧折';
+        }
         u.ultCd = this.tick + 150;
         if ((u.race !== 1 ? u.realm >= 3 : u.realm >= 4)) { u.grandForce = this.tick + 80; u.grandT = 0; }
         else u.ultForce = 1;
@@ -22283,8 +22323,17 @@ Object.assign(Sim.prototype, {
       }
       case 'trea': {
         if (!(u.trea || u.bag)) return '身上没有可祭的法宝';
-        if (u.state !== ST.FIGHT || !u.target) return '先与人交上手，再祭法宝';
         if (this.tick < (u.treaCd || 0)) return '法宝尚未回转';
+        if (!(u.state === ST.FIGHT && u.target && u.target.alive)) {
+          const t2 = this.ctrlNearFoe(u, 18) || this.ctrlFrontFoe(u, 24);
+          if (t2) this.engage(u, t2);
+          else {   // 空放：法宝离手绕身一匝
+            u.treaCd = this.tick + 90;
+            this.ctrlBlast(u, 5, 0.7, '法宝');
+            this.push({ k: 'ctrl', e: 'trea', id: u.id });
+            return '法宝空放：绕身一匝，灵光四散';
+          }
+        }
         u.treaForce = 1; u.treaT = 0; u.treaCd = this.tick + 90; u.cd = Math.min(u.cd || 0, 2);
         return '';
       }
@@ -22319,12 +22368,18 @@ Object.assign(Sim.prototype, {
         this.push({ k: 'ctrl', e: 'guard', id: u.id });
         return '凝气护体，刀剑难伤';
       }
-      case 'skill': {  // 功法杀招：按主修分支的一记重手
-        const t = u.target;
-        if (u.state !== ST.FIGHT || !t || !t.alive) return '先与人交上手，再运功出招';
+      case 'skill': {  // 功法杀招：按主修分支的一记重手，没对手也能空放
         if (u.realm < 2) return '筑基之后方能运使功法杀招';
         if (this.tick < (u.skillCd || 0)) return `功法尚在回转（${Math.ceil(((u.skillCd || 0) - this.tick) / 10)} 息）`;
         const K = PATHS[u.path] || {}, nm = SKILL_NM[u.path] || (K.n ? K.n + '绝艺' : '绝艺');
+        let t = u.target && u.target.alive ? u.target : (this.ctrlNearFoe(u, 18) || this.ctrlFrontFoe(u, 26));
+        if (t && u.state !== ST.FIGHT) this.engage(u, t);
+        if (!t) {   // 空放：一记杀招打在空处，气劲摧折草木
+          u.skillCd = this.tick + 80;
+          this.ctrlBlast(u, 4.5, 0.9, nm);
+          this.push({ k: 'ctrl', e: 'skill', id: u.id, ti: 0 });
+          return `运起「${nm}」，气劲打在空处`;
+        }
         u.skillCd = this.tick + 80;
         u.heroForce = u.path === 1 ? 1.85 : u.path === 3 ? 1.8 : u.path === 6 ? 1.65 : 1.55;
         if (u.cd > 0) u.cd = 0;
@@ -36708,7 +36763,7 @@ Object.assign(UI.prototype, {
 }
 // ---- 66c_ui_ctrl.js ----
 // ===== 化身亲临的操控条：化身气血、对手、御剑/出手/绝招/法宝/打坐/遁走/交互/放手；化身在场时的「亲自操控」入口 =====
-const CTRL_BTNS = [['fly', 'yun', '御剑', 'F'], ['atk', 'might', '出手', 'X'], ['skill', 'scroll', '功法', '5'], ['ult', 'bolt', '绝招', 'R'], ['trea', 'treasure', '法宝', 'T'], ['dash', 'follow', '闪身', 'Q'], ['guard', 'flag', '格挡', 'V'], ['cult', 'qi', '打坐', 'C'], ['flee', 'migrate', '遁走', 'Z'], ['talk', 'mate', '交谈', 'E'], ['act', 'enter', '交互', 'G'], ['fp', 'inspect', '视角', 'O'], ['stop', 'close', '放手', 'Esc']];
+const CTRL_BTNS = [['fly', 'yun', '御剑', 'F'], ['atk', 'might', '出手', 'X'], ['mode', 'sword', '近战', 'B'], ['skill', 'scroll', '功法', '5'], ['ult', 'bolt', '绝招', 'R'], ['trea', 'treasure', '法宝', 'T'], ['dash', 'follow', '闪身', 'Q'], ['guard', 'flag', '格挡', 'V'], ['cult', 'qi', '打坐', 'C'], ['flee', 'migrate', '遁走', 'Z'], ['talk', 'mate', '交谈', 'E'], ['act', 'enter', '交互', 'G'], ['fp', 'inspect', '视角', 'O'], ['stop', 'close', '放手', 'Esc']];
 const CTRL_ACT_IC = { enter: 'portal', gather: 'treasure', out: 'portal', jiao: 'rank', bai: 'sect', abid: 'treasure', none: 'enter', busy: 'clock' };
 Object.assign(UI.prototype, {
   ctrlBar() {
@@ -36758,12 +36813,13 @@ Object.assign(UI.prototype, {
       tg.classList.toggle('hostile', sim.ctrlHostile(u, t));
     }
     const ab2 = el.querySelector('[data-k=atk]'); if (ab2) ab2.querySelector('span').textContent = u.state === ST.FIGHT && u.target ? '抢攻' : '出手';
+    const mb2 = el.querySelector('[data-k=mode]'); if (mb2) { mb2.querySelector('span').textContent = this.atkRange ? '远程' : '近战'; mb2.title = this.atkRange ? '出手方式：远程（剑气离手，隔着十几步取人）' : '出手方式：近战（贴身一剑）'; mb2.classList.toggle('on', !!this.atkRange); }
     const B = k => el.querySelector(`[data-k=${k}]`);
     const fb = B('fly'); fb.classList.toggle('on', !!u.ctrlFly); fb.disabled = u.realm < 2; fb.querySelector('span').textContent = u.ctrlFly ? '落地' : '御剑';
-    const ub = B('ult'); ub.disabled = u.state !== ST.FIGHT || ultCd > 0; ub.querySelector('.cd').textContent = ultCd > 0 ? Math.ceil(ultCd / 10) : '';
-    const tb = B('trea'); tb.disabled = !(u.trea || u.bag) || u.state !== ST.FIGHT || treaCd > 0;
+    const ub = B('ult'); ub.disabled = ultCd > 0; ub.querySelector('.cd').textContent = ultCd > 0 ? Math.ceil(ultCd / 10) : '';
+    const tb = B('trea'); tb.disabled = !(u.trea || u.bag) || treaCd > 0;
     B('cult').disabled = u.state === ST.FIGHT;
-    const sb = B('skill'); if (sb) { sb.disabled = u.state !== ST.FIGHT || !u.target || u.realm < 2 || skillCd > 0; sb.querySelector('.cd').textContent = skillCd > 0 ? Math.ceil(skillCd / 10) : ''; }
+    const sb = B('skill'); if (sb) { sb.disabled = u.realm < 2 || skillCd > 0; sb.querySelector('.cd').textContent = skillCd > 0 ? Math.ceil(skillCd / 10) : ''; }
     const db = B('dash'); if (db) { db.disabled = dashCd > 0; db.querySelector('.cd').textContent = dashCd > 0 ? Math.ceil(dashCd / 10) : ''; }
     const gb = B('guard'); if (gb) { gb.disabled = guardCd > 0; gb.querySelector('.cd').textContent = guardCd > 0 ? Math.ceil(guardCd / 10) : ''; }
     B('flee').disabled = !(u.state === ST.FIGHT || sim.ctrlNearFoe(u, 16));
@@ -37479,7 +37535,7 @@ class Input {
     if (this.g.ui.closeForge()) {e.preventDefault();return;}
     if (this.g.renderer.cam.fpU && e.button === 0) {           // 第一人称：左键就是出手
       if (document.pointerLockElement !== this.c) { try { this.c.requestPointerLock(); } catch (_) { /* 不支持指针锁定 */ } }
-      this.g.fpAttack();
+      if (this.g.ui.atkRange) this.g.fpShoot(); else this.g.fpAttack();
       this.mode = 'fp'; return;
     }
     try { this.c.setPointerCapture(e.pointerId); } catch (_) { /* 无需处理 */ }
@@ -37648,7 +37704,7 @@ class Input {
       e.preventDefault(); return;
     }
     if (g.ctrlOn && g.ctrlOn()) {                                        // 化身亲临的快捷键
-      const ck = { KeyX: 'atk', Digit1: 'atk', Digit2: 'ult', Digit3: 'trea', Digit4: 'cult', Digit5: 'skill', KeyQ: 'dash', KeyV: 'guard', KeyR: 'ult', KeyT: 'trea', KeyC: 'cult', KeyZ: 'flee', KeyG: 'act', KeyF: 'fly', KeyE: 'talk' }[e.code];
+      const ck = { KeyX: 'atk', Digit1: 'atk', Digit2: 'ult', Digit3: 'trea', Digit4: 'cult', Digit5: 'skill', KeyQ: 'dash', KeyV: 'guard', KeyR: 'ult', KeyT: 'trea', KeyC: 'cult', KeyZ: 'flee', KeyG: 'act', KeyF: 'fly', KeyE: 'talk', KeyB: 'mode' }[e.code];
       if (ck) { g.ctrlCmd(ck); e.preventDefault(); return; }
       if (e.code === 'Escape') { if (g.renderer.cam.fpU) g.ctrlFp(false); else g.ctrlStop(); return; }
     }
@@ -37965,7 +38021,7 @@ const GAME_CTRL = {
       let ch = document.getElementById('crosshair');
       if (!ch) { ch = document.createElement('div'); ch.id = 'crosshair'; ch.setAttribute('aria-hidden', 'true'); document.body.appendChild(ch); }
       try { if (this.renderer.canvas.requestPointerLock) this.renderer.canvas.requestPointerLock(); } catch (e) { /* 指针锁定不可用 */ }
-      this.ui.note('第一人称：移动鼠标转头，左键出手，1 抢攻 · 2 绝招 · 3 祭宝 · 4 打坐 · F 御剑 · E 交谈 · Z 遁走 · O 退回');
+      this.ui.note('第一人称：移动鼠标转头，左键出手，B 切近战/远程 · 1 抢攻 · 2 绝招 · 3 祭宝 · 4 打坐 · 5 功法 · F 御剑 · E 交谈 · Z 遁走 · O 退回');
     } else {
       cam.fpU = null; document.body.classList.remove('fp-on');
       if (document.pointerLockElement === this.renderer.canvas && document.exitPointerLock) document.exitPointerLock();
@@ -37973,19 +38029,22 @@ const GAME_CTRL = {
     }
     this.ui._ctrlK = '';
   },
-  fpAttack() {
-    const sim = this.sim, u = sim && sim.ctrlUnit && sim.ctrlUnit(); if (!u) return;
-    const r = this.renderer, cam = r.cam, w = sim.world;
-    let t = r.pickUnit(cam.w / 2, cam.h / 2, 70);
+  // 第一人称的视线向量与准星锁敌（近战、远程共用）
+  fpRay(u) {
+    const cam = this.renderer.cam, pp = clamp(cam.fpPitch || 0, -1.25, 1.25), cc = Math.cos(pp);
+    return [-Math.sin(cam.yaw) * cc, -Math.sin(pp), -Math.cos(cam.yaw) * cc];
+  },
+  fpAim(u, reach) {
+    const sim = this.sim, r = this.renderer, cam = r.cam;
+    const [fx, fy, fz] = this.fpRay(u);
     const eyeY = u.y + 1.42 * (u.scale || 1) + (u.fly > 0.3 ? 0.5 : 0);
-    const pp = clamp(cam.fpPitch || 0, -1.25, 1.25), cc = Math.cos(pp);
-    const fx = -Math.sin(cam.yaw) * cc, fy = -Math.sin(pp), fz = -Math.cos(cam.yaw) * cc;
+    let t = r.pickUnit(cam.w / 2, cam.h / 2, 70);
     if (!t || !t.alive || t === u) {              // 准星没压到人：看眼前这一锥里有没有人
-      let best = null, bs = 1e9;
+      let best = null, bs = 1e9, lim = reach || 26;
       for (const o of sim.units) {
         if (!o.alive || o.hidden || o === u) continue;
         const dx = o.x - u.x, dy = (o.y + 0.9) - eyeY, dz = o.z - u.z, d = Math.hypot(dx, dy, dz);
-        if (d > 26 || d < 0.3) continue;
+        if (d > lim || d < 0.3) continue;
         const dot = (dx * fx + dy * fy + dz * fz) / d;
         if (dot < 0.965) continue;
         const sc = d * (2 - dot);
@@ -37993,6 +38052,41 @@ const GAME_CTRL = {
       }
       t = best;
     }
+    return { t, fx, fy, fz, eyeY };
+  },
+  // 远程：剑光离手，隔着十几步就把人斩了
+  fpShoot() {
+    const sim = this.sim, u = sim && sim.ctrlUnit && sim.ctrlUnit(); if (!u) return;
+    const w = sim.world, r = sim.rng;
+    if (sim.tick < (u.shotCd || 0)) return;
+    const A = this.fpAim(u, 34), t = A.t;
+    u.shotCd = sim.tick + 8;
+    if (t && t !== u) {
+      const d = Math.hypot(t.x - u.x, t.z - u.z);
+      const dmg = u.power * r.range(0.35, 0.62) * clamp(1.1 - d / 60, 0.5, 1.1);
+      sim.push({ k: 'ring', x: t.x, y: t.y + 0.8 * (t.scale || 1), z: t.z, r: 1.6, c: [1, 0.92, 0.66], life: .5 });
+      sim.push({ k: 'hit', x: t.x, y: t.y + 0.6 * (t.scale || 1), z: t.z, c: [1, 0.9, 0.6] });
+      t.hp -= dmg;
+      this.ui.ctrlTgt = t;
+      if (t.hp <= 0) { sim.kill(t, '被远处一剑所斩', u); this.ui.note('剑光过处，' + sim.short(t) + '应声而倒'); }
+      else { if (t.state !== ST.FIGHT && t.alive) sim.engage(t, u); this.ui.note('剑光击中' + sim.short(t)); }
+      return;
+    }
+    // 没人：剑光穿空而去，沿途草木尽折
+    let cut = 0;
+    for (let d = 2; d <= 16; d += 1) {
+      const x = Math.round(u.x + A.fx * d), z = Math.round(u.z + A.fz * d);
+      if (!w.inb(x, z)) break;
+      const i = w.idx(x, z);
+      if (w.veg[i]) { w.veg[i] = 0; w.treeCount--; w.treesVer++; cut++; }
+    }
+    sim.push({ k: 'ring', x: u.x + A.fx * 9, y: A.eyeY + A.fy * 9 - 0.4, z: u.z + A.fz * 9, r: 1.3, c: [0.8, 0.95, 1], life: .45 });
+    this.ui.note(cut ? '剑光穿空，' + cut + '处草木断折' : '剑光穿空而去');
+  },
+  fpAttack() {
+    const sim = this.sim, u = sim && sim.ctrlUnit && sim.ctrlUnit(); if (!u) return;
+    const r = this.renderer, cam = r.cam, w = sim.world;
+    const A = this.fpAim(u, 26), t = A.t, fx = A.fx, fy = A.fy, fz = A.fz, eyeY = A.eyeY;
     if (t && t !== u) { this.ui.ctrlTgt = t; this.ctrlCmd('atk', t.id); return; }
     // 面前没人也能出手：一剑挥出去，砍到草木就把那一格砍倒
     const reach = 3.4, ax = u.x + fx * reach, az = u.z + fz * reach, ay = eyeY + fy * reach;
@@ -38122,6 +38216,7 @@ const GAME_CTRL = {
   ctrlCmd(k, a, b) {
     const sim = this.sim; if (!sim || !sim.ctrlUnit()) return;
     if (k === 'fp') { this.ctrlFp(); return; }
+    if (k === 'mode') { this.ui.atkRange = !this.ui.atkRange; this.ui.note('出手方式：' + (this.ui.atkRange ? '远程 · 剑气离手，隔着十几步取人' : '近战 · 贴身一剑')); this.ui._ctrlK = ''; return; }
     if (k === 'talk') { this.ctrlTalk(); return; }
     if (k === 'atk' && a === undefined) {
       const u = sim.ctrlUnit();
