@@ -27065,6 +27065,7 @@ class Macro {
     const G = giftOf(c), Z = zlMul(c);
     let p = 10 * PW(c.realm) * (1 + 0.22 * c.stage) * treaMul(c) * techMul(c) * Math.sqrt(G.pow * Z.atk * G.hp * Z.hp * (c.race === 1 ? 1 : treaHp(c))) * traitPow(c);
     if (c.pet && c.path === 4) p += Math.min(petPow(c.pet) * 0.45, p);
+    if (c.path2) p *= 1.06;
     if(this.gu&&c.fid)p*=Gu.factor(this.gu.houses[c.fid]);
     return p;
   }
@@ -27428,6 +27429,7 @@ Object.assign(Macro.prototype, {
     StarRegister.listMembers(this);
     this.yearBang();
     this.yearWars();
+    this.yearVassal(); this.yearPosts(); this.yearAlliance(); this.yearPaths(); this.yearTraining(); this.yearFaith();
     this.yearEvents();
     if(this.gu)Gu.annual(this);
     if (this.scars.length || (this.world && this.world.scarH && this.world.scarH.size)) this.healMacroScars();
@@ -28274,6 +28276,126 @@ Object.assign(Macro.prototype, {
     const k = Math.min(0.5, s / P);
     for (let r = 1; r <= RMAX; r++) F.mem[r] *= 1 - k;
   },
+  // ---------- 战报 / 俘虏 / 附庸 / 堂口 / 盟约 / 兼修 / 历练 / 香火 ----------
+  noteBattle(a, o) {
+    const { atk, def, zl, win, h, A, B } = o;
+    const rec = { t: this.tick, hi: h.i, nm: h.name, att: A.name, dfn: B.name, atk: Math.round(atk), def: Math.round(def), zl: zl | 0, win: !!win, dur: a.siegeDur || FEUD.battle, k: Math.round((a.k || 0) * 100), cap: [] };
+    rec.cap = this.captureAfter(A, B, h, win);
+    (this.battleLog = this.battleLog || []).push(rec);
+    if (this.battleLog.length > 40) this.battleLog.shift();
+    this.flags && (this.flags.battle = 1);
+    return rec;
+  },
+  // 阵前受俘：斩 / 降 / 赎
+  captureAfter(A, B, h, win) {
+    const r = this.rng, W = win ? A : B, L = win ? B : A, out = [];
+    if (!r.chance(0.55)) return out;
+    const pool = this.chars.filter(c => c.alive && c.fid === L.id && c.loc === h.i && !c.inLocal && !c.trib && !c.portal && c.race !== 1);
+    if (!pool.length) return out;
+    pool.sort((x, y) => x.realm - y.realm);
+    const c = r.pick(pool.slice(0, Math.max(1, Math.ceil(pool.length / 2))));
+    const roll = r.next();
+    if (roll < 0.28) { this.charDie(c, `为${W.name}所俘，斩于阵前`, null); out.push({ n: c.name, how: '斩' }); }
+    else if (roll < 0.62 && c.realm <= 5) {
+      c.fid = W.id; c.origin = W.name; if (W.robe) c.robe = W.robe.slice(); c.bless = Math.max(c.bless || 0, 1);
+      this.deed(c, `兵败为${W.name}所擒，感其不杀，降为客卿`);
+      this.log(`${this.dn(c)}兵败被${W.name}所擒，感其不杀，自此降为客卿`, 2, h.i, c, W.id);
+      out.push({ n: c.name, how: '降' });
+    } else {
+      const price = 20 + c.realm * 30;
+      if (L.stones >= price) { L.stones -= price; W.stones += price; this.log(`${L.name}以 ${price} 灵石赎回被${W.name}所俘的${this.dn(c)}`, 1, h.i, c, L.id); out.push({ n: c.name, how: '赎' }); }
+      else { this.charDie(c, `为${W.name}所俘，无人来赎，病殁于囚`, null); out.push({ n: c.name, how: '囚毙' }); }
+    }
+    return out;
+  },
+  // 同界附庸：岁贡、听调、伺机自立
+  yearVassal() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || !F.vasOf) continue;
+      const S = this.fById.get(F.vasOf.fid);
+      if (!S || !S.alive) { F.vasOf = null; continue; }
+      const pay = Math.max(4, Math.round(F.stones * 0.12));
+      if (F.stones >= pay) { F.stones -= pay; S.stones += pay; }
+      for (const w of S.wars) if (w !== F.id && !F.wars.has(w)) F.wars.add(w);
+      if (this.power(F) > this.power(S) * 0.8 && r.chance(0.08)) {
+        F.vasOf = null; this.log(`${F.name}羽翼已丰，宣告脱离${S.name}自立`, 2, F.cap, null, F.id);
+        if (F.rel[S.id] === undefined) F.rel[S.id] = -20;
+      }
+    }
+  },
+  // 堂口：地盘上屯粮驻人，守备更固
+  yearPosts() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive || F.stones < 40) continue;
+      const hs = this.hexesOf(F).filter(h => !h.post && h.i !== F.cap);
+      if (!hs.length || !r.chance(0.3)) continue;
+      const h = r.pick(hs); h.post = F.id; F.stones -= 30;
+      this.log(`${F.name}于${h.name}设立堂口，屯粮驻人，往来更便`, 1, h.i, null, F.id);
+    }
+  },
+  // 盟约：亲厚至极者结盟，盟友有战事则出兵相助
+  yearAlliance() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive) continue;
+      F.allies = F.allies || new Set();
+      for (const id of [...F.allies]) { const G = this.fById.get(id); if (!G || !G.alive || (G.rel[F.id] || 0) < 12) F.allies.delete(id); }
+      for (const G of this.factions) {
+        if (G === F || !G.alive || G.cap < 0 || G.align !== F.align || F.allies.has(G.id)) continue;
+        if (((F.rel[G.id] || 0) >= 20 || (this.pactOn && this.pactOn(F, G))) && r.chance(0.22)) {
+          F.allies.add(G.id); G.allies = G.allies || new Set(); G.allies.add(F.id);
+          this.log(`${F.name}与${G.name}缔结盟约，守望相助`, 3, F.cap, null, F.id);
+        }
+      }
+      for (const id of [...F.allies]) {
+        const G = this.fById.get(id); if (!G || !G.alive) continue;
+        for (const w of G.wars) {
+          if (w === F.id) continue; const Wf = this.fById.get(w); if (!Wf || !Wf.alive || F.wars.has(w)) continue;
+          if (!r.chance(0.5)) continue;
+          F.wars.add(w); Wf.wars.add(F.id); F.warT[w] = Wf.warT[F.id] = this.tick;
+          this.log(`${F.name}应盟约之请，出兵助${G.name}讨${Wf.name}`, 2, F.cap, null, F.id);
+        }
+      }
+    }
+  },
+  // 兼修：高境修士另辟一门道途
+  yearPaths() {
+    const r = this.rng, n = PATHS.length - 1;
+    for (const c of this.chars) {
+      if (!c.alive || c.race !== 0 || c.realm < 3 || c.path2) continue;
+      if (!r.chance(0.35)) continue;
+      let p2 = r.int(1, n); if (p2 === c.path || p2 === 5 || p2 === 7) p2 = (p2 % n) + 1; if (p2 === c.path || p2 === 5 || p2 === 7) p2 = 1;
+      c.path2 = p2; c.cult += 80;
+      this.deed(c, `兼修${PATHS[p2].n}`);
+    }
+  },
+  // 弟子历练：游历归来，或增修为、或添家底
+  yearTraining() {
+    const r = this.rng, live = this.factions.filter(F => F.alive && F.kind === 'sect');
+    if (!live.length) return;
+    for (let k = 0; k < 2; k++) {
+      const F = r.pick(live), ms = this.charsOf(F).filter(c => c.alive && !c.inLocal && !c.trib && !c.portal && c.realm >= 1);
+      if (!ms.length) continue;
+      const c = r.pick(ms), roll = r.next();
+      if (roll < 0.45) { c.cult += 120; c.comp = Math.min(100, (c.comp || 0) + 2); this.deed(c, '外出游历，见山川灵秀，道心大进'); }
+      else if (roll < 0.8) { F.stones += 30; c.cult += 60; this.log(`${F.name}弟子${this.short(c)}游历归来，带回灵石三十`, 1, c.loc, c, F.id); }
+      else { c.cult += 300; this.log(`${this.dn(c)}游历名山大川归来，修为大进`, 2, c.loc, c, F.id); }
+    }
+  },
+  // 香火：福泽之地受供奉，庙祝日盛
+  yearFaith() {
+    const r = this.rng;
+    for (const F of this.factions) {
+      if (!F.alive) { continue; }
+      let f = F.faith || 0, holy = 0;
+      for (const h of this.hexesOf(F)) { if ((h.bless && h.bless > this.tick) || h.vein >= 1 || h.xiang) holy++; }
+      if (holy) f += 4 * holy; else f = Math.max(0, f - 1);
+      F.faith = clamp(f, 0, 100);
+      if (F.faith >= 60 && r.chance(0.1)) { F.stones += 10; for (const c of this.charsOf(F)) if (c.alive) c.cult += 20; this.log(`${F.name}境内香火鼎盛，庙祝日盛，门人修行更勤`, 1, F.cap, null, F.id); }
+    }
+  },
   resolveBattle(a) {
     const r = this.rng, A = this.fById.get(a.fid), B = this.fById.get(a.def), h = this.hexes[a.to];
     if (!A || !A.alive) return null;
@@ -28282,11 +28404,11 @@ Object.assign(Macro.prototype, {
       return null;
     }
     const gA = a.gen ? this.cById.get(a.gen) : null, wk = gA && gA.alive ? giftOf(gA).war : 1;
-    const atk = (a.pool ? Math.max(1, this.poolPower(A, a.pool, a.k)) : a.atk) * r.range(0.8, 1.2) * (A.bless > 0 ? 1.25 : 1) * wk * (1 - Math.min(0.4, 0.04 * zl));
     const zl = this.arrayLv(B, h.i);
+    const atk = (a.pool ? Math.max(1, this.poolPower(A, a.pool, a.k)) : a.atk) * r.range(0.8, 1.2) * (A.bless > 0 ? 1.25 : 1) * wk * (1 - Math.min(0.4, 0.04 * zl));
     // 守将若是兵家、棋道高手，守城也更稳
     let dw = 1; for (const c of this.chars) if (c.alive && c.fid === B.id && c.loc === h.i && !c.inLocal) { const w = giftOf(c).war; if (w > dw) dw = w; }
-    const def = this.power(B) * (h.i === B.cap ? 0.55 : 0.3) * (1 + HTD[h.t].def) * (B.bless > 0 ? 1.3 : 1) * (1 + 0.09 * zl) * r.range(0.8, 1.2) * dw;
+    const def = this.power(B) * (h.i === B.cap ? 0.55 : 0.3) * (1 + HTD[h.t].def) * (B.bless > 0 ? 1.3 : 1) * (1 + 0.09 * zl) * (h.post === B.id ? 1.2 : 1) * r.range(0.8, 1.2) * dw;
     const pa = Math.pow(atk, 1.4), pd = Math.pow(def, 1.4), win = r.chance(pa / (pa + pd));
     if (a.pool) this.losePool(a, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4))); else this.loseStrength(A, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4)));
     this.loseStrength(B, def * (win ? r.range(0.25, 0.45) : r.range(0.06, 0.15)));
@@ -28301,15 +28423,25 @@ Object.assign(Macro.prototype, {
     if(this.gu)Gu.spoil(this,W,win?B:A,h);
     if (win) {
       // 只是打破了拦路之军：不占他的地，续往目标格
-      if (a.intercept) { this.log(`${A.name}打破${B.name}的截杀，续向${this.hexes[a.resume ? a.resume.to : a.to].name}进发`, 2, h.i, ga, A.id); return true; }
+      if (a.intercept) { this.log(`${A.name}打破${B.name}的截杀，续向${this.hexes[a.resume ? a.resume.to : a.to].name}进发`, 2, h.i, ga, A.id); this.noteBattle(a, { atk, def, zl, win, h, A, B }); return true; }
       const wasCap = h.i === B.cap;
-      this.setOwner(h, A.id); h.pop = Math.round(h.pop * 0.7);
+      this.setOwner(h, A.id); h.pop = Math.round(h.pop * 0.7); h.post = 0;
       A.kills++;
       if (wasCap) {
-        if (this.hexesOf(B).length) { this.loseStrength(B, this.power(B) * 0.25); this.relocate(B, `山门${h.name}被${A.name}攻破`); }
-        else this.destroy(B, `山门被${A.name}攻破，${fkName(B, this.key)}覆灭`, A);
+        if (this.hexesOf(B).length) {
+          this.loseStrength(B, this.power(B) * 0.25); this.relocate(B, `山门${h.name}被${A.name}攻破`);
+          // 同界附庸：势穷乞降者，留一条血脉，年年纳贡、战时听调
+          if (!B.vasOf && (B.kind === 'sect' || B.kind === 'demon' || B.kind === 'kingdom') && r.chance(0.7)) {
+            B.vasOf = { fid: A.id, since: this.tick };
+            A.wars.delete(B.id); B.wars.delete(A.id);
+            if (A.feuds) A.feuds.delete(B.id); if (B.feuds) B.feuds.delete(B.id);
+            A.rel[B.id] = B.rel[A.id] = -10;
+            this.log(`${B.name}兵败乞降，自此奉${A.name}为宗主，岁岁纳贡、战时听调`, 3, B.cap, null, B.id);
+          }
+        } else this.destroy(B, `山门被${A.name}攻破，${fkName(B, this.key)}覆灭`, A);
       } else this.log(`${A.name}攻占${B.name}的${h.name}`, 2, h.i, ga, A.id);
-    } else this.log(`${A.name}进犯${h.name}，被${B.name}击退${zl >= 4 ? `；${cnNum(zl)}品护山大阵光幕冲天，来犯者死伤枕藉` : ''}`, zl >= 6 ? 2 : 1, h.i, null, B.id);
+      this.noteBattle(a, { atk, def, zl, win, h, A, B });
+    } else { this.log(`${A.name}进犯${h.name}，被${B.name}击退${zl >= 4 ? `；${cnNum(zl)}品护山大阵光幕冲天，来犯者死伤枕藉` : ''}`, zl >= 6 ? 2 : 1, h.i, null, B.id); this.noteBattle(a, { atk, def, zl, win, h, A, B }); }
     return win;
   },
   // ---------- 机缘、秘境、天灾 ----------
@@ -34969,6 +35101,15 @@ Object.assign(UI.prototype, {
     x += `<dt>门人</dt><dd>${fmtN(tot)} 人<span style="color:var(--text-dim)"> / 至多 ${fmtN(mc)}${d10 !== null ? ` · 近${yrs === 2 ? '两' : cnNum(yrs)}年 ${d10 >= 0 ? '+' : ''}${fmtN(d10)}` : ''}</span>${parts.length ? '<br><span style="color:var(--text-dim)">' + parts.join(' · ') + '</span>' : ''}${F.alive && F.kind !== 'rift' ? '<br><span style="color:var(--text-dim)">' + memHint(F, M) + '</span>' : ''}</dd>`;
     { const aw = M.armies.filter(a => a.fid === F.id && a.pool);
       if (aw.length) { const sh = Math.round(M.awayShare(F) * 100); x += `<dt>出征</dt><dd>${aw.length} 路大军在外 · 出征 ${sh}% · 留守 ${100 - sh}%</dd>`; } }
+    if (F.vasOf) { const S = M.fById.get(F.vasOf.fid); x += `<dt>宗主</dt><dd><span class="link" data-a="mx:f:${F.vasOf.fid}">${escHtml(S ? S.name : '?')}</span> · 岁岁纳贡、战时听调</dd>`; }
+    { const vs = M.factions.filter(g => g.alive && g.vasOf && g.vasOf.fid === F.id);
+      if (vs.length) x += `<dt>附庸</dt><dd>${vs.map(g => `<span class="link" data-a="mx:f:${g.id}">${escHtml(g.name)}</span>`).join('、')}</dd>`; }
+    if (F.allies && F.allies.size) { const al = [...F.allies].map(id => M.fById.get(id)).filter(g => g && g.alive);
+      if (al.length) x += `<dt>同盟</dt><dd>${al.map(g => `<span class="link" data-a="mx:f:${g.id}">${escHtml(g.name)}</span>`).join('、')}</dd>`; }
+    { const posts = M.hexesOf(F).filter(hh => hh.post === F.id).length; if (posts) x += `<dt>堂口</dt><dd>${posts} 处 · 守备更固</dd>`; }
+    if (F.faith >= 20) x += `<dt>香火</dt><dd>${Math.round(F.faith)} · ${F.faith >= 60 ? '香火鼎盛' : '渐有香火'}</dd>`;
+    { const bl = (M.battleLog || []).filter(b => b.att === F.name || b.dfn === F.name).slice(-2).reverse();
+      for (const b of bl) x += `<dt>战报</dt><dd>${escHtml(b.att)}攻${escHtml(b.nm)}：${b.win ? '破' : '败'} · 阵 ${b.zl || '—'} 品 · 攻 ${fmtN(b.atk)} 对 守 ${fmtN(b.def)}${b.cap && b.cap.length ? ' · ' + b.cap.map(k => escHtml(k.n) + '·' + k.how).join('、') : ''}</dd>`; }
     if (F.tech) x += `<dt>功法</dt><dd>《${escHtml(F.tech.name)}》${TECH_GRADE[F.tech.grade]}</dd>`;
     x += `<dt>家底</dt><dd>灵石 ${fmtN(F.stones)} · 声望 ${fmtN(F.fame)}${F.kills ? ' · 战功 ' + F.kills : ''}${F.ascended ? ' · 飞升 ' + F.ascended + ' 人' : ''}</dd>`;
     if (F.mats && (F.mats.core + F.mats.pelt + F.mats.blood) > 0) x += `<dt>妖材</dt><dd>妖核 ${F.mats.core || 0} · 皮毛 ${F.mats.pelt || 0} · 骨血 ${F.mats.blood || 0}</dd>`;
@@ -36187,7 +36328,7 @@ Object.assign(UI.prototype, {
     pro += M.gu?`开窍时测得${Gu.aptitude(c)}`:`身负${ROOT_DEF[c.root] ? ROOT_DEF[c.root].n : '灵根'}${c.els ? '（' + c.els + '）' : ''}`;
     const gl = giftLine(c); if (gl) pro += `，天生${escHtml(gl)}`;
     pro += `；悟性${c.comp}，心性${c.temper}。`;
-    if (c.path || c.art || c.blood) pro += `${c.path ? '主修' + PATHS[c.path].dao : ''}${c.art ? (c.path ? '，兼为' : '身为') + artName(c) : ''}${c.blood ? (c.path || c.art ? '；' : '') + '身负' + BLOOD[c.blood].n + '血脉，纯度' + c.bpur + '%' : ''}。`;
+    if (c.path || c.art || c.blood) pro += `${c.path ? '主修' + PATHS[c.path].dao : ''}${c.path2 ? '，兼修' + PATHS[c.path2].dao : ''}${c.art ? (c.path ? '，兼为' : '身为') + artName(c) : ''}${c.blood ? (c.path || c.art ? '；' : '') + '身负' + BLOOD[c.blood].n + '血脉，纯度' + c.bpur + '%' : ''}。`;
     if (c.bBest && c.bBest.rk === f.k) pro += `曾列${REALM_BY[f.k].name}${BANG[c.bBest.k].n}第${cnNum(c.bBest.n)}。`;
     if (c.lives) pro += `已历${cnNum(c.lives + 1)}世，前世曾修至${Gu.turned(M,Math.min(c.prev || 1, RMAX))}。`;
     // 章回：以突破大境界、转世、飞升为界
