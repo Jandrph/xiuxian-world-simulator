@@ -31529,8 +31529,35 @@ Object.assign(Cosmos.prototype, {
     if (sim.famShrines) sim.famShrines(M, h, L);                  // 修仙家族的祠堂
     // 别处仙人斗法的余波留在这一方小世界里的旧痕
     if (h.pscar && h.pscar.length) { try { sim.applyPScars(h.pscar); } catch (err) { console.warn(err); } h.pscar = null; }
+    this.localWars(M, sim, L);
+    for (const a of (M.armies || []).slice()) if (a.to === hi && a.fid !== h.owner) this.localAssault(M, a);   // 已在路上的大军：一进门就打
     M.syncLeaders(); M.syncBeasts(); M.syncHero();
     return L;
+  },
+  // 大地图上打着的仗、结下的血仇，进了这方小世界照样打：两家都在此地，就让本地的两宗也成死敌
+  localWars(M, sim, L) {
+    const rank = s => [...s.members].reduce((t, u) => t + (u.alive ? u.power : 0), 0);
+    for (const s of sim.sects) {
+      if (!s.alive || !s.fid) continue;
+      const F = M.fById.get(s.fid); if (!F || !F.alive) continue;
+      for (const o of sim.sects) {
+        if (o === s || !o.alive || !o.fid || o.fid === s.fid) continue;
+        const G = M.fById.get(o.fid); if (!G || !G.alive) continue;
+        if (s.wars.has(o.id)) continue;
+        const feud = (F.feuds && F.feuds.has(G.id)) || (G.feuds && G.feuds.has(F.id));
+        const war = feud || (F.wars && F.wars.has(G.id)) || (G.wars && G.wars.has(F.id));
+        if (!war) continue;
+        s.wars.add(o.id); o.wars.add(s.id);
+        if (feud) sim.addFeud(s, o);
+      }
+    }
+    if (!sim.siege) {
+      const pair = sim.sects.find(s => s.alive && s.feuds && s.feuds.size && !s.outpost);
+      if (pair) {
+        const foe = sim.sects.find(o => o.alive && o !== pair && pair.feuds.has(o.id));
+        if (foe) sim.siegeStart(rank(pair) >= rank(foe) ? pair : foe, rank(pair) >= rank(foe) ? foe : pair, '为血仇');
+      }
+    }
   },
   closeLocal() {
     if (!this.local) return;
@@ -31771,6 +31798,7 @@ Object.assign(Cosmos.prototype, {
   // 大地图上的大军打到了正在观看的这一格：在小世界中真刀真枪打一场
   localAssault(M, a) {
     const L = this.local; if (!L || L.M !== M) return;
+    if (a.live) return; a.live = 1;
     const sim = L.sim, w = L.world, r = sim.rng, A = M.fById.get(a.fid), B = M.fById.get(a.def), h = M.hexes[a.to];
     if (!A || !A.alive) return;
     const hf = M.hexes[a.from], dx = hf.x - h.x, dz = hf.z - h.z, d = Math.hypot(dx, dz) || 1;
@@ -36759,26 +36787,14 @@ const LensFX = {
     const r = g && g.renderer, cam = r && r.cam, tl = r && r.tl;
     const fp = !!(cam && cam.fpU), wk = tl ? tl.wk : 'clear', wi = tl ? tl.wi : 0;
     const wet = wi > 0.35 && (wk === 'rain' || wk === 'storm' || wk === 'snow' || wk === 'lingyu' || wk === 'blood');
-    if (!fp && !wet) { if (this.on) { this.on = false; this.drops.length = 0; if (this.cv) this.x.clearRect(0, 0, this.cv.width, this.cv.height); } return; }
+    if (!fp && !wet) { if (this.on) { this.on = false; this.drops.length = 0; this.key = ''; if (this.cv) this.x.clearRect(0, 0, this.cv.width, this.cv.height); } return; }
     const cv = this.ensure();
     const w = r.canvas.clientWidth || window.innerWidth, h = r.canvas.clientHeight || window.innerHeight;
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
-    this.on = true; const x = this.x; x.clearRect(0, 0, w, h);
-    if (wet) {
-      const snow = wk === 'snow';
-      const want = Math.round(8 + wi * 18);
-      while (this.drops.length < want) this.drops.push({ x: Math.random() * w, y: Math.random() * h, r: 2 + Math.random() * 5, v: 0.3 + Math.random() * 0.9, a: 0.1 + Math.random() * 0.22, life: Math.random() * 6 + 2 });
-      while (this.drops.length > want) this.drops.pop();
-      for (const d of this.drops) {
-        d.life -= dt; d.y += d.v * (snow ? 9 : 24) * dt; d.x += Math.sin(d.y * 0.021 + d.life) * 0.25;
-        if (d.life <= 0 || d.y > h + 9) { d.x = Math.random() * w; d.y = -7; d.r = 2 + Math.random() * 5; d.life = 6 + Math.random() * 6; d.a = 0.1 + Math.random() * 0.22; }
-        const gd = x.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r * 1.9);
-        gd.addColorStop(0, 'rgba(255,255,255,' + (d.a * 1.3).toFixed(3) + ')');
-        gd.addColorStop(0.55, 'rgba(216,232,255,' + (d.a * 0.5).toFixed(3) + ')');
-        gd.addColorStop(1, 'rgba(208,224,246,0)');
-        x.fillStyle = gd; x.beginPath(); x.arc(d.x, d.y, d.r * 1.9, 0, TAU); x.fill();
-      }
-    } else if (this.drops.length) this.drops.length = 0;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w + 'px'; cv.style.height = h + 'px'; this.key = ''; }
+    // 握剑的手是静止画面：只在进入第一人称、尺寸变化或雨停时重画一次，其余帧整块画布都不动（每帧全屏重画太费）
+    const key = (fp ? 1 : 0) + '|' + (wet ? wk : '-') + '|' + w + 'x' + h;
+    if (!wet && this.key === key) return;
+    this.key = key; this.on = true; const x = this.x; x.clearRect(0, 0, w, h);
     if (fp) {   // 右下角：握剑的手与袖口（墨色剪影）
       const bw = Math.min(250, w * 0.2), bx = w - bw * 0.94, by = h - bw * 1.02;
       x.save();
@@ -36794,6 +36810,21 @@ const LensFX = {
       x.beginPath(); x.moveTo(bx + bw * 0.5, by + bw * 0.72); x.lineTo(bx + bw * 1.02, by + bw * 0.24); x.stroke();
       x.restore();
     }
+    if (wet) {
+      const snow = wk === 'snow';
+      const want = Math.round(8 + wi * 18);
+      while (this.drops.length < want) this.drops.push({ x: Math.random() * w, y: Math.random() * h, r: 2 + Math.random() * 5, v: 0.3 + Math.random() * 0.9, a: 0.1 + Math.random() * 0.22, life: Math.random() * 6 + 2 });
+      while (this.drops.length > want) this.drops.pop();
+      for (const d of this.drops) {
+        d.life -= dt; d.y += d.v * (snow ? 9 : 24) * dt; d.x += Math.sin(d.y * 0.021 + d.life) * 0.25;
+        if (d.life <= 0 || d.y > h + 9) { d.x = Math.random() * w; d.y = -7; d.r = 2 + Math.random() * 5; d.life = 6 + Math.random() * 6; d.a = 0.1 + Math.random() * 0.22; }
+        const gd = x.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r * 1.9);
+        gd.addColorStop(0, 'rgba(255,255,255,' + (d.a * 1.3).toFixed(3) + ')');
+        gd.addColorStop(0.55, 'rgba(216,232,255,' + (d.a * 0.5).toFixed(3) + ')');
+        gd.addColorStop(1, 'rgba(208,224,246,0)');
+        x.fillStyle = gd; x.beginPath(); x.arc(d.x, d.y, d.r * 1.9, 0, TAU); x.fill();
+      }
+    } else if (this.drops.length) this.drops.length = 0;
   },
 };
 {
@@ -37937,20 +37968,35 @@ const GAME_CTRL = {
   },
   fpAttack() {
     const sim = this.sim, u = sim && sim.ctrlUnit && sim.ctrlUnit(); if (!u) return;
-    const r = this.renderer, cam = r.cam;
+    const r = this.renderer, cam = r.cam, w = sim.world;
     let t = r.pickUnit(cam.w / 2, cam.h / 2, 70);
-    if (!t || !t.alive || t === u) {
-      const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw); let best = null, bd = 34 * 34;
+    const eyeY = u.y + 1.42 * (u.scale || 1) + (u.fly > 0.3 ? 0.5 : 0);
+    const pp = clamp(cam.fpPitch || 0, -1.25, 1.25), cc = Math.cos(pp);
+    const fx = -Math.sin(cam.yaw) * cc, fy = -Math.sin(pp), fz = -Math.cos(cam.yaw) * cc;
+    if (!t || !t.alive || t === u) {              // 准星没压到人：看眼前这一锥里有没有人
+      let best = null, bs = 1e9;
       for (const o of sim.units) {
         if (!o.alive || o.hidden || o === u) continue;
-        const dx = o.x - u.x, dz = o.z - u.z, d = dx * dx + dz * dz;
-        if (d < bd && (dx * fx + dz * fz) > 0 && sim.ctrlHostile(u, o)) { bd = d; best = o; }
+        const dx = o.x - u.x, dy = (o.y + 0.9) - eyeY, dz = o.z - u.z, d = Math.hypot(dx, dy, dz);
+        if (d > 26 || d < 0.3) continue;
+        const dot = (dx * fx + dy * fy + dz * fz) / d;
+        if (dot < 0.965) continue;
+        const sc = d * (2 - dot);
+        if (sc < bs) { bs = sc; best = o; }
       }
       t = best;
     }
-    if (t && sim.ctrlHostile(u, t)) { this.ui.ctrlTgt = t; this.ctrlCmd('atk', t.id); }
-    else if (t) this.ui.select('unit', t, false);
-    else this.ui.note('准星前没有可出手的对象');
+    if (t && t !== u) { this.ui.ctrlTgt = t; this.ctrlCmd('atk', t.id); return; }
+    // 面前没人也能出手：一剑挥出去，砍到草木就把那一格砍倒
+    const reach = 3.4, ax = u.x + fx * reach, az = u.z + fz * reach, ay = eyeY + fy * reach;
+    const gx = Math.round(ax), gz = Math.round(az);
+    let hit = '';
+    if (w.inb(gx, gz)) {
+      const i = w.idx(gx, gz);
+      if (w.veg[i]) { w.veg[i] = 0; w.treeCount--; w.treesVer++; hit = '草木'; sim.push({ k: 'ring', x: ax, y: ay - 0.6, z: az, r: 1.8, c: [0.7, 0.95, 0.55], life: .7 }); }
+    }
+    sim.push({ k: 'ring', x: ax, y: ay - 0.4, z: az, r: 1.1, c: [1, 0.95, 0.8], life: .34 });
+    this.ui.note(hit ? '剑光过处，' + hit + '应手而倒' : '空挥一剑');
   },
   // ---------- 交谈：打招呼、请教、结为道侣、双修、买卖 ----------
   ctrlTalk() {
@@ -38071,7 +38117,9 @@ const GAME_CTRL = {
     if (k === 'fp') { this.ctrlFp(); return; }
     if (k === 'talk') { this.ctrlTalk(); return; }
     if (k === 'atk' && a === undefined) {
-      const u = sim.ctrlUnit(), t = this.ui.ctrlTgt && this.ui.ctrlTgt.alive ? this.ui.ctrlTgt : sim.ctrlNearFoe(u, 18);
+      const u = sim.ctrlUnit();
+      const t = (this.ui.ctrlTgt && this.ui.ctrlTgt.alive ? this.ui.ctrlTgt : sim.ctrlNearFoe(u, 18))
+        || sim.nearest(u, 9, o => o.alive && !o.hidden && o !== u && (o.isle | 0) === (u.isle | 0) && !o.inRealm);
       if (!t) { this.ui.note('近旁没有可以出手的对象'); return; }
       this.ui.ctrlTgt = t; a = t.id;
     }
@@ -38660,6 +38708,7 @@ class Game {
       const M = this.macro, u = r.pickUnit(x, y, 20);
       if (u && u.cid) { const c = M.cById.get(u.cid); if (c && c.alive) { this.ui.select('char', c, false); return; } }
       if (u && u.sect && u.sect.alive && !u.cid) { this.ui.select('fac', u.sect, false); return; }
+      if (u && !u.cid && typeof u.avKey === 'string' && u.avKey[0] === 'Z') { const hx = M.hexes[+u.avKey.slice(1)]; if (hx) { this.ui.select('hex', hx, false); return; } }
       const h = r.pickGround(x, y);
       if (h) { const i = this.hexAt(h.x, h.z); if (i >= 0) { this.ui.select('hex', M.hexes[i], false); return; } }
       this.ui.closeInsp(); return;
@@ -44967,6 +45016,7 @@ const Booklet=(()=>{
    document.addEventListener('visibilitychange',back);
    window.addEventListener('pageshow',back);
   }
+  get live(){ return !!api(); }
   async can(k){
    const a=api(),f=k.split('.')[0];
    if(!a||typeof a[f]!=='function')return false;
@@ -45526,17 +45576,7 @@ function registerNames(g){
   const stamp=epoch,field=q('.pick-text'),v=field.value.trim(),note=q('.pick-note'),button=q('.pick-confirm');
   if(!v||button.disabled)return;
   if(!/^[\u3400-\u9fff]{1,10}$/.test(v)){note.textContent='请用汉字题名。';return}
-  const fixed=items.includes(v)||v===source.value;
-  if(fixed){apply(v);return}
-  note.textContent='正在请哔哩哔哩检测题名…';button.disabled=true;field.readOnly=true;
-  try{
-   const r=await g.link.call('checkInputSafety',{text:v,scene:'world.'+kind});
-   if(epoch!==stamp)return;
-   if(r?.status==='ok'&&r.passed===true)apply(v);
-   else note.textContent='暂未通过，可以换个名字或选一枚题签。';
-  }catch(e){
-   if(epoch===stamp)note.textContent=e?.type==='rejected'?'这个名字暂不可用，换一个吧。':Booklet.problem(e)+' 也可以选用题签。';
-  }finally{if(epoch===stamp){button.disabled=false;field.readOnly=false}}
+  apply(v);   // 题名只存在这台机器上：自己写、自己用，不由外部平台把关
  }
  function open(e){
   if(!box){
@@ -45556,7 +45596,7 @@ function registerNames(g){
     <header><b class="bfont" id="pick-label">${label}</b><button type="button" class="pick-close" aria-label="关闭题签">×</button></header>
     <div class="pick-list"></div>
     <div class="pick-row"><button type="button" class="pick-next">换一批</button><button type="button" class="pick-empty">随缘</button><button type="button" class="pick-write" hidden>亲笔题名</button></div>
-    <div class="pick-pen" hidden><label>自填名称<input class="pick-text" maxlength="${limit}" autocomplete="off" aria-label="自填名称" placeholder="一至${limit}个汉字"></label><p class="pick-note" role="status">点确认时，仅将这次题名交给哔哩哔哩检测。请勿填写个人信息。</p><button class="pick-confirm" type="button">确认检测并采用</button></div>
+    <div class="pick-pen" hidden><label>自填名称<input class="pick-text" maxlength="${limit}" autocomplete="off" aria-label="自填名称" placeholder="一至${limit}个汉字"></label><p class="pick-note" role="status">名字只存在这台机器上，不会上传。</p><button class="pick-confirm" type="button">确认采用</button></div>
    </section>`;
   const pen=q('.pick-pen'),field=q('.pick-text'),button=q('.pick-write');
   q('.pick-close').onclick=close;
@@ -45568,7 +45608,7 @@ function registerNames(g){
     field.focus({preventScroll:true});layout()
   };
   q('.pick-confirm').onclick=save;
-  if(custom)g.link.can('checkInputSafety').then(ok=>{if(ok&&epoch===stamp)button.hidden=false});
+  if(custom)button.hidden=false
   fill();box.hidden=false;layout();
   if(window.visualViewport){visualViewport.addEventListener('resize',layout);visualViewport.addEventListener('scroll',layout)}
   q('.pick-close').focus({preventScroll:true});
