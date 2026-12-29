@@ -15840,6 +15840,7 @@ const AGGRO_PRESETS = {
 const RACE_NAME = ['人族', '妖兽', '妖族'];
 const SKILL_NM = { 1: '剑气斩', 2: '五行术潮', 3: '崩山拳', 4: '人兽合击', 5: '金刚伏魔', 6: '血煞噬灵', 7: '真身扑击', 8: '断岳刀', 9: '穿云枪', 10: '乱神曲' };
 const ST = { IDLE: 0, WANDER: 1, WORK: 2, REST: 3, CULT: 4, TRAVEL: 5, FIGHT: 6, FLEE: 7, TRIB: 8, ASCEND: 9, SEEK: 10, SETTLE: 11, RAID: 12, PORTAL: 13, DEFEND: 14 };
+const CULT_YR = 0.55;   // 名修每年静修所得占「一境所需年数」的比例：节奏略快于旧版，但不至于飞涨
 const STATE_NAME = ['发呆', '闲逛', '劳作', '歇息', '打坐修炼', '赶路', '激战', '逃命', '渡劫', '飞升', '寻宝', '迁徙', '劫掠', '探秘', '守山'];
 const GOAL = { NONE: 0, CULT: 1, JOIN: 2, FOUND: 3, SECT: 4, HOME: 5 };
 const RANK = ['外门弟子', '内门弟子', '长老', '宗主'];
@@ -27694,7 +27695,7 @@ Object.assign(Macro.prototype, {
       if (law('age',this) && this.age(c) >= c.life) { this.charDie(c, '寿元耗尽，坐化', null); continue; }
       if (c.bless > 0) c.bless--;
       if (!(c.stage === 3 && c.cult >= 1)) {
-        c.cult += 1 / this.stageYears(c);
+        c.cult += CULT_YR / this.stageYears(c);
         while (c.cult >= 1 && c.stage < 3) { c.cult -= 1; c.stage++; }
         if (c.stage === 3 && c.cult > 1) c.cult = 1;
       }
