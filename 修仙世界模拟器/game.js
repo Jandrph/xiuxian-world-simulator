@@ -508,7 +508,7 @@ const SPECIES = [
   { key: 'fish', name: '鱼', adj: ['银鳞', '碧鳞', '墨鲤', '金鳞'], c1: [0.45, 0.68, 0.82], c2: [0.2, 0.35, 0.55], size: 0.7, pow: 1.05, sur: '鲛', aquatic: 1 },
   { key: 'jiao', name: '蛟', adj: ['青鳞', '赤须', '翻江', '玄冥'], c1: [0.18, 0.44, 0.38], c2: [0.8, 0.78, 0.4], size: 1.5, pow: 2.7, sur: '蛟', aquatic: 1 },
   { key: 'kun', name: '鲲', adj: ['北冥', '银脊', '云纹', '吞舟'], c1: [0.23, 0.42, 0.6], c2: [0.88, 0.92, 0.96], size: 2.2, pow: 3.1, sur: '鲲', aquatic: 1 },
-  { key: 'crab', name: '蟹', adj: ['铁甲', '赤壳', '横行', '巨螯'], c1: [0.78, 0.32, 0.2], c2: [0.96, 0.82, 0.72], size: 0.75, pow: 1.15, sur: '蟹', aquatic: 1 },
+  { key: 'crab', name: '蟹', adj: ['铁甲', '赤壳', '横行', '巨螯'], c1: [0.78, 0.32, 0.2], c2: [0.96, 0.82, 0.72], size: 1.05, pow: 1.15, sur: '蟹', aquatic: 1 },
 ];
 // 半水栖的兽种：湖海之格也能降生（鱼是纯水族）
 const SP_LAND = SPECIES.map((s, i) => s.aquatic ? -1 : i).filter(i => i >= 0);
@@ -6102,6 +6102,99 @@ function vbFish() {
   return { S, pv: {}, seg: { seg: 'z' }, z0: 16.5, segLen: 7, geo: [0, 0, 1, 0], kind: [0, 0, 1, 0] };
 }
 
+// ---------- 蛟：蛇身而龙首，棘鳍、长须（比鱼长，比蛇粗） ----------
+function vbJiao() {
+  const S = new Sculpt(5, 0, 12, -26, 22, 2), F = tA(1);
+  const sx = z => Math.sin((16 - z) * 0.19) * 1.15 * smooth(18, 8, z);
+  S.label('head');
+  S.ell(0, 5.0, 15.6, 2.3, 2.2, 3.0, F); S.ell(0, 5.4, 17.4, 1.6, 1.5, 1.7, F);
+  S.tube([0, 5.2, 18.4], [0, 4.6, 20.6], 1.0, 0.7, F);                     // 吻
+  S.ell(-1.55, 6.1, 16.4, 0.5, 0.45, 0.45, fEye([240, 206, 90]));
+  S.ell(-1.8, 6.1, 16.45, 0.26, 0.44, 0.2, fX([14, 10, 8]));
+  S.chain([[-1.3, 8.2, 15.4], [-2.2, 11.4, 13.6], [-1.6, 13.0, 12.2]], [0.55, 0.34, 0.16], fX([222, 210, 152]));   // 角
+  S.chain([[-1.4, 4.6, 19.4], [-2.6, 4.0, 21.6], [-1.8, 3.4, 23.0]], [0.22, 0.16, 0.1], fX([226, 214, 170]));     // 须
+  S.mirror();
+  S.label('seg');
+  { const P = [[4.4, 12], [4.9, 6], [5.0, 0], [4.8, -6], [4.2, -12], [3.2, -18], [1.6, -22], [0.5, -24.5]];
+    S.chain(P.map(([y, z]) => [sx(z), y, z]), [2.0, 2.5, 2.75, 2.7, 2.4, 1.7, 1.0, 0.4], F, 0.86); }
+  for (let z = 8; z >= -22; z -= 5) S.chain([[sx(z), 6.6, z], [sx(z), 8.6, z - 1.8]], [0.28, 0.06], F, 0.8);   // 背棘
+  S.ell(sx(-25.6), 5.0, -26.2, 0.34, 2.6, 2.1, F);                            // 尾鳍
+  S.label('fold');
+  S.ell(-2.9, 4.4, 8.4, 1.7, 0.7, 3.2, F);                                    // 胸鳍
+  S.mirror();
+  S.paint((x, y, z, c, lb) => {
+    if (vMode(c) !== VM.TA) return;
+    const ax = Math.abs(x - sx(z));
+    if (y < 3.3 || lb === 'fold') return tC(0.92 + 0.12 * ((Math.floor(z * 1.6) & 1) ? 1 : 0.82));   // 腹金
+    if (z > 16.5) return tA(0.92 + (vn2(x, y, z, 3) - 0.5) * 0.1);
+    const zz = ((z * 1.1) | 0) & 3;
+    if (ax > 1.7 && zz === 0) return tB(0.94);
+    return tA(0.95 + 0.1 * smooth(3, 5.5, y) + (vn2(x, y, z, 4) - 0.5) * 0.08);
+  });
+  return { S, pv: {}, seg: { seg: 'z' }, z0: 16.5, segLen: 6, geo: [0, 0, 1, 0], kind: [0, 0, 1, 0] };
+}
+
+// ---------- 鲲：北冥巨物，背阔腹白，尾扫如帆 ----------
+function vbKun() {
+  const S = new Sculpt(7.5, 0, 16, -26, 22, 2), F = tA(1);
+  const sx = z => Math.sin((16 - z) * 0.18) * 1.5 * smooth(18, 6, z);
+  S.label('head');
+  S.ell(0, 7.4, 14.6, 4.4, 4.2, 5.4, F); S.ell(0, 8.0, 18.2, 3.2, 2.8, 2.6, F);
+  S.ell(0, 4.4, 19.4, 2.4, 1.2, 2.0, F);                                     // 巨口
+  S.ell(-3.0, 9.0, 15.4, 0.85, 0.7, 0.7, fEye([236, 226, 190]));
+  S.ell(-3.5, 9.0, 15.5, 0.4, 0.62, 0.3, fX([12, 10, 8]));
+  S.mirror();
+  S.label('seg');
+  { const P = [[7.2, 10], [8.0, 4], [8.2, -2], [7.6, -8], [6.6, -14], [4.8, -19], [2.4, -22]];
+    S.chain(P.map(([y, z]) => [sx(z), y, z]), [4.2, 4.9, 5.0, 4.6, 3.5, 2.0, 0.8], F, 0.84); }
+  S.chain([[sx(6), 11.4, 6], [sx(2), 14.0, 2], [sx(-2), 14.4, -2], [sx(-6), 12.6, -6]], [0.3, 0.34, 0.34, 0.2], F, 0.6);
+  S.ell(sx(-24.6), 6.0, -25.0, 0.6, 5.4, 3.6, F);                             // 巨尾
+  S.label('fold');
+  S.ell(-4.6, 6.0, 6.0, 2.8, 1.0, 4.4, F);                                    // 大胸鳍
+  S.mirror();
+  S.paint((x, y, z, c, lb) => {
+    if (vMode(c) !== VM.TA) return;
+    const ax = Math.abs(x - sx(z));
+    if (y < 5.2 || lb === 'fold') return tC(0.95 + 0.1 * ((Math.floor(z * 1.3) & 1) ? 1 : 0.85));
+    if (z > 17) return tA(0.94 + (vn2(x, y, z, 3) - 0.5) * 0.08);
+    const zz = ((z * 0.9) | 0) & 5;
+    if (ax > 3 && zz === 0) return tB(0.95);
+    return tA(0.95 + 0.12 * smooth(4, 9, y) + (vn2(x, y, z, 4) - 0.5) * 0.07);
+  });
+  return { S, pv: {}, seg: { seg: 'z' }, z0: 15.5, segLen: 8, geo: [0, 0, 1, 0], kind: [0, 0, 1, 0] };
+}
+
+// ---------- 蟹：扁圆甲壳、一对大螯、八足横行 ----------
+function vbCrab() {
+  const S = new Sculpt(9, 0, 9, -10, 11, 2), F = tA(1);
+  S.label('body');
+  S.ell(0, 3.4, 0, 7.2, 3.4, 6.2, F); S.cut((x, y) => y < 1.6);
+  S.ell(0, 4.4, 0, 6.4, 1.5, 5.4, tA(1.06));
+  S.ell(0, 2.4, 0, 6.8, 1.2, 5.8, tC(0.96));
+  S.label('head');
+  S.tube([-2.2, 5.0, 3.4], [-2.4, 6.6, 4.0], 0.6, 0.4, F);
+  S.ell(-2.4, 7.0, 4.2, 0.62, 0.6, 0.62, fEye([236, 220, 160]));
+  S.label('armR');
+  S.chain([[-5.4, 3.6, 3.6], [-7.6, 3.2, 5.4], [-8.6, 3.0, 6.8]], [1.5, 1.3, 1.1], F, 0.8);      // 螯臂
+  S.ell(-8.9, 3.0, 8.2, 1.5, 1.2, 1.7, tA(1.18));                                               // 螯掌
+  S.tube([-9.2, 3.2, 9.6], [-8.6, 2.6, 11.4], 0.62, 0.3, CLAW);                                  // 上钳
+  S.tube([-8.4, 2.4, 9.2], [-7.4, 1.8, 10.8], 0.46, 0.22, CLAW);                                 // 下钳
+  S.label('legFR'); S.chain([[-6.2, 2.4, 1.6], [-8.4, 1.5, 2.6], [-9.4, 0.8, 3.4]], [0.95, 0.7, 0.5], F, 0.7);
+  S.label('legBR'); S.chain([[-6.0, 2.4, -1.6], [-8.2, 1.5, -2.6], [-9.2, 0.8, -3.4]], [0.95, 0.7, 0.5], F, 0.7);
+  S.mirror();
+  S.paint((x, y, z, c, lb) => {
+    const v = vMode(c); if (v !== VM.TA && v !== VM.TC) return;
+    if (lb === 'body' || lb === 'head') {
+      if (y < 3.2 && v === VM.TA) return tA(1.22 + (vn2(x, y, z, 3) - 0.5) * 0.08);
+      const k = Math.round(Math.atan2(z, x) * 2.6);
+      if (Math.abs(Math.atan2(z, x) - k / 2.6) < 0.06) return tB(0.92);
+      return v === VM.TC ? tC(0.95) : tA(1.05 + (vn2(x, y, z, 5) - 0.5) * 0.08);
+    }
+    return tA(1.14 + (vn2(x, y, z, 6) - 0.5) * 0.08);
+  });
+  return { S, pv: { armR: [-5.4, 3.6, 3.6], armL: [5.4, 3.6, 3.6], legFR: [-6.2, 2.4, 1.6], legFL: [6.2, 2.4, 1.6], legBR: [-6.0, 2.4, -1.6], legBL: [6.0, 2.4, -1.6] }, geo: [0.1, 0.5, 0.6, 0] };
+}
+
 // ---------- 猿：肩宽臂长、微微佝偻；面、掌、足露出浅色的皮 ----------
 function vbApe() {
   const S = new Sculpt(9, 0, 30, -7, 9, 2), F = tA(1);
@@ -6541,7 +6634,7 @@ function vbTengshe() {
 
 const VB_XKEYS = ['x0', 'x1', 'x2', 'x3', 'x4', 'x5'];
 const VB_MODELS = { wolf: vbWolf, tiger: vbTiger, bear: () => vbBear(false), bearP: () => vbBear(true), fox: () => vbFox(false), fox9: () => vbFox(true), snake: vbSnake, ape: vbApe, crane: vbCrane, eagle: vbEagle, turtle: vbTurtle, deer: vbDeer, fish: vbFish, x0: vbQiongqi, x1: vbTaotie, x2: vbHundun, x3: vbZhuyan, x4: vbBifang, x5: vbTengshe };
-VB_MODELS.jiao = vbSnake; VB_MODELS.kun = vbFish; VB_MODELS.crab = vbTurtle;
+VB_MODELS.jiao = vbJiao; VB_MODELS.kun = vbKun; VB_MODELS.crab = vbCrab; VB_MODELS.fish = vbFish;
 
 
 // 四边形库由 test/bake.cjs 和 test/tilepack.py 生成，未命中时保留现场建模。
@@ -9781,6 +9874,7 @@ class Renderer {
       if (!this.cam.project(u.x, u.y + 0.5 * u.scale, u.z, out)) continue;
       const dx = out[0] - px, dy = out[1] - py; let dd = dx * dx + dy * dy;
       if (u.realm > 0) dd *= 0.7;
+      if (u.race === 1 && u.sp >= 0 && SPECIES[u.sp] && SPECIES[u.sp].aquatic) dd *= 0.45;   // 水里的鱼鳖个头小，点选半径放宽一半
       if (dd < bd) { bd = dd; best = u; }
     }
     return best;
@@ -16030,8 +16124,9 @@ class Sim {
     if (u.fly > 0) {
       const ahead = w.hAt(u.x + Math.sin(u.yaw) * 3, u.z + Math.cos(u.yaw) * 3);
       ty = lerp(gh, Math.max(gh, ahead, w.SEA, up) + 3.2 + Math.min(u.realm, 9) * 0.25, u.fly);
+      if (SPECIES[u.sp] && SPECIES[u.sp].aquatic) ty = Math.max(ty, w.SEA + 0.15);
       u.y += (ty - u.y) * 0.22;
-    } else u.y += (ty - u.y) * 0.6;
+    } else { if (SPECIES[u.sp] && SPECIES[u.sp].aquatic) ty = Math.max(ty, w.SEA + 0.15); u.y += (ty - u.y) * 0.6; }
     u._sv = (!u.moving && u.fly === 0 && Math.abs(u.y - ty) < 0.004) ? w.terrainVer : -1;
   }
 
@@ -18591,7 +18686,7 @@ Object.assign(Sim.prototype, {
     const aq = u.race === 1 && SPECIES[u.sp] && SPECIES[u.sp].aquatic;
     if (aq) { for (let k = 0; k < 30 && w.inb(u.x | 0, u.z | 0) && !w.waterAt(u.x, u.z); k++) { u.x = clamp(u.x + r.range(-4, 4), 1, w.W - 2); u.z = clamp(u.z + r.range(-4, 4), 1, w.D - 2); } }
     else for (let k = 0; k < 30 && w.waterAt(u.x, u.z); k++) { u.x = clamp(u.x + r.range(-3, 3), 1, w.W - 2); u.z = clamp(u.z + r.range(-3, 3), 1, w.D - 2); }
-    u.px = u.x; u.pz = u.z; u.tx = u.x; u.tz = u.z; u.y = u.py = w.hAt(u.x, u.z); u._sv = -1;
+    u.px = u.x; u.pz = u.z; u.tx = u.x; u.tz = u.z; u.y = u.py = aq ? Math.max(w.hAt(u.x, u.z), w.SEA + 0.15) : w.hAt(u.x, u.z); u._sv = -1;
     if (u.isle) { const o = w.skyAt(u.x, u.z); if (o && o.id === u.isle) u.y = u.py = w._skyY; else u.isle = 0; }
   },
 
@@ -20472,7 +20567,9 @@ Object.assign(Sim.prototype, {
   thinkBoss(u) {
     const r = this.rng;
     u.hunger = 999;
-    const foe = this.nearest(u, 16, o => o.target === u && !o.hidden) || this.nearest(u, 14, o => o.race !== 1 && o.realm >= 1 && !o.hidden && !o.held) || (r.chance(0.45) ? this.nearest(u, 10, o => o.race !== 1 && !o.hidden && !o.held) : null);
+    const foe = this.nearest(u, 30, o => o.target === u && !o.hidden)
+      || this.nearest(u, 32, o => o.race !== 1 && !o.hidden && !o.held)
+      || (r.chance(0.8) ? this.nearest(u, 52, o => o.race !== 1 && o.realm >= 1 && !o.hidden && !o.held) : null);   // 凶兽见人就扑：方圆三十步内不留活口
     if (foe) { this.engage(u, foe); return; }
     let tx = u.x + r.range(-10, 10), tz = u.z + r.range(-10, 10);
     const v = this.nearestVillage(u.x, u.z, 300, vv => vv.members.size > 0), s = this.sects.filter(q => q.alive).sort((a, b) => d2(a.hq.x, a.hq.z, u.x, u.z) - d2(b.hq.x, b.hq.z, u.x, u.z))[0];
@@ -20486,8 +20583,8 @@ Object.assign(Sim.prototype, {
     if (!u || !u.alive) { this.xiong = null; return; }
     // 震地：四周生灵尽受其害，屋舍倾颓
     if (u.state === ST.FIGHT && this.tick >= (u.stompT || 0)) {
-      u.stompT = this.tick + 40 + r.int(0, 20);
-      const R = 5.5, n = this.grid.query(u.x, u.z, R, this.qbuf), arr = this.qbuf.slice(0, n);
+      u.stompT = this.tick + 20 + r.int(0, 12);
+      const R = 6.6, n = this.grid.query(u.x, u.z, R, this.qbuf), arr = this.qbuf.slice(0, n);
       for (const o of arr) { if (o === u || !o.alive || o.hidden || o.held || o.race === 1) continue; const d = Math.sqrt(d2(o.x, o.z, u.x, u.z)); o.hp -= u.power * 0.4 * (1 - d / (R + 1)) * (o.bless > 0 ? 0.5 : 1); if (o.hp <= 0) { this.kill(o, `被凶兽${u.name}一击震碎`, u); if (!o.alive) u.bossKills++; } else if (o.realm < Math.max(1, u.realm - 4)) this.flee(o, u.x, u.z); }
       for (const b of [...w.buildings]) if (!b.ruin && d2(b.x, b.z, u.x, u.z) < 4.5 * 4.5 && r.chance(0.5)) { w.ruinBuilding(b); for (const v of this.villages) if (v.alive) { v.houses = v.houses.filter(h => !h.ruin); v.civic = (v.civic || []).filter(h => !h.ruin); } }
       this.push({ k: 'xiong', id: u.id, x: u.x, y: u.y, z: u.z, stomp: 1, r: R, c: BLOOD[u.blood].col });
@@ -33809,6 +33906,19 @@ class UI {
     const v = e.target.closest('[data-vid]'); if (v) { const o = sim.villages.find(x => x.id === +v.dataset.vid); if (o) this.select('village', o, true); }
   }
 
+  // 祥兽卡片：点大地图上的祥兽身影，先看它是什么、在哪、泽被几年
+  xiangInfo(hi) {
+    const g = this.g, M = g.macro, h = M && M.hexes[hi], X = h && h.xiang; if (!X) return false;
+    const D = XIANG_DEFS[X.k % XIANG_DEFS.length], sp = SPECIES.find(s2 => s2.key === D.sp);
+    const yrs = Math.max(1, Math.round((M.tick - X.born) / TPY));
+    this.modal(`<div class="dlg names"><h2 class="bfont">${escHtml(D.n)}</h2><p>${escHtml(D.w)}</p>
+      <div class="sp-row"><span class="sp-l">栖居</span><div>${escHtml(h.name)} · ${escHtml(htName(h.t, M.kind))}</div></div>
+      <div class="sp-row"><span class="sp-l">兽形</span><div>${escHtml(sp ? sp.name : '祥兽')} · ${escHtml(REALM[Math.min(X.realm, RMAX)])}</div></div>
+      <div class="sp-row"><span class="sp-l">降临</span><div>已在此泽被 ${yrs} 年（约三十六年后功成归天，留一片福地）</div></div>
+      <div class="dlg-acts"><button type="button" class="btn primary" data-n="close">知道了</button></div></div>`);
+    const m = this.el.modal; m.querySelector('[data-n=close]').onclick = () => this.closeModal();
+    return true;
+  }
   // ---------- 详情卡 ----------
   select(kind, o, focus) {
     if (!this.sel || this.sel.o !== o) this.pillsOpen = false;
@@ -38810,7 +38920,7 @@ class Game {
       const M = this.macro, u = r.pickUnit(x, y, 20);
       if (u && u.cid) { const c = M.cById.get(u.cid); if (c && c.alive) { this.ui.select('char', c, false); return; } }
       if (u && u.sect && u.sect.alive && !u.cid) { this.ui.select('fac', u.sect, false); return; }
-      if (u && !u.cid && typeof u.avKey === 'string' && u.avKey[0] === 'Z') { const hx = M.hexes[+u.avKey.slice(1)]; if (hx) { this.ui.select('hex', hx, false); return; } }
+      if (u && !u.cid && typeof u.avKey === 'string' && u.avKey[0] === 'Z') { const hi2 = +u.avKey.slice(1), hx = M.hexes[hi2]; if (hx) { this.ui.select('hex', hx, false); this.ui.xiangInfo(hi2); return; } }
       const h = r.pickGround(x, y);
       if (h) { const i = this.hexAt(h.x, h.z); if (i >= 0) { this.ui.select('hex', M.hexes[i], false); return; } }
       this.ui.closeInsp(); return;
@@ -40147,13 +40257,13 @@ const WILD_MAC = [
     return {id:'wild_'+s.key,group:'妖兽',name,ic:'beast',species,
       hint:'点陆地放置'+name+(s.fly?'，可展翼飞行':'，降临此格可见兽群')};
   }),
-  {id:'wild_fish',group:'妖兽',name:'游鱼',ic:'beast',species:SPECIES.findIndex(s=>s.key==='fish'),water:true,
+  {id:'wild_fish',group:'妖兽',name:'游鱼',ic:'beast',species:SPECIES.findIndex(s=>s.key==='fish'),water:true,sprite:'wild16',
     hint:'点水面放入游鱼：江河湖海里成群游弋，可修炼化形；放不上陆地'},
-  {id:'wild_jiao',group:'妖兽',name:'蛟龙',ic:'beast',species:SPECIES.findIndex(s=>s.key==='jiao'),water:true,sprite:'wild4',
+  {id:'wild_jiao',group:'妖兽',name:'蛟龙',ic:'beast',species:SPECIES.findIndex(s=>s.key==='jiao'),water:true,sprite:'wild17',
     hint:'点水面放入蛟龙：鳞族之长，翻江倒海、兴风作浪，最易化龙；放不上陆地'},
-  {id:'wild_kun',group:'妖兽',name:'鲲',ic:'beast',species:SPECIES.findIndex(s=>s.key==='kun'),water:true,sprite:'wild10',
+  {id:'wild_kun',group:'妖兽',name:'鲲',ic:'beast',species:SPECIES.findIndex(s=>s.key==='kun'),water:true,sprite:'wild18',
     hint:'点水面放入鲲：北冥巨物，吞舟覆舰，一头便占满一片水域；放不上陆地'},
-  {id:'wild_crab',group:'妖兽',name:'巨蟹',ic:'beast',species:SPECIES.findIndex(s=>s.key==='crab'),water:true,sprite:'wild8',
+  {id:'wild_crab',group:'妖兽',name:'巨蟹',ic:'beast',species:SPECIES.findIndex(s=>s.key==='crab'),water:true,sprite:'wild19',
     hint:'点水面放入巨蟹：浅滩礁石间横行，甲壳坚硬、双螯如钳；放不上陆地'},
   {id:'wild_deer',group:'妖兽',name:'梅花鹿',ic:'beast',species:9,water:false,
     hint:'点陆地放置梅花鹿，降临此格可见兽群'},
@@ -40886,7 +40996,7 @@ function forgeShelf(mac,realm){
   }
   for(const p of people)if(p.art)add('百艺',{...p,sprite:'craft'+(p.art-1)});
   for(const p of people)if(p.job)add('营生',{...p,sprite:FORGE_JOBS[p.job]});
-  for(const p of wild)add(p.group,{...p,sprite:'wild'+(p.boss==null?p.species:p.boss+10)});
+  for(const p of wild)add(p.group,{...p,sprite:p.sprite||('wild'+(p.boss==null?p.species:p.boss+10))});
   if(old.xiang)add('妖兽',{...old.xiang,name:'祥兽'});   // 祥兽与妖兽同列，不再藏在「机缘」最末一格
   add('凶兽',{...old.xiong,name:'随机',hint:'随缘唤醒一头凶兽，一界仅容一头'});
   const disasters=['bolt','meteor','fire','quake','tsunami','volcano','plague','tide','jiang','rift','demon','trib','mad','annihilate'];
