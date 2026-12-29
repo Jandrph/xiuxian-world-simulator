@@ -29295,7 +29295,10 @@ Object.assign(Macro.prototype, {
     else { const near = land.filter(h => hexDist(this.G, h.i, c.soul.loc) <= 3); loc = r.pick(near.length ? near : land).i; }
     c.prev = Math.max(c.prev || 0, prevR); c.lives = (c.lives || 0) + 1;
     Object.assign(c, { alive: true, cause: '', deathT: 0, killer: '', soul: null, trib: null, portal: 0, inLocal: false, secl: 0, asc: false, fid: 0, title: '', loc, trea: null, bag: null, _tr: null, stage: 0, cult: 0, bless: 0, mate: 0, blood: 0, bpur: 0, pet: null, zlB: 0, nirv: 0, bang: null, bangP: null });
+    const upper = this.kind !== 'human' && this.kind !== 'gu';
     if (k === 'seize') { c.realm = Math.max(rb.lo, prevR - 2); c.birth = this.tick - Math.round(r.range(22, 45) * TPY); }
+    // 上界并无凡俗童年：转世也只是借体重生，境界只回落两重，不至于一朝打回炼气
+    else if (upper) { c.realm = Math.max(rb.lo, prevR - 2); c.birth = this.tick - Math.round(r.range(16, 30) * TPY); }
     else { c.realm = rb.lo; c.birth = this.tick - Math.round(r.range(14, 17) * TPY); }
     c.life = Math.max(LIFESPAN[c.realm] * r.range(0.9, 1.15) * giftOf(c).life, this.age(c) + 30);
     c.robe = c.align === 2 ? DEMON_ROBE.slice() : LOOSE_ROBE.slice();
