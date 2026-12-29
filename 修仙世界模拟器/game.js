@@ -29021,7 +29021,7 @@ Object.assign(Macro.prototype, {
     if (!b || a === b) return '';
     const dn = o => this.dn(o);
     if (kind === 'mate') {
-      for (const o of [a, b]) { const m = o.mate && this.cById.get(o.mate); if (m && m.mate === o.id) m.mate = 0; if (o.rival === (o === a ? b.id : a.id)) o.rival = 0; }
+      if (a.rival === b.id) a.rival = 0; if (b.rival === a.id) b.rival = 0;
       a.mate = b.id; b.mate = a.id;
       this.deed(a, `天道牵线，与${dn(b)}结为道侣`); this.deed(b, `天道牵线，与${dn(a)}结为道侣`);
       this.log(`${dn(a)}与${dn(b)}在天道见证下结为道侣`, 2, a.loc, a, a.fid);
@@ -29029,9 +29029,7 @@ Object.assign(Macro.prototype, {
     }
     if (kind === 'master' || kind === 'disc') {
       const t = kind === 'master' ? b : a, d = kind === 'master' ? a : b;
-      if (d.master) { const om = this.cById.get(d.master); if (om) om.discs = (om.discs || []).filter(x => x !== d.id); }
-      if (t.master === d.id) { t.master = 0; t.discs = (t.discs || []).filter(x => x !== t.id); }
-      d.master = t.id; (t.discs = t.discs || []).push(d.id);
+      d.master = t.id; (t.discs = t.discs || []); if (!t.discs.includes(d.id)) t.discs.push(d.id);
       this.deed(d, `得天道作伐，拜${dn(t)}为师`); this.deed(t, `得天道作伐，收${dn(d)}为徒`);
       this.log(`${dn(t)}收${dn(d)}为弟子`, 2, t.loc, t, t.fid);
       return '师徒';
