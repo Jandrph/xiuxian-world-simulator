@@ -17236,6 +17236,8 @@ const PATHS = [
   { k: 'shadow', n: '影修', dao: '影杀之道', d: '藏身暗影、一击毙命：会心一击极多，身法鬼魅，但护体薄弱', atk: 1.42, hp: 0.86, spd: 1.32, sense: 1.05, tr: { crit: 0.24, dodge: 0.08 }, col: [0.52, 0.4, 0.74] },
   { k: 'corpse', n: '尸修', dao: '炼尸之道', d: '炼尸为傀、以尸养身：皮糙肉厚，出手带尸毒', atk: 1.18, hp: 1.42, spd: 0.9, sense: 0.95, tr: { armor: 0.86, poison: 0.25, drain: 0.05 }, col: [0.5, 0.66, 0.42] },
   { k: 'war', n: '兵修', dao: '兵家之道', d: '兵家杀伐之道：统兵作战时麾下更勇，宗门战事更易取胜', atk: 1.26, hp: 1.25, spd: 1.02, sense: 1, war: 1.25, tr: { crit: 0.06 }, col: [0.86, 0.42, 0.32] },
+  // —— 香火道：不靠灵根，只受人间香火（凡人、妖兽借香火入道） ——
+  { k: 'incense', n: '香火修士', dao: '香火之道', d: '不靠灵根，只受人间香火：香火越盛修为涨得越快；庙祝之地，凡人与妖兽亦可借此入道', atk: 1.06, hp: 1.08, spd: 1, sense: 1.12, col: [1, 0.78, 0.45] },
 ];
 const PATH_IDX = {}; PATHS.forEach((P, i) => { if (P) PATH_IDX[P.k] = i; });
 // 道途相克：攻者之道克守者之道，伤害 ×1.18；被克则 ×0.88
@@ -28367,7 +28369,7 @@ Object.assign(Macro.prototype, {
       if (!c.alive || c.race !== 0 || c.realm < 3 || c.path2) continue;
       if (!r.chance(0.35)) continue;
       let p2 = r.int(1, n); if (p2 === c.path || p2 === 5 || p2 === 7) p2 = (p2 % n) + 1; if (p2 === c.path || p2 === 5 || p2 === 7) p2 = 1;
-      c.path2 = p2; c.cult += 80;
+      c.path2 = p2; c.cult += 0.05;
       this.deed(c, `兼修${PATHS[p2].n}`);
     }
   },
@@ -28379,9 +28381,9 @@ Object.assign(Macro.prototype, {
       const F = r.pick(live), ms = this.charsOf(F).filter(c => c.alive && !c.inLocal && !c.trib && !c.portal && c.realm >= 1);
       if (!ms.length) continue;
       const c = r.pick(ms), roll = r.next();
-      if (roll < 0.45) { c.cult += 120; c.comp = Math.min(100, (c.comp || 0) + 2); this.deed(c, '外出游历，见山川灵秀，道心大进'); }
-      else if (roll < 0.8) { F.stones += 30; c.cult += 60; this.log(`${F.name}弟子${this.short(c)}游历归来，带回灵石三十`, 1, c.loc, c, F.id); }
-      else { c.cult += 300; this.log(`${this.dn(c)}游历名山大川归来，修为大进`, 2, c.loc, c, F.id); }
+      if (roll < 0.45) { c.cult += 0.08; c.comp = Math.min(100, (c.comp || 0) + 2); this.deed(c, '外出游历，见山川灵秀，道心大进'); }
+      else if (roll < 0.8) { F.stones += 30; c.cult += 0.06; this.log(`${F.name}弟子${this.short(c)}游历归来，带回灵石三十`, 1, c.loc, c, F.id); }
+      else { c.cult += 0.15; this.log(`${this.dn(c)}游历名山大川归来，修为大进`, 2, c.loc, c, F.id); }
     }
   },
   // 香火：福泽之地受供奉，庙祝日盛
@@ -28393,7 +28395,32 @@ Object.assign(Macro.prototype, {
       for (const h of this.hexesOf(F)) { if ((h.bless && h.bless > this.tick) || h.vein >= 1 || h.xiang) holy++; }
       if (holy) f += 4 * holy; else f = Math.max(0, f - 1);
       F.faith = clamp(f, 0, 100);
-      if (F.faith >= 60 && r.chance(0.1)) { F.stones += 10; for (const c of this.charsOf(F)) if (c.alive) c.cult += 20; this.log(`${F.name}境内香火鼎盛，庙祝日盛，门人修行更勤`, 1, F.cap, null, F.id); }
+      if (F.faith >= 60 && r.chance(0.1)) { F.stones += 10; for (const c of this.charsOf(F)) if (c.alive) c.cult += 0.05; this.log(`${F.name}境内香火鼎盛，庙祝日盛，门人修行更勤`, 1, F.cap, null, F.id); }
+      // 香火道：香火足了，不具灵根的凡人与开了灵智的妖兽都能借香火修行
+      for (const c of this.charsOf(F)) if (c.alive && c.path === 21) {
+        c.cult += F.faith * 0.0008;
+        while (c.cult >= 1 && c.stage < 3) { c.cult -= 1; c.stage++; }
+        if (c.stage === 3 && c.cult >= 1 && r.chance(0.5)) this.tryBreak(c);   // 香火养出来的修为，同样要过破境这一关
+      }
+      if (F.faith >= 30 && r.chance(0.04 + F.faith / 1500)) {
+        const hs = this.hexesOf(F).filter(h => (h.pop || 0) > 0);
+        if (hs.length) {
+          const h = r.pick(hs), c = this.mkChar({ realm: 1, loc: h.i, align: F.align, fid: F.id });
+          c.path = 21; c.root = 0; c.comp = Math.max(c.comp, 50);
+          h.pop = Math.max(0, (h.pop || 1) - 1);
+          this.deed(c, '不具灵根，却受一方香火供奉，借香火入道');
+          this.log(`${h.name}一介凡人不具灵根，却因满城香火，竟借香火入道成了香火修士`, 2, h.i, c, F.id);
+        }
+      }
+      if (F.faith >= 40 && r.chance(0.03 + F.faith / 2000)) {
+        const hs2 = this.hexesOf(F);
+        if (hs2.length) {
+          const h2 = r.pick(hs2), yc = this.mkChar({ race: 2, realm: 1, loc: h2.i, align: 3, fid: F.id });
+          yc.path = 21; yc.cult = 0.2;
+          this.deed(yc, '受一方香火供奉，开了灵智，借香火入道');
+          this.log(`${h2.name}一头${yc.name}受香火供奉，开了灵智，借香火修行`, 2, h2.i, yc, F.id);
+        }
+      }
     }
   },
   resolveBattle(a) {
