@@ -28325,6 +28325,18 @@ Object.assign(Macro.prototype, {
         if (F.rel[S.id] === undefined) F.rel[S.id] = -20;
       }
     }
+    // 宗主见死不救：附庸被攻伐，宗主却不肯替它出头，附庸便要离心
+    for (const F of this.factions) {
+      if (!F.alive || !F.wars.size) continue;
+      for (const G of this.factions) {
+        if (!G.alive || G === F || !G.vasOf || G.vasOf.fid !== F.id) continue;
+        const foes = [...G.wars].filter(id => { const W = this.fById.get(id); return W && W.alive && W.id !== F.id; });
+        if (!foes.length || foes.some(id => F.wars.has(id))) continue;
+        if (!r.chance(0.12)) continue;
+        G.vasOf = null; G.rel[F.id] = Math.min(G.rel[F.id] || 0, -20);
+        this.log(`${G.name}为${this.fById.get(foes[0]).name}所攻，宗主${F.name}竟坐视不救，${G.name}愤而脱离宗籍`, 3, G.cap, null, G.id);
+      }
+    }
   },
   // 堂口：地盘上屯粮驻人，守备更固
   yearPosts() {
@@ -34326,6 +34338,14 @@ class UI {
   }
 
   // 祥兽卡片：点大地图上的祥兽身影，先看它是什么、在哪、泽被几年
+  // 战史册：这一宗打过的大仗，一场一场翻
+  battleHistory(fid) {
+    const M = this.g.macro, F = M.fById.get(fid); if (!F) return;
+    const bl = (M.battleLog || []).filter(b => b.att === F.name || b.dfn === F.name).slice(-16).reverse();
+    const rows = bl.map(b => `<div class="sp-row"><span class="sp-l">${M.year(b.t)} 年</span><div>${escHtml(b.att)} 攻 ${escHtml(b.nm)}：${b.win ? '<b style="color:#e8c96a">破</b>' : '<b style="color:#8fb3d9">败</b>'} · 阵 ${b.zl || '—'} 品 · 攻 ${fmtN(b.atk)} 对 守 ${fmtN(b.def)}${b.k ? ' · 出征 ' + b.k + '%' : ''}${b.cap && b.cap.length ? ' · 俘 ' + b.cap.map(x => escHtml(x.n) + '·' + x.how).join('、') : ''}</div></div>`).join('');
+    this.modal(`<div class="dlg names"><h2 class="bfont">${escHtml(F.name)} · 战史册</h2>${rows || '<p>此宗还没有战报。</p>'}<div class="dlg-acts"><button type="button" class="btn primary" data-n="close">知道了</button></div></div>`);
+    const m = this.el.modal; m.querySelector('[data-n=close]').onclick = () => this.closeModal();
+  }
   xiangInfo(hi) {
     const g = this.g, M = g.macro, h = M && M.hexes[hi], X = h && h.xiang; if (!X) return false;
     const D = XIANG_DEFS[X.k % XIANG_DEFS.length], sp = SPECIES.find(s2 => s2.key === D.sp);
@@ -35153,6 +35173,7 @@ Object.assign(UI.prototype, {
       if (al.length) x += `<dt>同盟</dt><dd>${al.map(g => `<span class="link" data-a="mx:f:${g.id}">${escHtml(g.name)}</span>`).join('、')}</dd>`; }
     { const posts = M.hexesOf(F).filter(hh => hh.post === F.id).length; if (posts) x += `<dt>堂口</dt><dd>${posts} 处 · 守备更固</dd>`; }
     if (F.faith >= 20) x += `<dt>香火</dt><dd>${Math.round(F.faith)} · ${F.faith >= 60 ? '香火鼎盛' : '渐有香火'}</dd>`;
+    if ((M.battleLog || []).some(b => b.att === F.name || b.dfn === F.name)) x += `<div class="acts"><button type="button" data-a="mx:battles:${F.id}">战史册</button></div>`;
     { const bl = (M.battleLog || []).filter(b => b.att === F.name || b.dfn === F.name).slice(-3).reverse();
       for (const b of bl) x += `<dt>战报</dt><dd>${escHtml(b.att)}攻${escHtml(b.nm)}：${b.win ? '破' : '败'} · 阵 ${b.zl || '—'} 品 · 攻 ${fmtN(b.atk)} 对 守 ${fmtN(b.def)}${b.cap && b.cap.length ? ' · ' + b.cap.map(k => escHtml(k.n) + '·' + k.how).join('、') : ''}</dd>`; }
     if (F.tech) x += `<dt>功法</dt><dd>《${escHtml(F.tech.name)}》${TECH_GRADE[F.tech.grade]}</dd>`;
@@ -35281,6 +35302,7 @@ Object.assign(UI.prototype, {
     if (act.indexOf('mx:') === 0) act = act.slice(3);
     if(act.indexOf('dao:')===0){this.openDao(+act.slice(4));return}
     if (act.indexOf('bio:') === 0) { this.showBio(+act.slice(4)); return; }
+    if (act.indexOf('battles:') === 0) { this.battleHistory(+act.slice(8)); return; }
     if (act.indexOf('fam:') === 0) { this.famTree(this.g.cosmos && this.g.cosmos.local && g.view === 'local' ? this.g.cosmos.local.M : g.macro, +act.slice(4)); return; }
     if (act.indexOf('op:') === 0) { g.charOp(act.slice(3), o); return; }
     if (act.indexOf('bang:') === 0) { this.bangTab = act.slice(5); if (this.tab !== 'rank') this.showPanel('rank'); this.renderPanel(true); this.el.body.scrollTop = 0; return; }
@@ -52410,7 +52432,7 @@ Macro.prototype.yearly = function () { _yrL30d.call(this); this.yearTribute(); }
 
 // ===== 附庸纳贡：小宗附大宗的岁贡 =====
 Object.assign(Macro.prototype, {
-  yearVassal() {
+  yearVassalTribute() {
     const r = this.rng;
     for (const F of this.factions) {
       if (!F.alive || F.kind === 'rift' || !F.rel) continue;
@@ -52425,7 +52447,7 @@ Object.assign(Macro.prototype, {
   },
 });
 const _yrL30e = Macro.prototype.yearly;
-Macro.prototype.yearly = function () { _yrL30e.call(this); this.yearVassal(); };
+Macro.prototype.yearly = function () { _yrL30e.call(this); this.yearVassalTribute(); };
 
 // ===== 宗门合并：弱宗投大宗 =====
 Object.assign(Macro.prototype, {
