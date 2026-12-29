@@ -17479,17 +17479,17 @@ function unitZl(u) { return 100 * Math.sqrt(Math.max(0, u.power) * Math.max(1, u
 // ---------- 掷职业 ----------
 function rollPath(rng, o, style) {
   if (o.race === 1) return 0;
-  if (o.race === 2) return rng.chance(0.86) ? 7 : rng.pick([1, 2, 3]);
-  if (o.align === 2 && rng.chance(0.68)) return 6;
-  if (style === 'bud' && o.align !== 2 && rng.chance(0.86)) return 5;
-  if (style === 'sword' && rng.chance(0.66)) return 1;
-  if (style && PATH_IDX[style] && rng.chance(0.66)) return PATH_IDX[style];
-  if ((hasTal(o, '剑痴') || o.phys === 2) && rng.chance(0.8)) return 1;
-  if ((o.phys === 6 || o.phys === 7) && rng.chance(0.75)) return 3;
-  if (hasTal(o, '驭兽') && rng.chance(0.85)) return 4;
-  if (o.phys === 5 && rng.chance(0.55)) return 2;
+  if (o.race === 2) return rng.chance(0.66) ? 7 : rng.pick([1, 2, 3]);
+  if (o.align === 2 && rng.chance(0.42)) return 6;
+  if (style === 'bud' && o.align !== 2 && rng.chance(0.30)) return 5;
+  if (style && PATH_IDX[style] && o.align !== 2 && rng.chance(0.30)) return PATH_IDX[style];
+  if ((hasTal(o, '剑痴') || o.phys === 2) && rng.chance(0.45)) return 1;
+  if ((o.phys === 6 || o.phys === 7) && rng.chance(0.45)) return 3;
+  if (hasTal(o, '驭兽') && rng.chance(0.5)) return 4;
+  if (o.phys === 5 && rng.chance(0.35)) return 2;
   // 下标即主修：- 剑 法 体 兽 佛 魔 妖 | 刀 枪 音 傀 鬼 蛊 儒 星 机 画 影 尸 兵
-  const W = o.align === 2 ? [0, 22, 30, 16, 6, 0, 0, 0, 10, 6, 4, 3, 10, 9, 0, 3, 2, 2, 8, 7, 4] : [0, 26, 30, 12, 7, 4, 0, 0, 8, 6, 5, 3, 1, 2, 5, 4, 2, 2, 3, 0, 4];
+  // 万法皆可入道：十八门道途基本一视同仁，只留一点主修之意，免得满世都是剑修法修
+  const W = o.align === 2 ? [0, 7, 7, 5, 4, 0, 9, 0, 6, 5, 4, 3, 6, 6, 3, 4, 3, 3, 5, 4, 3] : [0, 6, 6, 6, 5, 5, 0, 0, 6, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3];
   return rng.weighted(W);
 }
 function artCapOf(o, a) { return Math.min(9, Math.max(1, (o.realm || 1) + 1 + (a && ARTS[a].tal && hasTal(o, ARTS[a].tal) ? 1 : 0))); }
@@ -33869,7 +33869,7 @@ const POWERS = [
   { id: 'grab', cat: 4, ic: 'grab', name: '摄取', target: true, hint: '点击生灵将其摄到半空，再点一处放下：凡人、修士、妖兽皆可挪移；丢进水里而不会飞的便没了命' },
   { id: 'might', cat: 4, ic: 'might', name: '天威', hint: '在上方选好神通与威力，再点击地面：天道亲手降下一记大神通，笼罩之内玉石俱焚' },
   { id: 'quake', cat: 4, ic: 'quake', name: '地震', radius: true, r: 6, hint: '点击引发地震：地裂山摇、房倒屋塌，脚踏实地的生灵死伤，随后还有余震' },
-  { id: 'mad', cat: 4, ic: 'mad', name: '心魔', target: true, hint: '点一个人：心魔骤起、双目赤红，不分敌我见人便杀；同门会出手制住，清醒后或修为倒退，或就此堕入魔道' },
+  { id: 'mad', cat: 4, ic: 'mad', name: '心魔', radius: true, r: 6, hint: '点一处（笔触可调范围）：方圆之内的修士心魔骤起、双目赤红，不分敌我见人便杀；同门会出手制住，清醒后或修为倒退，或就此堕入魔道' },
   { id: 'trib', cat: 4, ic: 'trib', name: '降劫', target: true, hint: '点一个修士：天道强降天劫。渡过便破境（境界到顶则飞升，无界可升便是天罚）；火候未到时硬渡，凶多吉少' },
   { id: 'mate', cat: 4, ic: 'mate', name: '红线', target: true, hint: '先点一人，再点另一人：结为道侣（凡人结为夫妻）。此后形影相随，一方遇袭另一方必来相救，一方身死另一方誓报血仇' },
   { id: 'discord', cat: 4, ic: 'discord', name: '挑拨', target: true, hint: '先点一人，再点另一人：二人分属两个宗门时，两宗就此开战（大地图上的势力也随之宣战）；否则二人反目成仇，当场动手' },
@@ -38264,9 +38264,9 @@ const GAME_TOYS = {
         return true;
       }
       case 'mad': {
-        const u = unit || sim.pickNear(x, z, 2.5);
-        if (!u || u.race === 1) ui.note('心魔须点在人（或妖修）身上');
-        else if (!sim.madden(u)) ui.note('此人正在渡劫、飞升，或早已失了神智');
+        const R2 = (this.brushR || 3) * (this.brushR || 3), hit = [];
+        for (const o of sim.units) { if (!o.alive || o.race === 1 || o.hidden || o.inRealm) continue; if ((o.x - x) * (o.x - x) + (o.z - z) * (o.z - z) > R2) continue; if (sim.madden(o)) hit.push(o); }
+        if (!hit.length) ui.note('笔触之内没有可种心魔的修士（妖不能，正在渡劫、飞升的也不能）');
         else this.ach && this.ach('mad');
         return true;
       }
@@ -48091,7 +48091,7 @@ Object.assign(Macro.prototype, {
       if (pop < 300) continue;
       if (!r.chance(0.22)) { this.log(`${F.name}开武举，取武进士数名，皆授军中职`, 1, F.cap, null, F.id); continue; }
       const c = this.mkChar({ realm: 1, loc: F.cap, align: F.align, fid: F.id });
-      c.path = 20; c.comp = Math.min(100, c.comp + 8);
+      if (r.chance(0.5)) c.path = 20; c.comp = Math.min(100, c.comp + 8);
       F.fame = Math.min(100, (F.fame || 0) + 1);
       this.wujuN = (this.wujuN || 0) + 1;
       this.deed(c, '武举夺魁，入营效力');
