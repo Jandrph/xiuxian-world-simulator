@@ -28389,38 +28389,47 @@ Object.assign(Macro.prototype, {
   // 香火：福泽之地受供奉，庙祝日盛
   yearFaith() {
     const r = this.rng;
+    // 每格各有各的香火：福地 / 灵脉 / 祥兽添香，人烟稠密、灵气丰沛更旺，荒僻则渐冷
+    for (const h of this.hexes) {
+      const holy = ((h.bless && h.bless > this.tick) ? 1 : 0) + (h.vein >= 1 ? 1 : 0) + (h.xiang ? 1 : 0);
+      const pop = h.pop || 0;
+      let f = h.faith || 0;
+      if (holy) f += 2.5 * holy;
+      f += Math.min(1.5, pop / 400);
+      if ((h.qi || 0) > 0.55) f += 0.5;
+      if (!holy && pop < 60) f -= 0.8;
+      if (!h.owner) f -= 0.5;
+      h.faith = clamp(f, 0, 100);
+      if (!h.owner || h.faith < 20) continue;
+      const F = this.fById.get(h.owner); if (!F || !F.alive) continue;
+      // 香火够旺的这一格：凡人与妖兽都能借香火入道
+      if (pop > 0 && r.chance(0.006 + h.faith / 6000)) {
+        const c = this.mkChar({ realm: 1, loc: h.i, align: F.align, fid: F.id });
+        c.path = 21; c.root = 0; c.comp = Math.max(c.comp, 50);
+        h.pop = Math.max(0, pop - 1);
+        this.deed(c, '不具灵根，却受一方香火供奉，借香火入道');
+        this.log(`${h.name}一介凡人不具灵根，却因满城香火，竟借香火入道成了香火修士`, 2, h.i, c, F.id);
+      } else if (h.faith >= 30 && r.chance(0.004 + h.faith / 8000)) {
+        const yc = this.mkChar({ race: 2, realm: 1, loc: h.i, align: 3, fid: F.id });
+        yc.path = 21; yc.cult = 0.2;
+        this.deed(yc, '受一方香火供奉，开了灵智，借香火入道');
+        this.log(`${h.name}一头${yc.name}受香火供奉，开了灵智，借香火修行`, 2, h.i, yc, F.id);
+      }
+    }
+    // 香火修士的修为全看其所在一格的香火旺不旺
+    for (const c of this.chars.slice()) {
+      if (!c.alive || c.path !== 21) continue;
+      const h = this.hexes[c.loc]; if (!h) continue;
+      c.cult += (h.faith || 0) * 0.0008;
+      while (c.cult >= 1 && c.stage < 3) { c.cult -= 1; c.stage++; }
+      if (c.stage === 3 && c.cult >= 1 && r.chance(0.5)) this.tryBreak(c);   // 香火养出来的修为，同样要过破境这一关
+    }
+    // 宗门香火 = 辖地香火之均
     for (const F of this.factions) {
-      if (!F.alive) { continue; }
-      let f = F.faith || 0, holy = 0;
-      for (const h of this.hexesOf(F)) { if ((h.bless && h.bless > this.tick) || h.vein >= 1 || h.xiang) holy++; }
-      if (holy) f += 4 * holy; else f = Math.max(0, f - 1);
-      F.faith = clamp(f, 0, 100);
+      if (!F.alive) continue;
+      const hs = this.hexesOf(F);
+      F.faith = hs.length ? hs.reduce((t, h) => t + (h.faith || 0), 0) / hs.length : 0;
       if (F.faith >= 60 && r.chance(0.1)) { F.stones += 10; for (const c of this.charsOf(F)) if (c.alive) c.cult += 0.05; this.log(`${F.name}境内香火鼎盛，庙祝日盛，门人修行更勤`, 1, F.cap, null, F.id); }
-      // 香火道：香火足了，不具灵根的凡人与开了灵智的妖兽都能借香火修行
-      for (const c of this.charsOf(F)) if (c.alive && c.path === 21) {
-        c.cult += F.faith * 0.0008;
-        while (c.cult >= 1 && c.stage < 3) { c.cult -= 1; c.stage++; }
-        if (c.stage === 3 && c.cult >= 1 && r.chance(0.5)) this.tryBreak(c);   // 香火养出来的修为，同样要过破境这一关
-      }
-      if (F.faith >= 30 && r.chance(0.04 + F.faith / 1500)) {
-        const hs = this.hexesOf(F).filter(h => (h.pop || 0) > 0);
-        if (hs.length) {
-          const h = r.pick(hs), c = this.mkChar({ realm: 1, loc: h.i, align: F.align, fid: F.id });
-          c.path = 21; c.root = 0; c.comp = Math.max(c.comp, 50);
-          h.pop = Math.max(0, (h.pop || 1) - 1);
-          this.deed(c, '不具灵根，却受一方香火供奉，借香火入道');
-          this.log(`${h.name}一介凡人不具灵根，却因满城香火，竟借香火入道成了香火修士`, 2, h.i, c, F.id);
-        }
-      }
-      if (F.faith >= 40 && r.chance(0.03 + F.faith / 2000)) {
-        const hs2 = this.hexesOf(F);
-        if (hs2.length) {
-          const h2 = r.pick(hs2), yc = this.mkChar({ race: 2, realm: 1, loc: h2.i, align: 3, fid: F.id });
-          yc.path = 21; yc.cult = 0.2;
-          this.deed(yc, '受一方香火供奉，开了灵智，借香火入道');
-          this.log(`${h2.name}一头${yc.name}受香火供奉，开了灵智，借香火修行`, 2, h2.i, yc, F.id);
-        }
-      }
     }
   },
   resolveBattle(a) {
@@ -35087,6 +35096,7 @@ Object.assign(UI.prototype, {
     if (FEAT_NAME[h.feat]) x += `<dt>地标</dt><dd>${FEAT_NAME[h.feat]}</dd>`;
     if (h.fauna && h.fauna.length) x += `<dt>兽群</dt><dd>${h.fauna.map(g => `${SPECIES[g[0]].name}×${g[1]}${g[2] > 0 ? '（' + REALM[Math.min(g[2], RMAX)] + '）' : ''}${g[3] ? ' ' + BLOOD[g[3]].n + '血脉' : ''}`).join('、')}</dd>`;
     if (h.xiang) { const XD = XIANG_DEFS[h.xiang.k % XIANG_DEFS.length]; x += `<dt>祥瑞</dt><dd style="color:#e8c96a">${XD.n}栖居此地（${XD.w}）</dd>`; }
+    if ((h.faith || 0) >= 5) x += `<dt>香火</dt><dd>${Math.round(h.faith)} · ${h.faith >= 60 ? '香火鼎盛，可借香火入道' : h.faith >= 30 ? '香火渐盛' : '略有香火'}</dd>`;
     if (h.bless && M.tick < h.bless) x += `<dt>福地</dt><dd>祥兽遗留的福地，灵气氤氲（尚余 ${Math.round((h.bless - M.tick) / TPY)} 年）</dd>`;
     const evs = [];
     for (const tr of M.treasures) if (tr.hex === h.i) evs.push(M.trDesc(tr) + '出世');
