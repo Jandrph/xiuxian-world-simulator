@@ -26186,6 +26186,13 @@ const RB = { gu:{lo:1,lead:[4,5],elder:[2,3],prom:4,found:3,wild:[1,4]},
 const FAC_BASE_N = { sect: 70, demon: 50, clan: 30, kingdom: 18, yao: 45, rift: 40 };
 const basePW=Array.from({length:32},(_,r)=>Math.pow(3,r-1));
 const PW = r => r <= 0 ? 0.3 : r<32 && r===(r|0) ? basePW[r] : Math.pow(3,r-1);
+// ---------- 宗战：逐格行军 / 出征与留守 / 借道援手 ----------
+const FEUD = {
+  hop: { fly: 2, walk: 5 },            // 每格行军 tick
+  k: { war: 0.40, feud: 0.60, all: 0.70, min: 0.30, max: 0.75 },   // 出征比例
+  allyRel: 70, hostileRel: -60,       // 借道：铁杆盟友才拦路相助，敌视者也会截杀
+  battle: 36,
+};
 const KING_N = ['周', '夏', '商', '秦', '汉', '晋', '隋', '唐', '宋', '齐', '楚', '燕', '赵', '魏', '韩', '吴', '越', '梁', '陈', '蜀', '辽', '金', '元', '明'];
 const CLAN_LOC = ['陇西', '清河', '琅琊', '太原', '范阳', '荥阳', '博陵', '兰陵', '陈郡', '江左', '河东', '弘农', '颍川', '吴郡', '会稽', '天水', '京兆', '渤海', '汝南', '南阳'];
 const ANCIENT_CLAN = ['天凤', '金乌', '玄武', '麒麟', '白泽', '九尾天狐', '鲲鹏', '青鸾', '真龙', '重明', '毕方', '夔牛', '狻猊', '腾蛇', '朱厌', '英招'];
@@ -28018,7 +28025,7 @@ Object.assign(Macro.prototype, {
     this.addFeud(A, B);
     if (!A.wars.has(B.id)) this.declareWar(A, B);
     A.rel[B.id] = B.rel[A.id] = -100; A.warT[B.id] = B.warT[A.id] = this.tick;
-    this.log(`${A.name}与${B.name}结下不死不休的血仇，举宗倾巢而出，誓要灭其满门`, 3, B.cap, null, A.id);
+    this.log(`${A.name}与${B.name}结下不死不休的血仇，各自点兵起行，誓要灭其满门`, 3, B.cap, null, A.id);
     this.feudAllies(A, B);
     this.feudRush(A, B); this.feudRush(B, A);
   },
@@ -28078,39 +28085,126 @@ Object.assign(Macro.prototype, {
     if (F.kind === 'kingdom' && o.realm === 0) o.robe = F.color.map(c => c * 0.75);
     return o;
   },
+  // 最短格链：六邻格上做 BFS，从 a 到 b 逐格行军
+  hexPath(from, to) {
+    if (from === to) return [from];
+    const prev = new Int32Array(this.hexes.length).fill(-2); prev[from] = -1;
+    const q = [from];
+    for (let qi = 0; qi < q.length; qi++) {
+      const cur = q[qi];
+      for (const nx of this.nb[cur]) {
+        if (nx < 0 || prev[nx] !== -2) continue;
+        prev[nx] = cur;
+        if (nx === to) { const path = []; for (let p = nx; p !== -1; p = prev[p]) path.unshift(p); return path; }
+        q.push(nx);
+      }
+    }
+    return [from, to];
+  },
+  poolPower(F, pool, k) {
+    let m = 0; for (let r = 1; r <= RMAX; r++) m += ((pool && pool[r]) || 0) * PW(r) * 10;
+    let c = 0; if (F && k) for (const ch of this.chars) if (ch.alive && ch.fid === F.id) c += this.cpow(ch);
+    return m + c * (k || 0);
+  },
+  awayShare(A) {
+    let away = 0, home = 0;
+    for (const a of this.armies) if (a.fid === A.id && a.pool) for (let r = 1; r <= RMAX; r++) away += a.pool[r] || 0;
+    for (let r = 1; r <= RMAX; r++) home += Math.max(0, A.mem[r]);
+    const tot = home + away;
+    return tot > 0 ? away / tot : 0;
+  },
+  // 出征比例：按战争性质打底，再由性情、老家安危、路程、盟友、魔性加减；扣掉已出征的部分
+  feudRatio(A, B, from, to) {
+    const K = FEUD.k, feud = (A.feuds && A.feuds.has(B.id)) || (B.feuds && B.feuds.has(A.id));
+    let k = feud ? K.feud : K.war;
+    const lc = A.leader ? this.cById.get(A.leader) : null;
+    if (lc && lc.alive) { const tm = lc.temper === undefined ? 50 : lc.temper; if (tm >= 75) k += 0.10; else if (tm < 40) k -= 0.10; }
+    if (this.armies.some(a => a.fid !== A.id && a.def === A.id)) k -= 0.25;          // 老家正被围，得留人守
+    const d = hexDist(this.G, from, to);
+    if (d >= 4) k -= 0.10; else if (d <= 1) k += 0.05;
+    let al = 0; for (const C of this.factions) if (C.alive && C !== A && C !== B && C.rel && (C.rel[A.id] || 0) >= FEUD.allyRel && C.wars && C.wars.has(B.id)) al++;
+    k += Math.min(0.15, al * 0.05);
+    if (A.align === 2 || A.kind === 'yao' || A.kind === 'demon') k += 0.10;
+    k = clamp(k, K.min, K.max);
+    return Math.max(0, k - this.awayShare(A));
+  },
   launchArmy(A, B, from, to) {
     const r = this.rng, hf = this.hexes[from], ht = this.hexes[to];
     const feud = (A.feuds && A.feuds.has(B.id)) || (B.feuds && B.feuds.has(A.id));
-    const atk = this.power(A) * r.range(feud ? 0.5 : 0.25, feud ? 0.8 : 0.4), top = this.topRealm(A);
+    const top = this.topRealm(A), fly = top >= 2 && A.kind !== 'kingdom';
+    const path = this.hexPath(from, to), hopT = fly ? FEUD.hop.fly : FEUD.hop.walk;
+    const k = this.feudRatio(A, B, from, to);
+    if (k < 0.05) return null;                                                     // 出征的人已经够多，余下的留守
+    const pool = new Array(RMAX + 1).fill(0);
+    for (let rr = 1; rr <= RMAX; rr++) { const q = Math.floor(A.mem[rr] * k); if (q > 0) { pool[rr] = q; A.mem[rr] -= q; } }
+    const atk = Math.max(1, this.poolPower(A, pool, k) * r.range(0.9, 1.1));
+    const first = !this.armies.some(a => a.fid === A.id && a.pool);
     const gens = this.charsOf(A).filter(c => !c.inLocal && !c.trib && !c.portal && c.id !== A.leader && !this.isAv(c));
     const gen = gens.length && r.chance(0.7) ? r.pick(gens) : null;
-    const dist = Math.max(1, Math.hypot(ht.x - hf.x, ht.z - hf.z)), fly = top >= 2 && A.kind !== 'kingdom';
-    const travel = Math.max(20, Math.round(dist / (fly ? 0.5 : 0.2)));
-    const army = { id: this.nextArmy++, fid: A.id, def: B.id, from, to, atk, gen: gen ? gen.id : 0, t0: this.tick, tArr: this.tick + travel, tEnd: this.tick + travel + 36, phase: 0, n: clamp(Math.round(Math.log2(Math.max(4, atk) / 20)), feud ? 3 : 2, feud ? 8 : 6), av: [], dv: [], fly };
+    const travel = Math.max(hopT, (path.length - 1) * hopT);
+    const army = { id: this.nextArmy++, fid: A.id, def: B.id, from, to, atk, gen: gen ? gen.id : 0, t0: this.tick, tArr: this.tick + travel, tEnd: this.tick + travel + FEUD.battle, phase: 0, n: clamp(Math.round(Math.log2(Math.max(4, atk) / 20)), feud ? 3 : 2, feud ? 8 : 6), av: [], dv: [], fly, path, pi: 0, hopT, tNext: this.tick + hopT, pool, k };
     this.armies.push(army);
-    const ux = (ht.x - hf.x) / dist, uz = (ht.z - hf.z) / dist;
-    for (let k = 0; k < army.n; k++) {
-      const ox = ((k % 3) - 1) * 1.4 + r.range(-0.3, 0.3), oz = (((k / 3) | 0) - 0.5) * 1.4;
-      const lk = this.avLook(A, k, top);
-      const u = this.mkAv('A' + army.id + '_' + k, Object.assign(lk, { x: hf.x + ox, z: hf.z + oz, tx: ht.x - ux * 3.2 + ox * 0.7, tz: ht.z - uz * 3.2 + oz * 0.7, state: ST.TRAVEL, arrState: ST.FIGHT, fly: fly ? 1 : 0, wantFly: fly && lk.race !== 1, speed: dist / travel }));
+    const nxt = this.hexes[path[path.length > 1 ? 1 : 0]];
+    const hd = Math.max(1, Math.hypot(nxt.x - hf.x, nxt.z - hf.z)), ux = (nxt.x - hf.x) / hd, uz = (nxt.z - hf.z) / hd;
+    for (let jj = 0; jj < army.n; jj++) {
+      const ox = ((jj % 3) - 1) * 1.4 + r.range(-0.3, 0.3), oz = (((jj / 3) | 0) - 0.5) * 1.4;
+      const lk = this.avLook(A, jj, top);
+      const u = this.mkAv('A' + army.id + '_' + jj, Object.assign(lk, { x: hf.x + ox, z: hf.z + oz, tx: nxt.x - ux * 3.2 + ox * 0.7, tz: nxt.z - uz * 3.2 + oz * 0.7, state: ST.TRAVEL, arrState: ST.FIGHT, fly: fly ? 1 : 0, wantFly: fly && lk.race !== 1, speed: hd / hopT }));
       army.av.push(u);
     }
+    if (first) this.log(`${A.name}起兵${clamp(Math.round(k * 100), 1, 99)}%门人出征，余下留守山门，克日起行`, 1, to, null, A.id);
     if (gen) this.moveChar(gen, to, 'war');
+    return army;
+  },
+  // 每推进一格：把幻影兵收进这一格，再朝下一格起行
+  armyMarch(a) {
+    const r = this.rng, h = this.hexes[a.path[a.pi]], nx = this.hexes[a.path[Math.min(a.path.length - 1, a.pi + 1)]];
+    const dx = nx.x - h.x, dz = nx.z - h.z, d = Math.max(1, Math.hypot(dx, dz));
+    for (const u of a.av) {
+      u.x = h.x + r.range(-1.1, 1.1); u.z = h.z + r.range(-1.1, 1.1); u.px = u.x; u.pz = u.z;
+      u.tx = nx.x - (dx / d) * 3.2; u.tz = nx.z - (dz / d) * 3.2; u.speed = d / (a.hopT || 2);
+      if (u.state !== ST.TRAVEL) u.state = ST.TRAVEL;
+    }
+  },
+  // 借道：中间格的宗门是守方铁杆盟友、或与攻方有仇，就拔营截杀
+  armyIntercept(a) {
+    const r = this.rng, hi = a.path[a.pi], h = this.hexes[hi], own = h.owner;
+    if (!own || own === a.fid || a.resume) return false;
+    const F = this.fById.get(own); if (!F || !F.alive) return false;
+    const A = this.fById.get(a.fid), B = this.fById.get(a.def);
+    const rel = F.rel || {};
+    const ally = B && ((rel[B.id] || 0) >= FEUD.allyRel || (B.rel && (B.rel[F.id] || 0) >= FEUD.allyRel) || (this.pactOn && this.pactOn(F, B)));
+    const hostile = (F.feuds && F.feuds.has(a.fid)) || (A.feuds && A.feuds.has(F.id)) || (F.wars && F.wars.has(a.fid)) || (A.wars && A.wars.has(F.id)) || (rel[a.fid] || 0) <= FEUD.hostileRel;
+    if (!ally && !hostile) return false;                                          // 亲厚在中间：只当借道而过
+    a.resume = { to: a.to, def: a.def };
+    a.to = hi; a.def = own; a.phase = 1; a.tEnd = this.tick + FEUD.battle; a.intercept = 1;
+    const top = this.topRealm(F), nd = clamp(a.n - 1 + r.int(0, 2), 2, 5);
+    for (let j = 0; j < nd; j++) {
+      const lk = this.avLook(F, j, top), x = h.x + r.range(-2.2, 2.2), z = h.z + r.range(-2.2, 2.2);
+      a.dv.push(this.mkAv('DI' + a.id + '_' + j, Object.assign(lk, { x, z, tx: x, tz: z, state: ST.FIGHT, fly: 0, wantFly: false })));
+    }
+    for (const u of a.av) { u.x = h.x + r.range(-1.5, 1.5); u.z = h.z + r.range(-1.5, 1.5); u.px = u.x; u.pz = u.z; u.tx = u.x; u.tz = u.z; u.state = ST.FIGHT; }
+    this.log(`${F.name}${ally ? '应盟约' : '不容'}${A.name}大军借道，${h.name}外一场截杀`, ally ? 2 : 1, hi, null, F.id);
+    return true;
   },
   stepArmies() {
     const r = this.rng;
     for (let k = this.armies.length - 1; k >= 0; k--) {
       const a = this.armies[k];
-      if (a.phase === 0 && this.tick >= a.tArr) {
-        a.phase = 1;
-        const B = this.fById.get(a.def), ht = this.hexes[a.to];
-        if (ht.owner === a.fid) { this.endArmy(a, true); this.armies.splice(k, 1); continue; }
-        if (this.isOpenHex(a.to)) { if (B && B.alive && ht.owner === B.id) this.cosmos.localAssault(this, a); this.endArmy(a, null); this.armies.splice(k, 1); continue; }
-        if (B && B.alive && ht.owner === B.id) {
-          const nd = clamp(a.n - 1 + r.int(0, 2), 2, 5), top = this.topRealm(B);
-          for (let j = 0; j < nd; j++) {
-            const lk = this.avLook(B, j, top), x = ht.x + r.range(-2.2, 2.2), z = ht.z + r.range(-2.2, 2.2);
-            a.dv.push(this.mkAv('D' + a.id + '_' + j, Object.assign(lk, { x, z, tx: x, tz: z, state: ST.FIGHT, fly: 0, wantFly: false })));
+      if (a.phase === 0) {
+        if (a.path && a.pi < a.path.length - 1 && this.tick >= a.tNext) { a.pi++; a.tNext = this.tick + (a.hopT || 2); this.armyMarch(a); }
+        if (a.path && a.pi < a.path.length - 1 && this.armyIntercept(a)) continue;
+        if (this.tick >= a.tArr) {
+          a.phase = 1;
+          const B = this.fById.get(a.def), ht = this.hexes[a.to];
+          if (ht.owner === a.fid) { this.endArmy(a, true); this.armies.splice(k, 1); continue; }
+          if (this.isOpenHex(a.to)) { if (B && B.alive && ht.owner === B.id) this.cosmos.localAssault(this, a); this.endArmy(a, null); this.armies.splice(k, 1); continue; }
+          if (B && B.alive && ht.owner === B.id) {
+            const nd = clamp(a.n - 1 + r.int(0, 2), 2, 5), top = this.topRealm(B);
+            for (let j = 0; j < nd; j++) {
+              const lk = this.avLook(B, j, top), x = ht.x + r.range(-2.2, 2.2), z = ht.z + r.range(-2.2, 2.2);
+              a.dv.push(this.mkAv('D' + a.id + '_' + j, Object.assign(lk, { x, z, tx: x, tz: z, state: ST.FIGHT, fly: 0, wantFly: false })));
+            }
           }
         }
       }
@@ -28121,14 +28215,38 @@ Object.assign(Macro.prototype, {
           p.yaw = Math.atan2(q.x - p.x, q.z - p.z); q.yaw = Math.atan2(p.x - q.x, p.z - q.z);
           this.push({ k: 'atk', ai: p.id, ti: q.id, ax: p.x, ay: p.y + 0.62 * p.scale, az: p.z, bx: q.x, by: q.y + 0.5 * q.scale, bz: q.z, el: p.race === 1 ? -1 : elemIdx(p.els), r: Math.max(1, p.realm), pa: p.race === 1 ? 0 : (p.path || 0), b: p.race === 1 ? 1 : 0, sp: p.sp, d: p.align === 2 ? 1 : 0, sh: q.realm >= 2 && q.race !== 1 ? Math.min(q.realm, RMAX) : 0, big: r.chance(0.2) ? 1 : 0, m: p.realm === 0 && p.race === 0 ? 1 : 0 });
         }
-        if (this.tick >= a.tEnd) { const win = this.resolveBattle(a); this.endArmy(a, win); this.armies.splice(k, 1); }
+        if (this.tick >= a.tEnd) {
+          const win = this.resolveBattle(a);
+          if (win && a.intercept) {
+            // 破了拦路之军：继续往原来的目标格走
+            a.intercept = 0; const R = a.resume; a.resume = null;
+            if (R) { a.to = R.to; a.def = R.def; }
+            a.phase = 0; a.dv.length = 0;
+            a.tNext = this.tick + (a.hopT || 2);
+            a.tArr = this.tick + Math.max(1, (a.path.length - 1 - a.pi)) * (a.hopT || 2);
+            a.tEnd = a.tArr + FEUD.battle;
+            this.armyMarch(a);
+            continue;
+          }
+          this.endArmy(a, win); this.armies.splice(k, 1);
+        }
       }
     }
+  },
+  // 兵败折损从出征池里扣（留守的人不动）
+  losePool(a, s) {
+    if (!a.pool) return;
+    const A = this.fById.get(a.fid), P = this.poolPower(A, a.pool, a.k); if (P <= 0) return;
+    const k = Math.min(0.5, s / P);
+    for (let r = 1; r <= RMAX; r++) a.pool[r] *= 1 - k;
   },
   endArmy(a, win) {
     a.av.forEach((u, k) => { if (win === false && k % 2 === 0) this.rmAv(u.avKey, true); else { u.linger = win ? 30 : 8; u.state = ST.IDLE; } });
     a.dv.forEach((u, k) => { if (win === true && k % 2 === 0) this.rmAv(u.avKey, true); else { u.linger = 10; u.state = ST.IDLE; } });
     SkySkirmish.breakRanks(this,a,win);
+    // 余部归山
+    const A = this.fById.get(a.fid);
+    if (A && A.alive && a.pool) { for (let r = 1; r <= RMAX; r++) { const q = Math.round(a.pool[r] || 0); if (q > 0) A.mem[r] += q; } a.pool = null; }
   },
   loseStrength(F, s) {
     // 战损按全宗实力摊派：名修顶在阵前，门人只折其中一份；一战至多折去一半
@@ -28145,13 +28263,13 @@ Object.assign(Macro.prototype, {
       return null;
     }
     const gA = a.gen ? this.cById.get(a.gen) : null, wk = gA && gA.alive ? giftOf(gA).war : 1;
-    const atk = a.atk * r.range(0.8, 1.2) * (A.bless > 0 ? 1.25 : 1) * wk;
+    const atk = (a.pool ? Math.max(1, this.poolPower(A, a.pool, a.k)) : a.atk) * r.range(0.8, 1.2) * (A.bless > 0 ? 1.25 : 1) * wk;
     const zl = h.i === B.cap ? this.arrayLv(B, h.i) : 0;
     // 守将若是兵家、棋道高手，守城也更稳
     let dw = 1; for (const c of this.chars) if (c.alive && c.fid === B.id && c.loc === h.i && !c.inLocal) { const w = giftOf(c).war; if (w > dw) dw = w; }
     const def = this.power(B) * (h.i === B.cap ? 0.55 : 0.3) * (1 + HTD[h.t].def) * (B.bless > 0 ? 1.3 : 1) * (1 + 0.06 * zl) * r.range(0.8, 1.2) * dw;
     const pa = Math.pow(atk, 1.4), pd = Math.pow(def, 1.4), win = r.chance(pa / (pa + pd));
-    this.loseStrength(A, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4)));
+    if (a.pool) this.losePool(a, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4))); else this.loseStrength(A, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4)));
     this.loseStrength(B, def * (win ? r.range(0.25, 0.45) : r.range(0.06, 0.15)));
     // 双方将领斗法
     const ga = a.gen ? this.cById.get(a.gen) : null;
@@ -28163,6 +28281,8 @@ Object.assign(Macro.prototype, {
     this.fxAt(h, 'ring', { r: 7, c: W.color, life: 1.4 });
     if(this.gu)Gu.spoil(this,W,win?B:A,h);
     if (win) {
+      // 只是打破了拦路之军：不占他的地，续往目标格
+      if (a.intercept) { this.log(`${A.name}打破${B.name}的截杀，续向${this.hexes[a.resume ? a.resume.to : a.to].name}进发`, 2, h.i, ga, A.id); return true; }
       const wasCap = h.i === B.cap;
       this.setOwner(h, A.id); h.pop = Math.round(h.pop * 0.7);
       A.kills++;
@@ -34827,6 +34947,8 @@ Object.assign(UI.prototype, {
     const parts = []; for (let r = RMAX; r >= 1; r--) { const n = Math.round(M.memOf(F, r)); if (n > 0 && parts.length < 5) parts.push(`${Gu.turned(M,r)} ${n}`); }
     const mc = Math.round(M.memCap(F)), tot = Math.round(M.memTotal(F)), d10 = F.mh && F.mh.length >= 3 ? tot - F.mh[0] : null, yrs = F.mh ? F.mh.length - 1 : 0;
     x += `<dt>门人</dt><dd>${fmtN(tot)} 人<span style="color:var(--text-dim)"> / 至多 ${fmtN(mc)}${d10 !== null ? ` · 近${yrs === 2 ? '两' : cnNum(yrs)}年 ${d10 >= 0 ? '+' : ''}${fmtN(d10)}` : ''}</span>${parts.length ? '<br><span style="color:var(--text-dim)">' + parts.join(' · ') + '</span>' : ''}${F.alive && F.kind !== 'rift' ? '<br><span style="color:var(--text-dim)">' + memHint(F, M) + '</span>' : ''}</dd>`;
+    { const aw = M.armies.filter(a => a.fid === F.id && a.pool);
+      if (aw.length) { const sh = Math.round(M.awayShare(F) * 100); x += `<dt>出征</dt><dd>${aw.length} 路大军在外 · 出征 ${sh}% · 留守 ${100 - sh}%</dd>`; } }
     if (F.tech) x += `<dt>功法</dt><dd>《${escHtml(F.tech.name)}》${TECH_GRADE[F.tech.grade]}</dd>`;
     x += `<dt>家底</dt><dd>灵石 ${fmtN(F.stones)} · 声望 ${fmtN(F.fame)}${F.kills ? ' · 战功 ' + F.kills : ''}${F.ascended ? ' · 飞升 ' + F.ascended + ' 人' : ''}</dd>`;
     if (F.mats && (F.mats.core + F.mats.pelt + F.mats.blood) > 0) x += `<dt>妖材</dt><dd>妖核 ${F.mats.core || 0} · 皮毛 ${F.mats.pelt || 0} · 骨血 ${F.mats.blood || 0}</dd>`;
