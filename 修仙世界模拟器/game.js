@@ -16384,7 +16384,7 @@ class Sim {
     }
     if (u.inCave && s && s.alive && !(s.underAttack > 0) && u.stage < 3) { this.goCultivate(u); return; }
     if (s && s.alive) {
-      if (s.underAttack > 0 && d2(u.x, u.z, s.hq.x, s.hq.z) < 70 * 70) { this.setState(u, ST.DEFEND, s.hq.x + r.range(-4, 4), s.hq.z + r.range(-4, 4)); u.goalRef = s; u.wantFly = u.realm >= 2; return; }
+      if (s.underAttack > 0) { this.setState(u, ST.DEFEND, s.hq.x + r.range(-4, 4), s.hq.z + r.range(-4, 4)); u.goalRef = s; u.wantFly = u.realm >= 2; return; }   // 山门遇袭，全宗弟子回防
       if (s.wars.size && u.realm >= 2 && u.rank >= 1 && r.chance(0.2)) {
         const ids = [...s.wars]; const e = this.sectById(r.pick(ids));
         if (e && e.alive) { this.setState(u, ST.RAID, e.hq.x + r.range(-5, 5), e.hq.z + r.range(-5, 5)); u.goalRef = e; u.wantFly = true; return; }
@@ -28055,7 +28055,21 @@ Object.assign(Macro.prototype, {
   },
   feudRush(A, B) {
     if (!A.alive || !B.alive) return;
-    for (let k = 0; k < 3; k++) { const tg = this.feudTarget(A, B); if (!tg) return; this.launchArmy(A, B, tg.from, tg.to); }
+    // 结仇倾力一搏：把出征比例拆成 2~3 路，各扑不同的边境格
+    const tg0 = this.feudTarget(A, B); if (!tg0) return;
+    const total = this.feudRatio(A, B, tg0.from, tg0.to);
+    if (total < 0.05) return;
+    const parts = total >= 0.5 ? 3 : total >= 0.3 ? 2 : 1;
+    const tgts = [tg0];
+    for (let i = 1; i < parts; i++) {
+      let t = null;
+      for (let tries = 0; tries < 10; tries++) { const c = this.feudTarget(A, B); if (!c) break; if (!tgts.some(x => x.to === c.to)) { t = c; break; } }
+      if (!t) break;
+      tgts.push(t);
+    }
+    while (tgts.length < parts) tgts.push(tg0);                                     // 边境只有一处可打：几路并进同一处
+    const share = total / tgts.length;
+    for (const tg of tgts) this.launchArmy(A, B, tg.from, tg.to, share);
   },
   makePeace(A, B, force) {
     // 结下世仇：不死不休，拒绝议和（force 为天道/秩序强制时除外）
@@ -28128,12 +28142,13 @@ Object.assign(Macro.prototype, {
     k = clamp(k, K.min, K.max);
     return Math.max(0, k - this.awayShare(A));
   },
-  launchArmy(A, B, from, to) {
+  launchArmy(A, B, from, to, kMax) {
     const r = this.rng, hf = this.hexes[from], ht = this.hexes[to];
     const feud = (A.feuds && A.feuds.has(B.id)) || (B.feuds && B.feuds.has(A.id));
     const top = this.topRealm(A), fly = top >= 2 && A.kind !== 'kingdom';
     const path = this.hexPath(from, to), hopT = fly ? FEUD.hop.fly : FEUD.hop.walk;
-    const k = this.feudRatio(A, B, from, to);
+    let k = this.feudRatio(A, B, from, to);
+    if (kMax !== undefined) k = Math.min(k, kMax);                                  // 分兵：好几路各领一份
     if (k < 0.05) return null;                                                     // 出征的人已经够多，余下的留守
     const pool = new Array(RMAX + 1).fill(0);
     for (let rr = 1; rr <= RMAX; rr++) { const q = Math.floor(A.mem[rr] * k); if (q > 0) { pool[rr] = q; A.mem[rr] -= q; } }
@@ -28152,7 +28167,7 @@ Object.assign(Macro.prototype, {
       const u = this.mkAv('A' + army.id + '_' + jj, Object.assign(lk, { x: hf.x + ox, z: hf.z + oz, tx: nxt.x - ux * 3.2 + ox * 0.7, tz: nxt.z - uz * 3.2 + oz * 0.7, state: ST.TRAVEL, arrState: ST.FIGHT, fly: fly ? 1 : 0, wantFly: fly && lk.race !== 1, speed: hd / hopT }));
       army.av.push(u);
     }
-    if (first) this.log(`${A.name}起兵${clamp(Math.round(k * 100), 1, 99)}%门人出征，余下留守山门，克日起行`, 1, to, null, A.id);
+    if (first) { const sh = clamp(Math.round(this.awayShare(A) * 100), 1, 99); this.log(`${A.name}起兵，出征 ${sh}% 门人、留守 ${100 - sh}% 山门，克日起行`, 1, to, null, A.id); }
     if (gen) this.moveChar(gen, to, 'war');
     return army;
   },
@@ -31858,6 +31873,7 @@ Object.assign(Cosmos.prototype, {
     const L = this.local; if (!L) return 0;
     const M = L.M, sim = L.sim, w = L.world, r = sim.rng, hi = L.hex;
     if (sim.siege || sim.zm || sim.tour) return 0;
+    if (sim.units.some(u => u.alive && u.invader)) return 0;                     // 大军压境时先让位给那场仗
     if (this.tick < (L.fuedT || 0)) return 0;
     const pairs = [];
     const inLoc = c => !c.inLocal || (L.cunits.get(c.id) && L.cunits.get(c.id).alive);
