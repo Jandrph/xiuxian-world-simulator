@@ -16372,6 +16372,16 @@ class Sim {
   // ---------- 修士 ----------
   thinkCult(u) {
     const r = this.rng, w = this.world, s = u.sect;
+    if (u.rush) {
+      const B = this.bands && this.bands.get(u.rush.t);
+      if (!B || this.tick > u.rush.until) u.rush = null;
+      else {
+        const e = this.nearest(u, 70, o => o.alive && o.rush && o.rush.t === u.rush.t && o.rush.s !== u.rush.s && !o.hidden && !o.held);
+        if (e) { this.engage(u, e); return; }
+        const a = r.next() * TAU, d = r.range(4, 12);
+        this.setState(u, ST.WANDER, clamp(B.x + Math.cos(a) * d, 2, w.W - 3), clamp(B.z + Math.sin(a) * d, 2, w.D - 3)); u.wantFly = u.realm >= 2; return;
+      }
+    }
     if (u.inCave && s && s.alive && !(s.underAttack > 0) && u.stage < 3) { this.goCultivate(u); return; }
     if (s && s.alive) {
       if (s.underAttack > 0 && d2(u.x, u.z, s.hq.x, s.hq.z) < 70 * 70) { this.setState(u, ST.DEFEND, s.hq.x + r.range(-4, 4), s.hq.z + r.range(-4, 4)); u.goalRef = s; u.wantFly = u.realm >= 2; return; }
@@ -20677,10 +20687,15 @@ Object.assign(Sim.prototype, {
       if (did && this.tick % 100 === 0) this.log(`${u.name}泽被一方，附近伤者渐愈、修士听道精进`, 1, u.x, u.z, u);
     }
   },
-  // 祥兽的心思：不伤生灵，悠然漫步
+  // 祥兽的心思：不伤生灵，悠然漫步；凶兽在侧便挺身相斗
   thinkXiang(u) {
-    const r = this.rng;
-    u.hunger = 999; u.target = null;
+    const r = this.rng, xg = this.xiong;
+    u.hunger = 999;
+    if (xg && xg.alive && xg !== u && d2(u.x, u.z, xg.x, xg.z) < 80 * 80) {
+      this.engage(u, xg);
+      if (u.target === xg && u.state === ST.FIGHT) { if (this.cosmos && this.cosmos.flags) this.cosmos.flags.xiangxiong = 1; return; }
+    }
+    u.target = null;
     const a = r.next() * TAU, d = r.range(3, 9);
     this.setState(u, ST.WANDER, u.x + Math.cos(a) * d, u.z + Math.sin(a) * d);
     u.wantFly = !!SPECIES[u.sp].fly && r.chance(0.5);
@@ -25930,7 +25945,7 @@ class Cosmos {
       const M=this.realms[k].macro;
       M.step(visible!==undefined&&visible!==M)
     }
-    const L = this.local; if (L) { L.sim.step(); if (L.dirty) { L.dirty = false; this.syncLocal(false); } }
+    const L = this.local; if (L) { L.sim.step(); if (this.tick % 20 === 0) this.localFeudRush(); if (L.dirty) { L.dirty = false; this.syncLocal(false); } }
     if (this.tick % TPY === 0) { this.yearly(); if (this.local) this.syncLocal(false); }
   }
   pushNews(realm, s, lv, x, z, uid) {
@@ -31717,6 +31732,90 @@ Object.assign(Cosmos.prototype, {
         if (foe) sim.siegeStart(rank(pair) >= rank(foe) ? pair : foe, rank(pair) >= rank(foe) ? foe : pair, '为血仇');
       }
     }
+  },
+  // 结下的血仇跟着人走：仇家就在这方小世界里，两家各拉一队修士到野外厮杀
+  localFeudRush() {
+    const L = this.local; if (!L) return 0;
+    const M = L.M, sim = L.sim, w = L.world, r = sim.rng, hi = L.hex;
+    if (sim.siege || sim.zm || sim.tour) return 0;
+    if (this.tick < (L.fuedT || 0)) return 0;
+    const pairs = [];
+    const inLoc = c => !c.inLocal || (L.cunits.get(c.id) && L.cunits.get(c.id).alive);
+    for (const c of M.chars) {
+      if (!c.alive || !inLoc(c) || c.trib || c.portal || c.race !== 0 || c.realm < 1) continue;
+      for (const e of (c.foes || [])) {
+        if (c.id > e[0]) continue;
+        const o = M.cById.get(e[0]);
+        if (!o || !o.alive || !inLoc(o) || o.trib || o.portal || o.race !== 0) continue;
+        const dc = c.loc === hi ? 0 : hexDist(M.G, c.loc, hi), do2 = o.loc === hi ? 0 : hexDist(M.G, o.loc, hi);
+        if (dc > 1 || do2 > 1) continue;                                       // 只认就在这一格（或紧邻）的仇家
+        pairs.push([c, o]);
+      }
+    }
+    let A = null, B = null;
+    if (pairs.length) { const p = r.pick(pairs); A = { ch: p[0] }; B = { ch: p[1] }; }
+    else {
+      // 宗门世仇：只要有一家是此格之主（或本地有它的山门），就把两家修士都拉进场
+      const own = M.hexes[hi].owner;
+      for (const F of M.factions) {
+        if (!F.alive || !F.feuds || !F.feuds.size) continue;
+        for (const gid of F.feuds) {
+          if (F.id > gid) continue;
+          const G = M.fById.get(gid); if (!G || !G.alive) continue;
+          if (F.id !== own && G.id !== own && !sim.sects.some(x => x.alive && x.fid === F.id) && !sim.sects.some(x => x.alive && x.fid === G.id)) continue;
+          A = { F }; B = { F: G }; break;
+        }
+        if (A) break;
+      }
+    }
+    if (!A) { L.fuedT = this.tick + 90; return 0; }
+    if (!sim.bands) sim.bands = new Map();
+    const bandId = (sim.bandSeq = (sim.bandSeq || 0) + 1);
+    const cx = clamp(w.W / 2 + r.range(-w.W * 0.22, w.W * 0.22), 12, w.W - 13), cz = clamp(w.D / 2 + r.range(-w.D * 0.22, w.D * 0.22), 12, w.D - 13);
+    const pA = sim.jhSpot(cx, cz, 4, 16) || { x: cx, z: cz }, pB = sim.jhSpot(pA.x, pA.z, 20, 30) || { x: pA.x + 14, z: pA.z };
+    sim.bands.set(bandId, { x: (pA.x + pB.x) / 2, z: (pA.z + pB.z) / 2 });
+    const until = sim.tick + 1500, made = [];
+    const leadChar = (ch, p, side) => {
+      let u = L.cunits.get(ch.id);
+      if (u && u.alive) { u.rush = { t: bandId, s: side, until }; made.push(u); return u; }
+      u = sim.unitFromChar(ch, p.x, p.z);
+      u.tourGuest = ch.loc; u.tourFrom = ch.fid && M.fById.get(ch.fid) ? M.fById.get(ch.fid).name : '散修'; u.origin = u.origin || u.tourFrom;
+      u.rush = { t: bandId, s: side, until };
+      ch.inLocal = true; L.cunits.set(ch.id, u); if (M.rmAv) M.rmAv('C' + ch.id);
+      sim.fixPos(u); u.wantFly = u.realm >= 2; u.think = 1; made.push(u);
+      return u;
+    };
+    const sideBand = (side, p, sd) => {
+      const F = side.F || (side.ch && side.ch.fid ? M.fById.get(side.ch.fid) : null);
+      const base = side.ch ? side.ch.realm : clamp(M.topRealm(F) - r.int(0, 1), 1, RMAX);
+      const al = side.ch ? side.ch.align : F.align;
+      let u;
+      if (side.ch) u = leadChar(side.ch, p, sd);
+      else {
+        u = sim.makeCultivator(p.x, p.z, base, al === 2 ? 2 : 1);
+        if (F && F.robe && u.robe) u.robe = F.robe.slice();
+        u.fid = F.id; u.origin = F.name; u.rush = { t: bandId, s: sd, until }; u.wantFly = u.realm >= 2; u.think = 1;
+        sim.fixPos(u); made.push(u);
+      }
+      const n = 5 + r.int(0, 4);
+      for (let k = 0; k < n; k++) {
+        const q = sim.jhSpot(p.x, p.z, 1, 12) || p;
+        const rr = clamp(base - r.int(0, 2) + (r.chance(0.25) ? 1 : 0), 1, Math.min(RMAX, base));
+        const v = sim.makeCultivator(q.x, q.z, rr, al === 2 ? 2 : 1);
+        if (F && F.robe && v.robe) v.robe = F.robe.slice();
+        v.fid = side.ch ? (side.ch.fid || 0) : F.id; v.origin = F ? F.name : '同道';
+        v.rush = { t: bandId, s: sd, until }; v.wantFly = v.realm >= 2; v.think = 1;
+        sim.fixPos(v); made.push(v);
+      }
+      return u;
+    };
+    const ua = sideBand(A, pA, 0), ub = sideBand(B, pB, 1);
+    for (const v of made) { const e = sim.nearest(v, 60, q => q.alive && q.rush && q.rush.t === bandId && q.rush.s !== v.rush.s); if (e) sim.engage(v, e); }
+    const nmA = A.ch ? A.ch.name : (A.F ? A.F.name : '仇家'), nmB = B.ch ? B.ch.name : (B.F ? B.F.name : '仇家');
+    sim.log(`${sim.dn(ua)}与${sim.dn(ub)}狭路相逢，新旧血仇一并清算，两家修士混战作一团`, 3, pA.x, pA.z, ua);
+    sim.push({ k: 'jhvis', id: ua.id, foe: 1, s: `${nmA}与${nmB}结仇，两家修士当场混战` });
+    L.fuedT = this.tick + r.int(150, 260);
+    return bandId;
   },
   closeLocal() {
     if (!this.local) return;
