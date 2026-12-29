@@ -48155,7 +48155,7 @@ Object.assign(UI.prototype, {
 // ---- 44u_macro_chars.js ----
 // ===== 修士百态：顿悟、走火入魔、大能遗偈、结为道侣 =====
 Object.assign(Macro.prototype, {
-  yearChars() {
+  yearCharsExtra() {
     const r = this.rng, H = this.hexes;
     if (!H.length) return;
     const live = this.chars.filter(c => c.alive && !c.inLocal && c.race === 0);
@@ -48210,7 +48210,7 @@ Object.assign(Macro.prototype, {
   },
 });
 const _yrChars = Macro.prototype.yearly;
-Macro.prototype.yearly = function () { _yrChars.call(this); this.yearChars(); };
+Macro.prototype.yearly = function () { _yrChars.call(this); this.yearCharsExtra(); };
 
 ACHS.push(
   { id: 'enlighten', g: '天地', n: '豁然顿悟', d: '有修士观物见性，一朝顿悟', ic: 'enlighten', ck: C => C.keys().some(k => (C.realms[k].macro.enlightenN || 0) > 0) }
