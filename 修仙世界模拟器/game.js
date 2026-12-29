@@ -28296,6 +28296,14 @@ Object.assign(Macro.prototype, {
     if (!pool.length) return out;
     pool.sort((x, y) => x.realm - y.realm);
     const c = r.pick(pool.slice(0, Math.max(1, Math.ceil(pool.length / 2))));
+    // 玩家自家宗门擒了人：押在阵前听候发落（斩 / 招降 / 索赎）
+    const C = this.cosmos, hv = C && C.hero && C.hero.rk === this.key ? this.cById.get(C.hero.id) : null;
+    const PF = hv && hv.fid ? this.fById.get(hv.fid) : null;
+    if (PF && PF === W) {
+      (C.capQ = C.capQ || []).push({ rk: this.key, fid: W.id, cid: c.id, lfid: L.id, hi: h.i, price: 20 + c.realm * 30, t: this.tick });
+      out.push({ n: c.name, how: '待决' });
+      return out;
+    }
     const roll = r.next();
     if (roll < 0.28) { this.charDie(c, `为${W.name}所俘，斩于阵前`, null); out.push({ n: c.name, how: '斩' }); }
     else if (roll < 0.62 && c.realm <= 5) {
@@ -28309,6 +28317,23 @@ Object.assign(Macro.prototype, {
       else { this.charDie(c, `为${W.name}所俘，无人来赎，病殁于囚`, null); out.push({ n: c.name, how: '囚毙' }); }
     }
     return out;
+  },
+  // 阵前发落：玩家选了才算
+  applyCapture(q, how) {
+    const W = this.fById.get(q.fid), L = this.fById.get(q.lfid), c = this.cById.get(q.cid), h = this.hexes[q.hi];
+    if (!W || !c || !c.alive) return false;
+    let said = '';
+    if (how === 'kill') { this.charDie(c, `为${W.name}所俘，斩于阵前`, null); said = '斩'; }
+    else if (how === 'join') {
+      c.fid = W.id; c.origin = W.name; if (W.robe) c.robe = W.robe.slice(); c.bless = Math.max(c.bless || 0, 1);
+      this.deed(c, `兵败为${W.name}所擒，感其不杀，降为客卿`);
+      this.log(`${this.dn(c)}兵败被${W.name}所擒，感其不杀，自此降为客卿`, 2, q.hi, c, W.id); said = '降';
+    } else {
+      if (L && L.stones >= q.price) { L.stones -= q.price; W.stones += q.price; this.log(`${L.name}以 ${q.price} 灵石赎回被${W.name}所俘的${this.dn(c)}`, 1, q.hi, c, L.id); said = '赎'; }
+      else { this.charDie(c, `为${W.name}所俘，无人来赎，病殁于囚`, null); said = '囚毙'; }
+    }
+    for (let i = (this.battleLog || []).length - 1; i >= 0; i--) { const b = this.battleLog[i], e = (b.cap || []).find(x => x.n === c.name && x.how === '待决'); if (e) { e.how = said; break; } }
+    return said;
   },
   // 同界附庸：岁贡、听调、伺机自立
   yearVassal() {
@@ -34215,6 +34240,25 @@ class UI {
     else if (evOk && this.toastT <= 0 && this.farQ.length) { this.toastT = 1.8; this.toast(this.farQ.shift()); }
     this.updateLabels(alpha);
     this.updateMinimap(dt);
+    const CC = g.cosmos;
+    if (CC && CC.capQ && CC.capQ.length) this.checkCapture();
+  }
+  // 阵前俘虏：等玩家发落
+  checkCapture() {
+    const C = this.g.cosmos; if (!C || !C.capQ || !C.capQ.length) return;
+    const q = C.capQ[0], M = (C.realms[q.rk] || {}).macro;
+    if (!M) { C.capQ.shift(); return; }
+    const c = M.cById.get(q.cid), W = M.fById.get(q.fid), L = M.fById.get(q.lfid);
+    if (!c || !c.alive || !W) { C.capQ.shift(); return; }
+    if (this.isModal()) return;
+    const canPay = L && L.stones >= q.price;
+    this.modal(`<div class="dlg names"><h2 class="bfont">阵前俘虏 · ${escHtml(M.dn(c))}</h2>` +
+      `<p>${escHtml(W.name)}擒得${escHtml(M.dn(c))}（${M.realmStr(c)}），押在阵前听候发落。</p>` +
+      `<div class="dlg-acts"><button type="button" class="btn" data-n="kill">斩于阵前</button><button type="button" class="btn" data-n="join">招为客卿</button><button type="button" class="btn primary" data-n="ransom"${canPay ? '' : ' title="对方拿不出灵石，只能囚着"'}>索赎 ${q.price} 灵石</button></div></div>`);
+    const m = this.el.modal, done = w => { const said = M.applyCapture(q, w); C.capQ.shift(); this.closeModal(); if (said) this.note(`${M.dn(c)}：${said}`); };
+    m.querySelector('[data-n=kill]').onclick = () => done('kill');
+    m.querySelector('[data-n=join]').onclick = () => done('join');
+    m.querySelector('[data-n=ransom]').onclick = () => done('ransom');
   }
 
   // ---------- 面板 ----------
@@ -35044,6 +35088,16 @@ Object.assign(UI.prototype, {
     const alive = M.factions.filter(F => F.alive).sort((a, b) => M.power(b) - M.power(a));
     const dead = M.factions.filter(F => !F.alive);
     let h = alive.length ? '' : '<div class="empty">此界尚无势力。</div>';
+    { const vs = alive.filter(F => F.vasOf && M.fById.get(F.vasOf.fid) && M.fById.get(F.vasOf.fid).alive);
+      if (vs.length) {
+        h += `<h3 class="sec">附庸名录 · ${vs.length} 家</h3><div class="vass-list">` + vs.map(F => {
+          const S = M.fById.get(F.vasOf.fid), rel = Math.round((F.rel || {})[S.id] || 0);
+          const foes = [...F.wars].filter(id => { const W = M.fById.get(id); return W && W.alive && W.id !== S.id; });
+          const cold = foes.length && !foes.some(id => S.wars.has(id));
+          const pay = Math.max(4, Math.round((F.stones || 0) * 0.12));
+          return `<div class="row" data-fid="${F.id}"><span class="n"><span class="dot" style="background:${rgbToCss(F.color, 0.65)}"></span></span><div class="main"><div class="nm">${escHtml(F.name)} <span style="color:var(--text-dim)">属</span> ${escHtml(S.name)}</div><div class="sub">岁贡 ${fmtN(pay)} 灵石 · 亲厚 ${rel}${cold ? ' · <b style="color:#d98a3c">宗主见死不救，离心在即</b>' : ''}</div></div><span class="tag">附庸</span></div>`;
+        }).join('') + '</div>';
+      } }
     for (const F of alive) {
       const c = rgbToCss(F.color), cl = rgbToCss(F.color.map(v => lerp(v, 1, 0.45))), L = M.cById.get(F.leader);
       const wars = [...F.wars].map(id => M.fById.get(id)).filter(o => o && o.alive).map(o => o.name);
