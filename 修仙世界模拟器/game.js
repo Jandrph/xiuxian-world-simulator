@@ -506,8 +506,13 @@ const SPECIES = [
   { key: 'turtle', name: '龟', adj: ['玄甲', '青背', '金纹', '老'], c1: [0.36, 0.45, 0.3], c2: [0.66, 0.6, 0.4], size: 1.05, pow: 1.35, sur: '玄' },
   { key: 'deer', name: '鹿', adj: ['梅花', '白角', '九色', '赤毛'], c1: [0.72, 0.5, 0.32], c2: [0.95, 0.92, 0.85], size: 1.15, pow: 1.0, sur: '鹿' },
   { key: 'fish', name: '鱼', adj: ['银鳞', '碧鳞', '墨鲤', '金鳞'], c1: [0.45, 0.68, 0.82], c2: [0.2, 0.35, 0.55], size: 0.7, pow: 1.05, sur: '鲛', aquatic: 1 },
+  { key: 'jiao', name: '蛟', adj: ['青鳞', '赤须', '翻江', '玄冥'], c1: [0.18, 0.44, 0.38], c2: [0.8, 0.78, 0.4], size: 1.5, pow: 2.7, sur: '蛟', aquatic: 1 },
+  { key: 'kun', name: '鲲', adj: ['北冥', '银脊', '云纹', '吞舟'], c1: [0.23, 0.42, 0.6], c2: [0.88, 0.92, 0.96], size: 2.2, pow: 3.1, sur: '鲲', aquatic: 1 },
+  { key: 'crab', name: '蟹', adj: ['铁甲', '赤壳', '横行', '巨螯'], c1: [0.78, 0.32, 0.2], c2: [0.96, 0.82, 0.72], size: 0.75, pow: 1.15, sur: '蟹', aquatic: 1 },
 ];
 // 半水栖的兽种：湖海之格也能降生（鱼是纯水族）
+const SP_LAND = SPECIES.map((s, i) => s.aquatic ? -1 : i).filter(i => i >= 0);
+const spLand = r => r.pick(SP_LAND);
 const AQUA_SP = () => SPECIES.map((s, i) => s.aquatic || s.key === 'turtle' || s.key === 'snake' ? i : -1).filter(i => i >= 0);
 const SP_SNAKE = SPECIES.findIndex(s => s.key === 'snake'), SP_FISH = SPECIES.findIndex(s => s.key === 'fish');
 
@@ -2783,7 +2788,8 @@ const BEAST_PARTS = {
   fish: [['body', -3, 5, -8, 6, 7, 15], ['head', -2.5, 5, 7, 5, 6, 5], ['snout', -1.5, 6, 12, 3, 3, 3], ['tail', -1.5, 5, -16, 3, 5, 8], ['finR', -4.5, 4, -1, 2, 1.5, 5], ['finL', 2.5, 4, -1, 2, 1.5, 5], ['dorsal', -1, 11, -4, 2, 3, 8]],
   deer: [['body', -3.5, 10, -7, 7, 7, 14], ['head', -2.5, 15, 6, 5, 5, 5], ['snout', -1.5, 15, 11, 3, 3, 3], ['earR', -4.5, 18, 8, 2, 1, 1], ['earL', 2.5, 18, 8, 2, 1, 1], ['antR', -2.5, 20, 8, 1, 6, 1], ['antL', 1.5, 20, 8, 1, 6, 1], ['legFR', -3, 0, 4, 2, 10, 2], ['legFL', 1, 0, 4, 2, 10, 2], ['legBR', -3, 0, -6, 2, 10, 2], ['legBL', 1, 0, -6, 2, 10, 2], ['tail', -1, 15, -8, 2, 2, 2]],
 };
-const BEAST_KEYS = ['wolf', 'tiger', 'bear', 'fox', 'snake', 'ape', 'crane', 'eagle', 'turtle', 'deer', 'fish'];
+BEAST_PARTS.jiao = BEAST_PARTS.snake; BEAST_PARTS.kun = BEAST_PARTS.fish; BEAST_PARTS.crab = BEAST_PARTS.turtle;
+const BEAST_KEYS = ['wolf', 'tiger', 'bear', 'fox', 'snake', 'ape', 'crane', 'eagle', 'turtle', 'deer', 'fish', 'jiao', 'kun', 'crab'];
 function beastUVs(key) {
   const P = new ShelfPacker(SKW, SKH), out = {};
   for (const p of BEAST_PARTS[key]) { const [, , , , w, h, d] = p; const nw = Math.ceil(2 * d + 2 * w), nh = Math.ceil(d + h); out[p[0]] = P.alloc(nw, nh); }
@@ -2791,10 +2797,10 @@ function beastUVs(key) {
 }
 // 各界妖兽毛色：0 人界 1 灵界 2 仙界 3 魔界
 const BEAST_FURS = [
-  { wolf: [[124, 128, 132], [96, 100, 106], [176, 176, 172]], tiger: [[222, 132, 46], [40, 30, 26], [240, 232, 216]], bear: [[86, 62, 44], [66, 48, 34], [140, 112, 84]], fox: [[226, 120, 52], [40, 30, 26], [246, 240, 230]], snake: [[66, 140, 84], [40, 90, 56], [214, 200, 110]], ape: [[128, 92, 64], [98, 70, 48], [214, 176, 140]] , crane: [[236, 236, 232], [36, 36, 40], [250, 250, 248]], eagle: [[112, 80, 52], [62, 44, 30], [238, 230, 212]], turtle: [[84, 108, 70], [44, 60, 40], [198, 182, 122]], deer: [[184, 126, 80], [112, 74, 46], [244, 232, 212]], fish: [[96, 148, 178], [52, 92, 122], [214, 232, 238]] },
-  { wolf: [[176, 206, 214], [118, 158, 176], [236, 246, 248]], tiger: [[236, 236, 228], [52, 52, 62], [250, 250, 246]], bear: [[236, 236, 230], [38, 36, 38], [246, 246, 242]], fox: [[244, 244, 240], [196, 204, 214], [255, 255, 255]], snake: [[70, 170, 168], [40, 110, 120], [200, 236, 220]], ape: [[214, 168, 72], [160, 120, 48], [244, 214, 140]] , crane: [[246, 248, 250], [70, 84, 108], [255, 255, 255]], eagle: [[176, 178, 194], [92, 98, 124], [242, 242, 250]], turtle: [[74, 152, 142], [38, 94, 92], [202, 232, 214]], deer: [[236, 236, 230], [176, 166, 146], [255, 255, 255]], fish: [[96, 186, 180], [48, 120, 126], [214, 246, 236]] },
-  { wolf: [[220, 226, 240], [150, 160, 204], [250, 250, 255]], tiger: [[236, 190, 70], [120, 70, 30], [250, 236, 190]], bear: [[206, 234, 222], [150, 190, 176], [240, 250, 246]], fox: [[240, 196, 90], [200, 140, 50], [255, 244, 210]], snake: [[222, 182, 72], [150, 110, 40], [250, 230, 160]], ape: [[236, 234, 226], [190, 186, 176], [250, 248, 244]] , crane: [[64, 70, 86], [22, 24, 32], [206, 214, 232]], eagle: [[226, 180, 70], [142, 98, 36], [252, 236, 190]], turtle: [[56, 60, 74], [26, 28, 36], [204, 192, 142]], deer: [[232, 202, 124], [152, 122, 62], [255, 246, 214]], fish: [[232, 196, 96], [160, 118, 44], [252, 240, 190]] },
-  { wolf: [[62, 52, 62], [30, 24, 30], [150, 44, 54]], tiger: [[162, 42, 42], [30, 20, 22], [204, 122, 112]], bear: [[52, 42, 48], [30, 24, 28], [122, 42, 62]], fox: [[92, 62, 124], [40, 30, 60], [182, 150, 222]], snake: [[52, 42, 72], [20, 16, 30], [162, 62, 92]], ape: [[82, 40, 40], [40, 24, 24], [172, 92, 82]] , crane: [[172, 42, 52], [42, 20, 24], [222, 142, 132]], eagle: [[62, 46, 58], [26, 20, 26], [172, 62, 72]], turtle: [[92, 82, 76], [42, 36, 34], [204, 194, 172]], deer: [[82, 52, 62], [38, 26, 32], [192, 92, 102]], fish: [[62, 46, 74], [28, 20, 38], [142, 62, 88]] },
+  { wolf: [[124, 128, 132], [96, 100, 106], [176, 176, 172]], tiger: [[222, 132, 46], [40, 30, 26], [240, 232, 216]], bear: [[86, 62, 44], [66, 48, 34], [140, 112, 84]], fox: [[226, 120, 52], [40, 30, 26], [246, 240, 230]], snake: [[66, 140, 84], [40, 90, 56], [214, 200, 110]], ape: [[128, 92, 64], [98, 70, 48], [214, 176, 140]] , crane: [[236, 236, 232], [36, 36, 40], [250, 250, 248]], eagle: [[112, 80, 52], [62, 44, 30], [238, 230, 212]], turtle: [[84, 108, 70], [44, 60, 40], [198, 182, 122]], deer: [[184, 126, 80], [112, 74, 46], [244, 232, 212]], fish: [[96, 148, 178], [52, 92, 122], [214, 232, 238]], jiao: [[46, 110, 96], [22, 62, 58], [206, 214, 150]], kun: [[58, 104, 150], [26, 48, 84], [226, 236, 246]], crab: [[196, 78, 48], [120, 44, 30], [248, 214, 186]] },
+  { wolf: [[176, 206, 214], [118, 158, 176], [236, 246, 248]], tiger: [[236, 236, 228], [52, 52, 62], [250, 250, 246]], bear: [[236, 236, 230], [38, 36, 38], [246, 246, 242]], fox: [[244, 244, 240], [196, 204, 214], [255, 255, 255]], snake: [[70, 170, 168], [40, 110, 120], [200, 236, 220]], ape: [[214, 168, 72], [160, 120, 48], [244, 214, 140]] , crane: [[246, 248, 250], [70, 84, 108], [255, 255, 255]], eagle: [[176, 178, 194], [92, 98, 124], [242, 242, 250]], turtle: [[74, 152, 142], [38, 94, 92], [202, 232, 214]], deer: [[236, 236, 230], [176, 166, 146], [255, 255, 255]], fish: [[96, 186, 180], [48, 120, 126], [214, 246, 236]], jiao: [[168, 216, 208], [96, 150, 158], [238, 250, 246]], kun: [[196, 220, 240], [120, 150, 190], [250, 252, 255]], crab: [[236, 216, 196], [176, 150, 128], [255, 250, 240]] },
+  { wolf: [[220, 226, 240], [150, 160, 204], [250, 250, 255]], tiger: [[236, 190, 70], [120, 70, 30], [250, 236, 190]], bear: [[206, 234, 222], [150, 190, 176], [240, 250, 246]], fox: [[240, 196, 90], [200, 140, 50], [255, 244, 210]], snake: [[222, 182, 72], [150, 110, 40], [250, 230, 160]], ape: [[236, 234, 226], [190, 186, 176], [250, 248, 244]] , crane: [[64, 70, 86], [22, 24, 32], [206, 214, 232]], eagle: [[226, 180, 70], [142, 98, 36], [252, 236, 190]], turtle: [[56, 60, 74], [26, 28, 36], [204, 192, 142]], deer: [[232, 202, 124], [152, 122, 62], [255, 246, 214]], fish: [[232, 196, 96], [160, 118, 44], [252, 240, 190]], jiao: [[214, 196, 90], [140, 116, 40], [252, 240, 190]], kun: [[206, 190, 120], [130, 108, 48], [252, 246, 214]], crab: [[240, 196, 96], [168, 120, 40], [255, 244, 208]] },
+  { wolf: [[62, 52, 62], [30, 24, 30], [150, 44, 54]], tiger: [[162, 42, 42], [30, 20, 22], [204, 122, 112]], bear: [[52, 42, 48], [30, 24, 28], [122, 42, 62]], fox: [[92, 62, 124], [40, 30, 60], [182, 150, 222]], snake: [[52, 42, 72], [20, 16, 30], [162, 62, 92]], ape: [[82, 40, 40], [40, 24, 24], [172, 92, 82]] , crane: [[172, 42, 52], [42, 20, 24], [222, 142, 132]], eagle: [[62, 46, 58], [26, 20, 26], [172, 62, 72]], turtle: [[92, 82, 76], [42, 36, 34], [204, 194, 172]], deer: [[82, 52, 62], [38, 26, 32], [192, 92, 102]], fish: [[62, 46, 74], [28, 20, 38], [142, 62, 88]], jiao: [[56, 54, 86], [24, 22, 44], [150, 70, 120]], kun: [[44, 44, 72], [20, 20, 40], [120, 60, 130]], crab: [[104, 46, 58], [46, 22, 30], [190, 96, 100]] },
 ];
 function paintBeast(P, key, rng, sv) {
   const uv = beastUVs(key); sv = sv || 0;
@@ -6535,6 +6541,7 @@ function vbTengshe() {
 
 const VB_XKEYS = ['x0', 'x1', 'x2', 'x3', 'x4', 'x5'];
 const VB_MODELS = { wolf: vbWolf, tiger: vbTiger, bear: () => vbBear(false), bearP: () => vbBear(true), fox: () => vbFox(false), fox9: () => vbFox(true), snake: vbSnake, ape: vbApe, crane: vbCrane, eagle: vbEagle, turtle: vbTurtle, deer: vbDeer, fish: vbFish, x0: vbQiongqi, x1: vbTaotie, x2: vbHundun, x3: vbZhuyan, x4: vbBifang, x5: vbTengshe };
+VB_MODELS.jiao = vbSnake; VB_MODELS.kun = vbFish; VB_MODELS.crab = vbTurtle;
 
 
 // 四边形库由 test/bake.cjs 和 test/tilepack.py 生成，未命中时保留现场建模。
@@ -15935,7 +15942,7 @@ class Sim {
   }
   makeBeast(x, z, sp, realm) {
     const r = this.rng, u = this.newUnit(x, z);
-    if (sp === undefined) { sp = r.int(0, SPECIES.length - 1); if (SPECIES[sp].aquatic && !(this.world && this.world.waterAt(x | 0, z | 0))) sp = r.int(0, SPECIES.length - 2); }   // 纯水族不上岸
+    if (sp === undefined) { sp = this.world && this.world.waterAt(x | 0, z | 0) ? r.pick(AQUA_SP()) : spLand(r); }   // 纯水族不上岸
     u.race = 1; u.align = 3; u.sp = sp;
     const S = SPECIES[u.sp]; u.sv = (REALM_BY[this.realm] || REALM_BY.human).sv; const nvb = NOVEL_BEASTSP[S.key]; u.name = (nvb && nvb.length && r.chance(0.25 * NOVEL_MIX)) ? r.pick(nvb) : r.pick(S.adj) + (u.sv ? BEAST_VNAME[u.sv][S.key] : S.name); u.sex = r.chance(0.5) ? 1 : 0;
     u.realm = realm || 0; u.stage = r.int(0, 2);
@@ -18683,7 +18690,7 @@ Object.assign(Sim.prototype, {
       }
       case 'beast': {
         if (w.waterAt(x, z)) return false;
-        const sp = r.int(0, SPECIES.length - 1);
+        const sp = spLand(r);
         for (let k = 0; k < 3; k++) { const u = this.makeBeast(x + r.range(-1.5, 1.5), z + r.range(-1.5, 1.5), sp, r.chance(0.2) ? 1 : 0); this.fixPos(u); }
         this.push({ k: 'spawn', x, y: gy, z, c: [0.95, 0.6, 0.3] }); return true;
       }
@@ -18786,7 +18793,7 @@ Object.assign(Sim.prototype, {
   beastTide(x, z) {
     const w = this.world, r = this.rng;
     const v = this.nearestVillage(x, z, 70, v => v.members.size > 0);
-    const n = r.int(8, 14), sp = r.int(0, SPECIES.length - 1);
+    const n = r.int(8, 14), sp = spLand(r);
     let sx = x, sz = z;
     if (v) { const dx = x - v.x, dz = z - v.z, d = Math.hypot(dx, dz) || 1; const k = clamp(d, 10, 18); sx = v.x + dx / d * k; sz = v.z + dz / d * k; }
     const made = [];
@@ -19379,7 +19386,7 @@ Object.assign(Sim.prototype, {
         u = this.makeMortal(px, pz, r.range(14, 34), village);
         if (o.sex >= 0 && u.sex !== o.sex) { u.sex = o.sex; u.name = genPersonName(r, u.sex, true); }
       } else if (kind === 'beast') {
-        const sp = o.sp >= 0 ? o.sp : r.int(0, SPECIES.length - 1), rl = pickRealm();
+        const sp = o.sp >= 0 ? o.sp : spLand(r), rl = pickRealm();
         u = this.makeBeast(px, pz, sp, rl);
         if (o.sex >= 0) u.sex = o.sex;
         const [b, p] = spawnBlood(r, sp, rl, o.blood); if (b) { u.blood = b; u.bpur = p; }
@@ -19388,7 +19395,7 @@ Object.assign(Sim.prototype, {
         const rl = pickRealm(), al = o.align >= 0 ? o.align : (this.realm === 'demon' || r.chance(0.12) ? 2 : r.chance(0.5) ? 1 : 0);
         u = this.makeCultivator(px, pz, rl, kind === 'yao' ? 3 : al);
         if (kind === 'yao') {
-          const sp = o.sp >= 0 ? o.sp : r.int(0, SPECIES.length - 1), S = SPECIES[sp];
+          const sp = o.sp >= 0 ? o.sp : spLand(r), S = SPECIES[sp];
           u.race = 2; u.sp = sp; u.align = 3; if (o.sex >= 0) u.sex = o.sex;
           u.name = genYaoName(r, S, u.sex); u.dh = genDaoHao(r, 3); u.path = 7;
           u.robe = S.c1.map(c => c * 0.9); u.hair = S.c2.map(c => c * 0.8);
@@ -19397,8 +19404,8 @@ Object.assign(Sim.prototype, {
         if (u.path === 5 && u.race === 0) { u.hair = BALD.slice(); u.robe = BUD_ROBE.slice(); if (u.align === 2) u.align = 1; }
         else if (u.race === 0 && u.align === 2) u.robe = DEMON_ROBE.slice();
         if (u.path === 6 && u.race === 0 && o.align < 0) { u.align = 2; u.robe = DEMON_ROBE.slice(); }
-        const [b, p] = spawnBlood(r, u.race === 2 ? u.sp : r.int(0, SPECIES.length - 1), rl, o.blood); if (b) { u.blood = b; u.bpur = p; }
-        if (u.path === 4 && !u.pet) { const pb = this.makeBeast(px + 0.8, pz + 0.6, r.int(0, SPECIES.length - 1), Math.max(1, rl - 1)); this.fixPos(pb); this.tame(u); }
+        const [b, p] = spawnBlood(r, u.race === 2 ? u.sp : spLand(r), rl, o.blood); if (b) { u.blood = b; u.bpur = p; }
+        if (u.path === 4 && !u.pet) { const pb = this.makeBeast(px + 0.8, pz + 0.6, spLand(r), Math.max(1, rl - 1)); this.fixPos(pb); this.tame(u); }
         u._gm = null;
       }
       if (out.length === 0 && o.nm && kind !== 'mortal') u.name = String(o.nm).slice(0, 8);
@@ -23291,7 +23298,7 @@ Object.assign(Sim.prototype, {
     const r = this.rng, w = this.world, u = this.jhHero(), R = Math.max(1, u ? u.realm : 1);
     const a0 = r.next() * TAU; let sx = v.x, sz = v.z;
     for (let k = 0; k < 8; k++) { const a = a0 + k * 0.8, x = v.x + Math.cos(a) * 21, z = v.z + Math.sin(a) * 21; if (x > 3 && z > 3 && x < w.W - 4 && z < w.D - 4 && !w.waterAt(x, z)) { sx = x; sz = z; break; } }
-    const sp = r.int(0, SPECIES.length - 1), ms = [...v.members].filter(o => o.alive && !o.hidden);
+    const sp = spLand(r), ms = [...v.members].filter(o => o.alive && !o.hidden);
     for (let k = 0; k < q.wn; k++) {
       const x = clamp(sx + r.range(-3, 3), 3, w.W - 4), z = clamp(sz + r.range(-3, 3), 3, w.D - 4); if (w.waterAt(x, z)) continue;
       const b = this.makeBeast(x, z, r.chance(0.65) ? sp : undefined, clamp(k ? R - 1 - r.int(0, 1) : R, 0, R));
@@ -26846,7 +26853,7 @@ class Macro {
       birth: 0, life: 100, fid: o.fid || 0, loc: o.loc !== undefined ? o.loc : 0, kills: 0, deeds: [], tech: null, trea: null, alive: true, cause: '', deathT: 0,
       robe: LOOSE_ROBE.slice(), hair: [0.08, 0.07, 0.07], origin: o.origin || '', fromRealm: '', title: o.title || '', bless: 0, prodigy: !!o.prodigy, inLocal: false, trib: null, saved: false, portal: 0,
     };
-    if (race === 2) { c.sp = o.sp !== undefined ? o.sp : r.int(0, SPECIES.length - 1); const S = SPECIES[c.sp]; c.name = genYaoName(r, S, c.sex); c.dh = genDaoHao(r, 3); c.align = 3; c.robe = S.c1.map(v => v * 0.9); c.hair = S.c2.map(v => v * 0.8); }
+    if (race === 2) { c.sp = o.sp !== undefined ? o.sp : spLand(r); const S = SPECIES[c.sp]; c.name = genYaoName(r, S, c.sex); c.dh = genDaoHao(r, 3); c.align = 3; c.robe = S.c1.map(v => v * 0.9); c.hair = S.c2.map(v => v * 0.8); }
     else { c.name = genPersonName(r, c.sex, false); }
     c.root = o.root !== undefined ? o.root : rollRootWith(r, o.prodigy ? 0.7 : 0.25);
     if (o.prodigy && c.root < 4) c.root = r.chance(0.12) ? 6 : r.int(4, 5);
@@ -27898,7 +27905,7 @@ Object.assign(Macro.prototype, {
   },
   avLook(F, k, top) {
     const r = this.rng, yao = F.kind === 'yao';
-    const o = { race: yao ? (k === 0 ? 2 : 1) : 0, sp: yao ? r.int(0, SPECIES.length - 1) : -1, realm: F.kind === 'kingdom' ? (k === 0 ? Math.max(1, top) : 0) : clamp(top - (k === 0 ? 0 : 1 + r.int(0, 1)), 1, RMAX), align: F.align, sex: r.chance(0.3) ? 1 : 0, robe: F.robe.slice(), hair: [0.08, 0.07, 0.07], birth: this.tick - 25 * TPY, sect: F, scale: 0.85, sv: this.def.sv, els: ELEM[r.int(0, 4)] };
+    const o = { race: yao ? (k === 0 ? 2 : 1) : 0, sp: yao ? spLand(r) : -1, realm: F.kind === 'kingdom' ? (k === 0 ? Math.max(1, top) : 0) : clamp(top - (k === 0 ? 0 : 1 + r.int(0, 1)), 1, RMAX), align: F.align, sex: r.chance(0.3) ? 1 : 0, robe: F.robe.slice(), hair: [0.08, 0.07, 0.07], birth: this.tick - 25 * TPY, sect: F, scale: 0.85, sv: this.def.sv, els: ELEM[r.int(0, 4)] };
     if (o.race === 1) { const S = SPECIES[o.sp]; o.robe = S.c1.slice(); o.hair = S.c2.slice(); o.scale = S.size * 1.1; o.align = 3; }
     else if (o.race === 2) { const S = SPECIES[o.sp]; o.robe = S.c1.map(v => v * 0.9); o.hair = S.c2.map(v => v * 0.8); o.align = 3; }
     if (F.kind === 'kingdom' && o.realm === 0) o.robe = F.color.map(c => c * 0.75);
@@ -28134,7 +28141,7 @@ Object.assign(Macro.prototype, {
     if (F) for (let rr = 1; rr <= 3; rr++) F.mem[rr] *= 1 - loss * 0.4;
     const weak = this.chars.filter(c => c.alive && c.loc === to.i && !c.inLocal && !c.trib && c.realm <= 2);
     if (weak.length && r.chance(0.4)) this.charDie(r.pick(weak), '葬身兽潮', null);
-    const n = r.int(4, 6), sp = r.int(0, SPECIES.length - 1);
+    const n = r.int(4, 6), sp = spLand(r);
     for (let k = 0; k < n; k++) {
       const S = SPECIES[(sp + (k % 2)) % SPECIES.length];
       const u = this.mkAv('W' + this.nextEv + '_' + k, { x: from.x + r.range(-2, 2), z: from.z + r.range(-2, 2), tx: to.x + r.range(-2.5, 2.5), tz: to.z + r.range(-2.5, 2.5), race: 1, sp: (sp + (k % 2)) % SPECIES.length, sv: this.def.sv, align: 3, realm: r.int(0, 2), sex: 0, robe: S.c1.slice(), hair: S.c2.slice(), birth: this.tick - TPY * 10, state: ST.TRAVEL, arrState: ST.FIGHT, fly: 0, wantFly: false, speed: 0.22, linger: 90, scale: S.size * 1.1 });
@@ -28970,7 +28977,7 @@ Object.assign(Macro.prototype, {
     if (c.path === 5 && c.race === 0) { c.hair = BALD.slice(); if (!F || fstyle(F) !== 'bud') c.robe = BUD_ROBE.slice(); }
   },
   mkPet(c) {
-    const r = this.rng, sp = r.int(0, SPECIES.length - 1), realm = Math.max(1, c.realm - r.int(1, 2));
+    const r = this.rng, sp = spLand(r), realm = Math.max(1, c.realm - r.int(1, 2));
     const b = rollBeastBlood(r, sp, realm + 1, 1.6);
     return { n: petNameOf(r), sp, realm, stage: r.int(0, 2), blood: b[0], bpur: b[1], born: this.tick };
   },
@@ -29805,7 +29812,7 @@ Object.assign(Macro.prototype, {
       if (c.path === 5 && c.race === 0) { c.hair = BALD.slice(); c.robe = BUD_ROBE.slice(); if (c.align === 2) c.align = 1; }
       if (c.path === 6 && c.race === 0 && !(o.align >= 0)) { c.align = 2; c.robe = DEMON_ROBE.slice(); }
       if (c.path === 4 && !c.pet) c.pet = this.mkPet(c);
-      const [b, p] = spawnBlood(r, c.race === 2 ? c.sp : r.int(0, SPECIES.length - 1), rl, o.blood); if (b) { c.blood = b; c.bpur = p; }
+      const [b, p] = spawnBlood(r, c.race === 2 ? c.sp : spLand(r), rl, o.blood); if (b) { c.blood = b; c.bpur = p; }
       c._gm = null; c.origin = '天道降生';
       if (o.comp > 0) c.comp = clamp(o.comp, 1, 100);
       if (o.temper > 0) c.temper = clamp(o.temper, 5, 100);
@@ -29953,7 +29960,7 @@ Object.assign(Macro.prototype, {
     }
     if (o.kind === 'beast') {
       const water = !!HTD[h.t].water, A = AQUA_SP();
-      let sp = o.sp >= 0 ? o.sp : r.int(0, SPECIES.length - 1);
+      let sp = o.sp >= 0 ? o.sp : spLand(r);
       if (water && !SPECIES[sp].aquatic) sp = r.pick(A);                     // 水格里只容水族：鱼、龟、蛇
       const rl = o.realm > 0 ? clamp(o.realm, 0, this.capOf({ align: 3 })) : r.weighted([45, 35, 15, 5]);
       const [b, p] = spawnBlood(r, sp, rl, o.blood);
@@ -31896,7 +31903,7 @@ Object.assign(Sim.prototype, {
   // 化形妖族
   makeYao(x, z, realm, sp) {
     const r = this.rng, u = this.makeCultivator(x, z, realm, 3);
-    u.race = 2; u.align = 3; u.sp = sp === undefined ? r.int(0, SPECIES.length - 1) : sp;
+    u.race = 2; u.align = 3; u.sp = sp === undefined ? spLand(r) : sp;
     const S = SPECIES[u.sp]; u.name = genYaoName(r, S, u.sex); u.dh = realm >= 3 ? genDaoHao(r, 3) : '';
     u.robe = S.c1.map(c => c * 0.9); u.hair = S.c2.map(c => c * 0.8);
     u.path = r.chance(0.86) ? 7 : r.pick([1, 2, 3]); const bl = rollBeastBlood(r, u.sp, realm + 2, 2); u.blood = bl[0]; u.bpur = bl[1];
@@ -40047,6 +40054,12 @@ const WILD_MAC = [
   }),
   {id:'wild_fish',group:'妖兽',name:'游鱼',ic:'beast',species:SPECIES.findIndex(s=>s.key==='fish'),water:true,
     hint:'点水面放入游鱼：江河湖海里成群游弋，可修炼化形；放不上陆地'},
+  {id:'wild_jiao',group:'妖兽',name:'蛟龙',ic:'beast',species:SPECIES.findIndex(s=>s.key==='jiao'),water:true,sprite:'wild4',
+    hint:'点水面放入蛟龙：鳞族之长，翻江倒海、兴风作浪，最易化龙；放不上陆地'},
+  {id:'wild_kun',group:'妖兽',name:'鲲',ic:'beast',species:SPECIES.findIndex(s=>s.key==='kun'),water:true,sprite:'wild10',
+    hint:'点水面放入鲲：北冥巨物，吞舟覆舰，一头便占满一片水域；放不上陆地'},
+  {id:'wild_crab',group:'妖兽',name:'巨蟹',ic:'beast',species:SPECIES.findIndex(s=>s.key==='crab'),water:true,sprite:'wild8',
+    hint:'点水面放入巨蟹：浅滩礁石间横行，甲壳坚硬、双螯如钳；放不上陆地'},
   {id:'wild_deer',group:'妖兽',name:'梅花鹿',ic:'beast',species:9,water:false,
     hint:'点陆地放置梅花鹿，降临此格可见兽群'},
   ...XIONG_KINDS.map(([name,key],boss)=>({
@@ -47892,7 +47905,7 @@ Object.assign(Sim.prototype, {
       const x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
       if (this.world.waterAt(x, z)) continue;
       try {
-        const b = this.makeBeast(x, z, r.int(0, SPECIES.length - 1), r.int(1, 2));
+        const b = this.makeBeast(x, z, spLand(r), r.int(1, 2));
         this.fixPos(b); spawned++;
       } catch (e) { /* 落点无效：跳过头兽 */ }
     }
@@ -58539,7 +58552,7 @@ Object.assign(Macro.prototype, {
       if (!F.alive || F.kind === 'rift' || !r.chance(0.06)) continue;
       const mem = this.charsOf(F).filter(c => c.alive && !c.inLocal && c.race === 0);
       if (!mem.length) continue;
-      const c = r.pick(mem), sp = r.int(0, SPECIES.length - 1), S = SPECIES[sp];
+      const c = r.pick(mem), sp = spLand(r), S = SPECIES[sp];
       const nv = NOVEL_BEASTSP[S.key];
       const bn = (nv && nv.length && r.chance(0.25 * NOVEL_MIX)) ? r.pick(nv) : r.pick(S.adj) + S.name;
       const tier = Math.max(1, Math.min(9, c.realm + r.int(-1, 1))), blood = r.chance(0.5) ? 1 : 0;
