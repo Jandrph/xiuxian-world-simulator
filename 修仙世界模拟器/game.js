@@ -31758,8 +31758,10 @@ Object.assign(Cosmos.prototype, {
       // 宗门世仇：只要有一家是此格之主（或本地有它的山门），就把两家修士都拉进场
       const own = M.hexes[hi].owner;
       for (const F of M.factions) {
-        if (!F.alive || !F.feuds || !F.feuds.size) continue;
-        for (const gid of F.feuds) {
+        if (!F.alive) continue;
+        const ids = new Set([...(F.feuds || []), ...(F.wars || [])]);
+        if (!ids.size) continue;
+        for (const gid of ids) {
           if (F.id > gid) continue;
           const G = M.fById.get(gid); if (!G || !G.alive) continue;
           if (F.id !== own && G.id !== own && !sim.sects.some(x => x.alive && x.fid === F.id) && !sim.sects.some(x => x.alive && x.fid === G.id)) continue;
@@ -32060,10 +32062,12 @@ Object.assign(Cosmos.prototype, {
     const sim = L.sim, w = L.world, r = sim.rng, A = M.fById.get(a.fid), B = M.fById.get(a.def), h = M.hexes[a.to];
     if (!A || !A.alive) return;
     const hf = M.hexes[a.from], dx = hf.x - h.x, dz = hf.z - h.z, d = Math.hypot(dx, dz) || 1;
-    const ex = w.W / 2 + dx / d * w.W * 0.44, ez = w.D / 2 + dz / d * w.D * 0.44;
+    let ex = w.W / 2 + dx / d * w.W * 0.44, ez = w.D / 2 + dz / d * w.D * 0.44;
     const e = L.fac[A.id] || (L.fac[A.id] = { sect: null, away: new Array(RMAX + 1).fill(0) });
     e.raid = true; e.assaultEnd = sim.tick + TPY * 2;
     const foe = B && L.fac[B.id] ? L.fac[B.id].sect : null;
+    // 就打在山门口：来犯之军落在护法山门外二十来步，一进场便短兵相接
+    if (foe && foe.alive) { const sp = sim.jhSpot(clamp(foe.hq.x - dx / d * 26, 3, w.W - 4), clamp(foe.hq.z - dz / d * 26, 3, w.D - 4), 0, 10) || { x: clamp(foe.hq.x - dx / d * 26, 3, w.W - 4), z: clamp(foe.hq.z - dz / d * 26, 3, w.D - 4) }; ex = sp.x; ez = sp.z; foe.underAttack = 3; }
     const top = M.topRealm(A), n = clamp(Math.round(a.n * 2 + 2), 4, 14);
     let made = 0;
     for (let rr = top; rr >= 1 && made < n; rr--) {
