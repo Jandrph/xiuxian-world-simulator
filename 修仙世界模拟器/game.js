@@ -28220,6 +28220,10 @@ Object.assign(Macro.prototype, {
               const lk = this.avLook(B, j, top), x = ht.x + r.range(-2.2, 2.2), z = ht.z + r.range(-2.2, 2.2);
               a.dv.push(this.mkAv('D' + a.id + '_' + j, Object.assign(lk, { x, z, tx: x, tz: z, state: ST.FIGHT, fly: 0, wantFly: false })));
             }
+            // 攻城相持：护山大阵与险要地形拖延战事，久攻不下
+            const zl2 = this.arrayLv(B, a.to), dur = FEUD.battle + zl2 * 6 + Math.round((HTD[ht.t].def || 0) * 24);
+            a.tEnd = this.tick + dur; a.siegeDur = dur;
+            if (zl2 >= 3) { const AA = this.fById.get(a.fid); if (AA) this.log(`${B.name}护山大阵开启，${AA.name}大军被阻于${ht.name}之外`, 2, a.to, null, B.id); }
           }
         }
       }
@@ -28278,11 +28282,11 @@ Object.assign(Macro.prototype, {
       return null;
     }
     const gA = a.gen ? this.cById.get(a.gen) : null, wk = gA && gA.alive ? giftOf(gA).war : 1;
-    const atk = (a.pool ? Math.max(1, this.poolPower(A, a.pool, a.k)) : a.atk) * r.range(0.8, 1.2) * (A.bless > 0 ? 1.25 : 1) * wk;
-    const zl = h.i === B.cap ? this.arrayLv(B, h.i) : 0;
+    const atk = (a.pool ? Math.max(1, this.poolPower(A, a.pool, a.k)) : a.atk) * r.range(0.8, 1.2) * (A.bless > 0 ? 1.25 : 1) * wk * (1 - Math.min(0.4, 0.04 * zl));
+    const zl = this.arrayLv(B, h.i);
     // 守将若是兵家、棋道高手，守城也更稳
     let dw = 1; for (const c of this.chars) if (c.alive && c.fid === B.id && c.loc === h.i && !c.inLocal) { const w = giftOf(c).war; if (w > dw) dw = w; }
-    const def = this.power(B) * (h.i === B.cap ? 0.55 : 0.3) * (1 + HTD[h.t].def) * (B.bless > 0 ? 1.3 : 1) * (1 + 0.06 * zl) * r.range(0.8, 1.2) * dw;
+    const def = this.power(B) * (h.i === B.cap ? 0.55 : 0.3) * (1 + HTD[h.t].def) * (B.bless > 0 ? 1.3 : 1) * (1 + 0.09 * zl) * r.range(0.8, 1.2) * dw;
     const pa = Math.pow(atk, 1.4), pd = Math.pow(def, 1.4), win = r.chance(pa / (pa + pd));
     if (a.pool) this.losePool(a, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4))); else this.loseStrength(A, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4)));
     this.loseStrength(B, def * (win ? r.range(0.25, 0.45) : r.range(0.06, 0.15)));
@@ -35993,7 +35997,14 @@ Object.assign(UI.prototype, {
       const M = g.macro, r = M.G.R * k * 0.92;
       for (const h of M.hexes) { if (!h.owner) continue; const F = M.fById.get(h.owner); if (!F) continue; cx.fillStyle = rgbToCss(F.color, 0.42); cx.beginPath(); for (let j = 0; j < 6; j++) { const a = Math.PI / 6 + j * Math.PI / 3; cx.lineTo(X(h.x) + Math.cos(a) * r, Z(h.z) + Math.sin(a) * r); } cx.closePath(); cx.fill(); }
       for (const F of M.factions) { if (!F.alive || F.cap < 0) continue; const h = M.hexes[F.cap]; cx.fillStyle = rgbToCss(F.color); cx.strokeStyle = 'rgba(10,16,20,.8)'; cx.lineWidth = 1; cx.beginPath(); cx.rect(X(h.x) - 2, Z(h.z) - 2, 4, 4); cx.fill(); cx.stroke(); }
-      for (const a of M.armies) { const h = M.hexes[a.to]; cx.strokeStyle = '#ff9a6a'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(X(h.x), Z(h.z), 3 + Math.sin(performance.now() / 150), 0, TAU); cx.stroke(); }
+      for (const a of M.armies) {
+        if (a.path && a.path.length > 1 && a.pi < a.path.length - 1) {
+          cx.strokeStyle = 'rgba(255,154,106,.8)'; cx.lineWidth = 1.1; cx.setLineDash([3, 3]); cx.beginPath();
+          for (let j = a.pi; j < a.path.length; j++) { const hh = M.hexes[a.path[j]]; const px = X(hh.x), pz = Z(hh.z); j === a.pi ? cx.moveTo(px, pz) : cx.lineTo(px, pz); }
+          cx.stroke(); cx.setLineDash([]);
+        }
+        const h = M.hexes[a.to]; cx.strokeStyle = '#ff9a6a'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(X(h.x), Z(h.z), 3 + Math.sin(performance.now() / 150), 0, TAU); cx.stroke();
+      }
     } else for (const s of sim.sects) { if (!s.alive) continue; cx.fillStyle = rgbToCss(s.color); cx.strokeStyle = 'rgba(10,16,20,.8)'; cx.lineWidth = 1; cx.beginPath(); cx.rect(X(s.hq.x) - 2.5, Z(s.hq.z) - 2.5, 5, 5); cx.fill(); cx.stroke(); }
     for (const rf of sim.rifts) { cx.fillStyle = '#c04aa0'; cx.beginPath(); cx.arc(X(rf.x), Z(rf.z), 3.5 + Math.sin(performance.now() / 200), 0, TAU); cx.fill(); }
     for (const tr of sim.tribs) { cx.strokeStyle = '#cfc4ff'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(X(tr.x), Z(tr.z), 4, 0, TAU); cx.stroke(); }
@@ -39160,6 +39171,15 @@ class Game {
     if (this.view === 'macro') {
       const M = this.macro, u = r.pickUnit(x, y, 20);
       if (u && u.cid) { const c = M.cById.get(u.cid); if (c && c.alive) { this.ui.select('char', c, false); return; } }
+      if (u && typeof u.avKey === 'string' && u.avKey[0] === 'A') {
+        const aid = +u.avKey.slice(1).split('_')[0], a = M.armies.find(q => q.id === aid);
+        if (a) {
+          const A = M.fById.get(a.fid), B = M.fById.get(a.def), hh = M.hexes[a.to];
+          const left = a.path ? Math.max(0, a.path.length - 1 - a.pi) : 0, sh = Math.round(M.awayShare(A) * 100);
+          this.ui.note(`${A ? A.name : '?'}大军进犯${hh ? hh.name : '?'}${B ? '（' + B.name + '）' : ''}：尚余 ${left} 格；出征 ${sh}% / 留守 ${100 - sh}%`);
+          return;
+        }
+      }
       if (u && u.sect && u.sect.alive && !u.cid) { this.ui.select('fac', u.sect, false); return; }
       if (u && !u.cid && typeof u.avKey === 'string' && u.avKey[0] === 'Z') { const hi2 = +u.avKey.slice(1), hx = M.hexes[hi2]; if (hx) { this.ui.select('hex', hx, false); this.ui.xiangInfo(hi2); return; } }
       const h = r.pickGround(x, y);
