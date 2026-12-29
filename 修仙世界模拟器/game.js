@@ -29005,6 +29005,54 @@ Object.assign(Macro.prototype, {
     this.deed(x, s);
     if (x.inLocal && this.cosmos && this.cosmos.local) { const L = this.cosmos.local, u = L.cunits && L.cunits.get(x.id); if (u && u.alive) L.sim.deed(u, s); }
   },
+  // 天道定缘：由玩家亲手定夺两人之间的缘分
+  setRel(a, b, kind) {
+    if (!a) return '';
+    if (kind === 'clear') {
+      const m = a.mate && this.cById.get(a.mate); if (m && m.mate === a.id) m.mate = 0; a.mate = 0;
+      const t = a.master && this.cById.get(a.master); if (t) t.discs = (t.discs || []).filter(x => x !== a.id); a.master = 0;
+      for (const k of a.discs || []) { const d = this.cById.get(k); if (d && d.master === a.id) d.master = 0; } a.discs = [];
+      for (const k of a.sworn || []) { const o = this.cById.get(k); if (o) o.sworn = (o.sworn || []).filter(x => x !== a.id); } a.sworn = [];
+      for (const f of a.foes || []) { const o = this.cById.get(f[0]); if (o) o.foes = (o.foes || []).filter(e => e[0] !== a.id); } a.foes = [];
+      for (const o of this.chars) { if (o.rival === a.id) o.rival = 0; } a.rival = 0;
+      this.deed(a, '天道抹去前缘，恩怨情仇一笔勾销');
+      return '前缘尽断';
+    }
+    if (!b || a === b) return '';
+    const dn = o => this.dn(o);
+    if (kind === 'mate') {
+      for (const o of [a, b]) { const m = o.mate && this.cById.get(o.mate); if (m && m.mate === o.id) m.mate = 0; if (o.rival === (o === a ? b.id : a.id)) o.rival = 0; }
+      a.mate = b.id; b.mate = a.id;
+      this.deed(a, `天道牵线，与${dn(b)}结为道侣`); this.deed(b, `天道牵线，与${dn(a)}结为道侣`);
+      this.log(`${dn(a)}与${dn(b)}在天道见证下结为道侣`, 2, a.loc, a, a.fid);
+      return '道侣';
+    }
+    if (kind === 'master' || kind === 'disc') {
+      const t = kind === 'master' ? b : a, d = kind === 'master' ? a : b;
+      if (d.master) { const om = this.cById.get(d.master); if (om) om.discs = (om.discs || []).filter(x => x !== d.id); }
+      if (t.master === d.id) { t.master = 0; t.discs = (t.discs || []).filter(x => x !== t.id); }
+      d.master = t.id; (t.discs = t.discs || []).push(d.id);
+      this.deed(d, `得天道作伐，拜${dn(t)}为师`); this.deed(t, `得天道作伐，收${dn(d)}为徒`);
+      this.log(`${dn(t)}收${dn(d)}为弟子`, 2, t.loc, t, t.fid);
+      return '师徒';
+    }
+    if (kind === 'sworn') {
+      (a.sworn = a.sworn || []); (b.sworn = b.sworn || []);
+      if (!a.sworn.includes(b.id)) a.sworn.push(b.id);
+      if (!b.sworn.includes(a.id)) b.sworn.push(a.id);
+      this.deed(a, `与${dn(b)}义结金兰，誓同生死`); this.deed(b, `与${dn(a)}义结金兰，誓同生死`);
+      this.log(`${dn(a)}与${dn(b)}义结金兰，誓同生死`, 2, a.loc, a, a.fid);
+      return '结义';
+    }
+    if (kind === 'rival') { a.rival = b.id; b.rival = a.id; this.deed(a, `与${dn(b)}互为宿敌`); this.deed(b, `与${dn(a)}互为宿敌`); return '宿敌'; }
+    if (kind === 'foe') {
+      const why = '天道注定的血仇';
+      this.addFoe(a, b, why); this.addFoe(b, a, why);
+      this.log(`${dn(a)}与${dn(b)}自此结下血仇`, 2, a.loc, a, a.fid);
+      return '血仇';
+    }
+    return '';
+  },
   addFoe(x, f, why) {
     if (!x || !f || x === f) return;
     if (!x.foes) x.foes = [];
@@ -34385,6 +34433,36 @@ class UI {
   }
 
   // 祥兽卡片：点大地图上的祥兽身影，先看它是什么、在哪、泽被几年
+  // 定缘：天道亲手给两个人牵线或者结仇
+  relDialog(cid) {
+    const M = this.g.macro, a = M.cById.get(cid); if (!a) return;
+    const mk = () => `<div class="dlg names"><h2 class="bfont">为${escHtml(M.dn(a))}定缘</h2>
+      <p>先选缘分，再点人。${this.relKind ? '当前：<b>' + REL_KIND[this.relKind].n + '</b>' : ''}</p>
+      <div class="dlg-acts" style="flex-wrap:wrap">${Object.keys(REL_KIND).map(k => `<button type="button" class="btn${this.relKind === k ? ' primary' : ''}" data-kind="${k}">${REL_KIND[k].n}</button>`).join('')}</div>
+      <label class="f">找人<input type="text" id="relFind" autocomplete="off" placeholder="按姓名筛选"></label>
+      <div class="deeds" id="relList" style="max-height:240px"></div>
+      <div class="dlg-acts"><button type="button" class="btn" data-n="close">关闭</button></div></div>`;
+    const fill = q => {
+      const list = this.el.modal.querySelector('#relList'); if (!list) return;
+      const cs = M.chars.filter(o => o.alive && o.id !== a.id && !o.inLocal && (!q || M.dn(o).indexOf(q) >= 0)).sort((x, y) => y.realm - x.realm).slice(0, 80);
+      list.innerHTML = cs.length ? cs.map(o => `<div class="member" data-rel="${o.id}"><span>${escHtml(M.dn(o))}<span style="color:var(--text-dim)"> · ${escHtml(M.realmStr(o))}${o.fid && M.fById.get(o.fid) ? ' · ' + escHtml(M.fById.get(o.fid).name) : ''}</span></span></div>`).join('') : '<div class="empty">没有可挑的人。</div>';
+      const k = this.relKind || 'mate';
+      list.querySelectorAll('[data-rel]').forEach(r => r.onclick = () => {
+        const b = M.cById.get(+r.dataset.rel); if (!b) return;
+        const said = M.setRel(a, b, k);
+        this.closeModal(); this.relKind = null; this.note(`${M.dn(a)} × ${M.dn(b)}：${said}`); this.tInsp = 0; this.renderInsp();
+      });
+    };
+    this.modal(mk());
+    this.el.modal.querySelectorAll('[data-kind]').forEach(bt => bt.onclick = () => {
+      const k = bt.dataset.kind;
+      if (k === 'clear') { M.setRel(a, null, 'clear'); this.closeModal(); this.note(`${M.dn(a)}：前缘尽断`); this.tInsp = 0; this.renderInsp(); return; }
+      this.relKind = k; this.modal(mk()); this.el.modal.querySelector('#relFind').oninput = e => fill(e.target.value.trim()); fill('');
+    });
+    this.el.modal.querySelector('[data-n=close]').onclick = () => { this.relKind = null; this.closeModal(); };
+    this.el.modal.querySelector('#relFind').oninput = e => fill(e.target.value.trim());
+    fill('');
+  }
   // 战史册：这一宗打过的大仗，一场一场翻
   battleHistory(fid) {
     const M = this.g.macro, F = M.fById.get(fid); if (!F) return;
@@ -35291,7 +35369,7 @@ Object.assign(UI.prototype, {
     if (!c.alive) acts = `<button type="button" data-a="mx:bio:${c.id}" title="列传：翻阅此人一生">${svgI('chron')}列传</button>`;
     else {
       const asc = c.realm >= M.capOf(c) && c.stage === 3 && M.ascendTo(c);
-      acts = `<button type="button" data-a="mx:enterc" class="primary" title="降临其所在的小世界">${svgI('enter')}降临</button><button type="button" data-a="mx:bio:${c.id}" title="列传：翻阅此人一生">${svgI('chron')}列传</button><button type="button" data-a="mx:rnc" title="改名：为这位修士另取姓名">${svgI('pen')}改名</button><span class="sp"></span>${this.ib('mx:cp:enlighten', 'enlighten', '点化：提升悟性与修为')}${this.ib('mx:cp:bless', 'bless', '赐福：护佑其修行')}${asc ? this.ib('mx:cp:guide', 'guide', '接引：助其渡劫飞升') : ''}${this.ib('mx:cp:bolt', 'bolt', '天雷：降下天罚', 'danger')}`;
+      acts = `<button type="button" data-a="mx:enterc" class="primary" title="降临其所在的小世界">${svgI('enter')}降临</button><button type="button" data-a="mx:bio:${c.id}" title="列传：翻阅此人一生">${svgI('chron')}列传</button><button type="button" data-a="mx:rnc" title="改名：为这位修士另取姓名">${svgI('pen')}改名</button><button type="button" data-a="mx:rel:${c.id}" title="定缘：亲手定下此人与他人的关系">定缘</button><span class="sp"></span>${this.ib('mx:cp:enlighten', 'enlighten', '点化：提升悟性与修为')}${this.ib('mx:cp:bless', 'bless', '赐福：护佑其修行')}${asc ? this.ib('mx:cp:guide', 'guide', '接引：助其渡劫飞升') : ''}${this.ib('mx:cp:bolt', 'bolt', '天雷：降下天罚', 'danger')}`;
     }
     return this.card({
       name: c.name, title: (c.nick ? '「' + c.nick + '」' : '') + t, rc, badges: this.bangBadges(c, 'mx:bang:'), line, pills, dead, fav: { on: FAVS.has(c.id), act: 'mx:fav' },
@@ -35360,6 +35438,7 @@ Object.assign(UI.prototype, {
     if(act.indexOf('dao:')===0){this.openDao(+act.slice(4));return}
     if (act.indexOf('bio:') === 0) { this.showBio(+act.slice(4)); return; }
     if (act.indexOf('battles:') === 0) { this.battleHistory(+act.slice(8)); return; }
+    if (act.indexOf('rel:') === 0) { this.relDialog(+act.slice(4)); return; }
     if (act.indexOf('fam:') === 0) { this.famTree(this.g.cosmos && this.g.cosmos.local && g.view === 'local' ? this.g.cosmos.local.M : g.macro, +act.slice(4)); return; }
     if (act.indexOf('op:') === 0) { g.charOp(act.slice(3), o); return; }
     if (act.indexOf('bang:') === 0) { this.bangTab = act.slice(5); if (this.tab !== 'rank') this.showPanel('rank'); this.renderPanel(true); this.el.body.scrollTop = 0; return; }
@@ -36491,6 +36570,7 @@ Object.assign(UI.prototype, {
 
 // ---- 64_ui_hero.js ----
 // ===== 界面：化身「命途」、天道编修、天道成就 =====
+const REL_KIND = { mate: { n: '道侣' }, master: { n: '拜其为师' }, disc: { n: '收其为徒' }, sworn: { n: '义结金兰' }, rival: { n: '结为宿敌' }, foe: { n: '结为血仇' }, clear: { n: '断绝前缘' } };
 const HERO_SUB = {
   duel: ['斗法', '两格之内的修士：切磋点到为止，生死斗不死不休'],
   revenge: ['寻仇', '昔日结下的血仇'],
