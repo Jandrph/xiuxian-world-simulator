@@ -17421,7 +17421,7 @@ function treaMul(o) {
 function techMul(o) { return 1 + 0.08 * (o.tech ? o.tech.grade : 0); }
 function pathCult(o) { const P = o.path ? PATHS[o.path] : null; return (P && P.cult ? P.cult : 1) * bloodMul(o).cult * (o.trea?.boon===3&&Boon.active(o)===3?2:1); }
 function pathTrib(o) { const P = o.path ? PATHS[o.path] : null; return (P && P.trib ? P.trib : 0) + (o.art === 1 ? 0.008 * (o.artLv || 0) : 0); }
-function isCalm(o) { return o.phys===22 || (o.path === 5) || !!(o.path && PATHS[o.path] && PATHS[o.path].calm) || !!bloodFlag(o, 'calm'); }
+function isCalm(o) { return o.phys===22 || (o.path === 5) || o.path === 21 || !!(o.path && PATHS[o.path] && PATHS[o.path].calm) || !!bloodFlag(o, 'calm'); }
 // 野心乘数：心性不稳、好战者更易叛出师门、篡位夺权、兴兵开战；心如止水者反之
 function temperAmbMul(c) {
   let m = 1;
@@ -20375,7 +20375,7 @@ Object.assign(Sim.prototype, {
     if (!w.inb(x | 0, z | 0) || GOD_SPELLS.indexOf(kind) < 0) return false;
     if (T.casts.length >= 3) return 'busy';
     lv = clamp(lv | 0, 0, 2);
-    const realm = GOD_TIERS[lv].realm, R = Math.min(grandR(realm, w.realm) * (lv === 2 ? 0.62 : 1), w.W * 0.3), Tr = grandTier(realm), nm = grandName(kind, Tr);
+    const hf = this.hex ? (this.hex.faith || 0) : 0, realm = GOD_TIERS[lv].realm, R = Math.min(grandR(realm, w.realm) * (lv === 2 ? 0.62 : 1) * (1 + hf / 250), w.W * 0.3), Tr = grandTier(realm), nm = grandName(kind, Tr);
     let dx = (ox === undefined ? x : ox) - x, dz = (oz === undefined ? z + 1 : oz) - z, dl = Math.hypot(dx, dz);
     if (dl < 0.5) { const a = r.next() * TAU; dx = Math.cos(a); dz = Math.sin(a); dl = 1; }
     if(kind==='fist'){
@@ -27067,7 +27067,7 @@ class Macro {
     const G = giftOf(c), Z = zlMul(c);
     let p = 10 * PW(c.realm) * (1 + 0.22 * c.stage) * treaMul(c) * techMul(c) * Math.sqrt(G.pow * Z.atk * G.hp * Z.hp * (c.race === 1 ? 1 : treaHp(c))) * traitPow(c);
     if (c.pet && c.path === 4) p += Math.min(petPow(c.pet) * 0.45, p);
-    if (c.path2) p *= 1.06;
+    if (c.path2) p *= 1.1;
     if(this.gu&&c.fid)p*=Gu.factor(this.gu.houses[c.fid]);
     return p;
   }
@@ -28383,6 +28383,7 @@ Object.assign(Macro.prototype, {
       const c = r.pick(ms), roll = r.next();
       if (roll < 0.45) { c.cult += 0.08; c.comp = Math.min(100, (c.comp || 0) + 2); this.deed(c, '外出游历，见山川灵秀，道心大进'); }
       else if (roll < 0.8) { F.stones += 30; c.cult += 0.06; this.log(`${F.name}弟子${this.short(c)}游历归来，带回灵石三十`, 1, c.loc, c, F.id); }
+      else if (!c.trea && r.chance(0.5)) { c.trea = genTreasure(r, clamp(Math.round(c.realm * 0.45) + r.int(-1, 1), 1, 5)); this.log(`${this.dn(c)}游历归来，于绝壁石龛中得一件法宝「${c.trea.name}」`, 2, c.loc, c, F.id); }
       else { c.cult += 0.15; this.log(`${this.dn(c)}游历名山大川归来，修为大进`, 2, c.loc, c, F.id); }
     }
   },
@@ -28399,17 +28400,23 @@ Object.assign(Macro.prototype, {
       if ((h.qi || 0) > 0.55) f += 0.5;
       if (!holy && pop < 60) f -= 0.8;
       if (!h.owner) f -= 0.5;
+      // 香火修士坐镇一方：开坛讲经，香火更旺；有庙宇的更旺
+      let pre = 0; if (h.owner) for (const c of this.chars) if (c.alive && c.path === 21 && c.loc === h.i) pre++;
+      if (pre) f += Math.min(1, 0.3 * pre);
+      if (h.temple) f *= 1.25;
       h.faith = clamp(f, 0, 100);
+      if (h.owner && h.faith >= 55 && !h.temple && r.chance(0.06)) { h.temple = 1; this.log(`${h.name}香火鼎盛，乡人集资建起庙宇，四时供奉不绝`, 1, h.i); }
       if (!h.owner || h.faith < 20) continue;
       const F = this.fById.get(h.owner); if (!F || !F.alive) continue;
-      // 香火够旺的这一格：凡人与妖兽都能借香火入道
-      if (pop > 0 && r.chance(0.006 + h.faith / 6000)) {
+      // 香火够旺的这一格：凡人与妖兽都能借香火入道（有香火修士讲经的地方更容易）
+      const preach = 1 + 0.15 * pre;
+      if (pop > 0 && r.chance((0.006 + h.faith / 6000) * preach)) {
         const c = this.mkChar({ realm: 1, loc: h.i, align: F.align, fid: F.id });
         c.path = 21; c.root = 0; c.comp = Math.max(c.comp, 50);
         h.pop = Math.max(0, pop - 1);
         this.deed(c, '不具灵根，却受一方香火供奉，借香火入道');
         this.log(`${h.name}一介凡人不具灵根，却因满城香火，竟借香火入道成了香火修士`, 2, h.i, c, F.id);
-      } else if (h.faith >= 30 && r.chance(0.004 + h.faith / 8000)) {
+      } else if (h.faith >= 30 && r.chance((0.004 + h.faith / 8000) * preach)) {
         const yc = this.mkChar({ race: 2, realm: 1, loc: h.i, align: 3, fid: F.id });
         yc.path = 21; yc.cult = 0.2;
         this.deed(yc, '受一方香火供奉，开了灵智，借香火入道');
@@ -28444,7 +28451,8 @@ Object.assign(Macro.prototype, {
     const atk = (a.pool ? Math.max(1, this.poolPower(A, a.pool, a.k)) : a.atk) * r.range(0.8, 1.2) * (A.bless > 0 ? 1.25 : 1) * wk * (1 - Math.min(0.4, 0.04 * zl));
     // 守将若是兵家、棋道高手，守城也更稳
     let dw = 1; for (const c of this.chars) if (c.alive && c.fid === B.id && c.loc === h.i && !c.inLocal) { const w = giftOf(c).war; if (w > dw) dw = w; }
-    const def = this.power(B) * (h.i === B.cap ? 0.55 : 0.3) * (1 + HTD[h.t].def) * (B.bless > 0 ? 1.3 : 1) * (1 + 0.09 * zl) * (h.post === B.id ? 1.2 : 1) * r.range(0.8, 1.2) * dw;
+    let preach = 0; for (const c of this.chars) if (c.alive && c.path === 21 && c.loc === h.i && !c.inLocal) preach++;
+    const def = this.power(B) * (h.i === B.cap ? 0.55 : 0.3) * (1 + HTD[h.t].def) * (B.bless > 0 ? 1.3 : 1) * (1 + 0.09 * zl) * (h.post === B.id ? 1.2 : 1) * (1 + 0.04 * Math.min(6, preach)) * (h.temple ? 1.15 : 1) * r.range(0.8, 1.2) * dw;
     const pa = Math.pow(atk, 1.4), pd = Math.pow(def, 1.4), win = r.chance(pa / (pa + pd));
     if (a.pool) this.losePool(a, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4))); else this.loseStrength(A, atk * (win ? r.range(0.08, 0.18) : r.range(0.25, 0.4)));
     this.loseStrength(B, def * (win ? r.range(0.25, 0.45) : r.range(0.06, 0.15)));
@@ -28461,7 +28469,7 @@ Object.assign(Macro.prototype, {
       // 只是打破了拦路之军：不占他的地，续往目标格
       if (a.intercept) { this.log(`${A.name}打破${B.name}的截杀，续向${this.hexes[a.resume ? a.resume.to : a.to].name}进发`, 2, h.i, ga, A.id); this.noteBattle(a, { atk, def, zl, win, h, A, B }); return true; }
       const wasCap = h.i === B.cap;
-      this.setOwner(h, A.id); h.pop = Math.round(h.pop * 0.7); h.post = 0;
+      this.setOwner(h, A.id); h.pop = Math.round(h.pop * 0.7); h.post = 0; h.temple = 0; h.faith = Math.round((h.faith || 0) * 0.4);
       A.kills++;
       if (wasCap) {
         if (this.hexesOf(B).length) {
@@ -35096,7 +35104,7 @@ Object.assign(UI.prototype, {
     if (FEAT_NAME[h.feat]) x += `<dt>地标</dt><dd>${FEAT_NAME[h.feat]}</dd>`;
     if (h.fauna && h.fauna.length) x += `<dt>兽群</dt><dd>${h.fauna.map(g => `${SPECIES[g[0]].name}×${g[1]}${g[2] > 0 ? '（' + REALM[Math.min(g[2], RMAX)] + '）' : ''}${g[3] ? ' ' + BLOOD[g[3]].n + '血脉' : ''}`).join('、')}</dd>`;
     if (h.xiang) { const XD = XIANG_DEFS[h.xiang.k % XIANG_DEFS.length]; x += `<dt>祥瑞</dt><dd style="color:#e8c96a">${XD.n}栖居此地（${XD.w}）</dd>`; }
-    if ((h.faith || 0) >= 5) x += `<dt>香火</dt><dd>${Math.round(h.faith)} · ${h.faith >= 60 ? '香火鼎盛，可借香火入道' : h.faith >= 30 ? '香火渐盛' : '略有香火'}</dd>`;
+    if ((h.faith || 0) >= 5) x += `<dt>香火</dt><dd>${Math.round(h.faith)} · ${h.faith >= 60 ? '香火鼎盛，可借香火入道' : h.faith >= 30 ? '香火渐盛' : '略有香火'}${h.temple ? ' · 有庙宇' : ''}</dd>`;
     if (h.bless && M.tick < h.bless) x += `<dt>福地</dt><dd>祥兽遗留的福地，灵气氤氲（尚余 ${Math.round((h.bless - M.tick) / TPY)} 年）</dd>`;
     const evs = [];
     for (const tr of M.treasures) if (tr.hex === h.i) evs.push(M.trDesc(tr) + '出世');
@@ -35145,7 +35153,7 @@ Object.assign(UI.prototype, {
       if (al.length) x += `<dt>同盟</dt><dd>${al.map(g => `<span class="link" data-a="mx:f:${g.id}">${escHtml(g.name)}</span>`).join('、')}</dd>`; }
     { const posts = M.hexesOf(F).filter(hh => hh.post === F.id).length; if (posts) x += `<dt>堂口</dt><dd>${posts} 处 · 守备更固</dd>`; }
     if (F.faith >= 20) x += `<dt>香火</dt><dd>${Math.round(F.faith)} · ${F.faith >= 60 ? '香火鼎盛' : '渐有香火'}</dd>`;
-    { const bl = (M.battleLog || []).filter(b => b.att === F.name || b.dfn === F.name).slice(-2).reverse();
+    { const bl = (M.battleLog || []).filter(b => b.att === F.name || b.dfn === F.name).slice(-3).reverse();
       for (const b of bl) x += `<dt>战报</dt><dd>${escHtml(b.att)}攻${escHtml(b.nm)}：${b.win ? '破' : '败'} · 阵 ${b.zl || '—'} 品 · 攻 ${fmtN(b.atk)} 对 守 ${fmtN(b.def)}${b.cap && b.cap.length ? ' · ' + b.cap.map(k => escHtml(k.n) + '·' + k.how).join('、') : ''}</dd>`; }
     if (F.tech) x += `<dt>功法</dt><dd>《${escHtml(F.tech.name)}》${TECH_GRADE[F.tech.grade]}</dd>`;
     x += `<dt>家底</dt><dd>灵石 ${fmtN(F.stones)} · 声望 ${fmtN(F.fame)}${F.kills ? ' · 战功 ' + F.kills : ''}${F.ascended ? ' · 飞升 ' + F.ascended + ' 人' : ''}</dd>`;
@@ -36182,6 +36190,17 @@ Object.assign(UI.prototype, {
           cx.stroke(); cx.setLineDash([]);
         }
         const h = M.hexes[a.to]; cx.strokeStyle = '#ff9a6a'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(X(h.x), Z(h.z), 3 + Math.sin(performance.now() / 150), 0, TAU); cx.stroke();
+      }
+      for (const F of M.factions) {
+        if (!F.alive || F.cap < 0 || !F.allies) continue;
+        const h1 = M.hexes[F.cap];
+        for (const id of F.allies) {
+          if (id < F.id) continue;
+          const G = M.fById.get(id); if (!G || !G.alive || G.cap < 0) continue;
+          const h2 = M.hexes[G.cap];
+          cx.strokeStyle = 'rgba(140,220,150,.7)'; cx.lineWidth = 1; cx.setLineDash([2, 3]);
+          cx.beginPath(); cx.moveTo(X(h1.x), Z(h1.z)); cx.lineTo(X(h2.x), Z(h2.z)); cx.stroke(); cx.setLineDash([]);
+        }
       }
     } else for (const s of sim.sects) { if (!s.alive) continue; cx.fillStyle = rgbToCss(s.color); cx.strokeStyle = 'rgba(10,16,20,.8)'; cx.lineWidth = 1; cx.beginPath(); cx.rect(X(s.hq.x) - 2.5, Z(s.hq.z) - 2.5, 5, 5); cx.fill(); cx.stroke(); }
     for (const rf of sim.rifts) { cx.fillStyle = '#c04aa0'; cx.beginPath(); cx.arc(X(rf.x), Z(rf.z), 3.5 + Math.sin(performance.now() / 200), 0, TAU); cx.fill(); }
