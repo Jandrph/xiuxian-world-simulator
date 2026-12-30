@@ -5077,6 +5077,13 @@ body.paper #echoLeaf{color:#82361e;background:#bd80581c}
 #crosshair::before { left: 9px; top: 2px; width: 2px; height: 16px; }
 #crosshair::after { top: 9px; left: 2px; height: 2px; width: 16px; }
 body.fp-on #crosshair { display: block; }
+/* 第一人称：屏幕窄、下面还要留出准星与视野，操控条收紧一些免得被裁掉 */
+body.fp-on .ctrl-bar { padding: 6px 8px 7px; gap: 5px; }
+body.fp-on .ctrl-bar .cb-btns { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+body.fp-on .ctrl-bar .cb-b { min-height: 42px; padding: 3px 3px; gap: 2px; }
+body.fp-on .ctrl-bar .cb-b svg { width: 16px; height: 16px; }
+body.fp-on .ctrl-bar .cb-b span { font-size: 11px; }
+body.fp-on .ctrl-bar .cb-hp { width: 92px; }
 /* 交谈框 */
 #talkBox { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(640px, 94vw); z-index: 60; padding: 10px 12px 12px; }
 #talkBox .tb-hd { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }

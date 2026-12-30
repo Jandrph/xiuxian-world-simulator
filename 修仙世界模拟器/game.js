@@ -22341,12 +22341,13 @@ Object.assign(Sim.prototype, {
     return best;
   },
   // 空放：以自身为心的一圈气劲，伤了周围的对手，也摧折草木
-  ctrlBlast(u, rad, mult, nm) {
+  ctrlBlast(u, rad, mult, nm, cx, cz) {
     const w = this.world, r = this.rng;
-    this.push({ k: 'ring', x: u.x, y: u.y + 0.5, z: u.z, r: rad, c: [1, 0.93, 0.66], life: 1.1 });
+    const bx = cx === undefined ? u.x : cx, bz = cz === undefined ? u.z : cz;
+    this.push({ k: 'ring', x: bx, y: w.hAt(bx, bz) + 0.5, z: bz, r: rad, c: [1, 0.93, 0.66], life: 1.1 });
     for (const o of this.units) {
       if (!o.alive || o.hidden || o === u) continue;
-      if (Math.hypot(o.x - u.x, o.z - u.z) > rad) continue;
+      if (Math.hypot(o.x - bx, o.z - bz) > rad) continue;
       if (!this.ctrlHostile(u, o)) continue;
       o.hp -= u.power * (mult || 0.8) * r.range(0.55, 1.05);
       this.push({ k: 'hit', x: o.x, y: o.y + 0.6 * o.scale, z: o.z, c: [1, 0.92, 0.6] });
@@ -22355,7 +22356,7 @@ Object.assign(Sim.prototype, {
     const R0 = Math.ceil(rad); let cut = 0;
     for (let dz = -R0; dz <= R0; dz++) for (let dx = -R0; dx <= R0; dx++) {
       if (dx * dx + dz * dz > rad * rad) continue;
-      const x = Math.round(u.x) + dx, z = Math.round(u.z) + dz;
+      const x = Math.round(bx) + dx, z = Math.round(bz) + dz;
       if (!w.inb(x, z)) continue;
       const i = w.idx(x, z);
       if (w.veg[i]) { w.veg[i] = 0; w.treeCount--; w.treesVer++; cut++; }
@@ -22423,11 +22424,11 @@ Object.assign(Sim.prototype, {
         return u.ctrlFly ? '御剑而起' : '按落遁光';
       case 'ult': {
         if (this.tick < (u.ultCd || 0)) return `绝招尚在调息（${Math.ceil(((u.ultCd || 0) - this.tick) / 10)} 息）`;
-        let t = u.target && u.target.alive ? u.target : (this.ctrlNearFoe(u, 18) || this.ctrlFrontFoe(u, 24));
+        let t = (a && this.byId.get(a) && this.byId.get(a).alive) ? this.byId.get(a) : (u.target && u.target.alive ? u.target : (this.ctrlNearFoe(u, 18) || this.ctrlFrontFoe(u, 24)));
         if (t && u.state !== ST.FIGHT) { this.engage(u, t); }
         if (!t) {   // 空放：气劲四散，周近草木摧折
           u.ultCd = this.tick + 150;
-          this.ctrlBlast(u, 6, 0.9, '绝招');
+          this.ctrlBlast(u, 6, 0.9, '绝招', b && b.x, b && b.z);
           this.push({ k: 'ctrl', e: 'ult', id: u.id });
           return '绝招空放：气劲四散，草木摧折';
         }
@@ -22446,7 +22447,7 @@ Object.assign(Sim.prototype, {
           if (t2) this.engage(u, t2);
           else {   // 空放：法宝离手绕身一匝
             u.treaCd = this.tick + 90;
-            this.ctrlBlast(u, 5, 0.7, '法宝');
+            this.ctrlBlast(u, 5, 0.7, '法宝', b && b.x, b && b.z);
             this.push({ k: 'ctrl', e: 'trea', id: u.id });
             return '法宝空放：绕身一匝，灵光四散';
           }
@@ -22489,11 +22490,11 @@ Object.assign(Sim.prototype, {
         if (u.realm < 2) return '筑基之后方能运使功法杀招';
         if (this.tick < (u.skillCd || 0)) return `功法尚在回转（${Math.ceil(((u.skillCd || 0) - this.tick) / 10)} 息）`;
         const K = PATHS[u.path] || {}, nm = SKILL_NM[u.path] || (K.n ? K.n + '绝艺' : '绝艺');
-        let t = u.target && u.target.alive ? u.target : (this.ctrlNearFoe(u, 18) || this.ctrlFrontFoe(u, 26));
+        let t = (a && this.byId.get(a) && this.byId.get(a).alive) ? this.byId.get(a) : (u.target && u.target.alive ? u.target : (this.ctrlNearFoe(u, 18) || this.ctrlFrontFoe(u, 26)));
         if (t && u.state !== ST.FIGHT) this.engage(u, t);
         if (!t) {   // 空放：一记杀招打在空处，气劲摧折草木
           u.skillCd = this.tick + 80;
-          this.ctrlBlast(u, 4.5, 0.9, nm);
+          this.ctrlBlast(u, 4.5, 0.9, nm, b && b.x, b && b.z);
           this.push({ k: 'ctrl', e: 'skill', id: u.id, ti: 0 });
           return `运起「${nm}」，气劲打在空处`;
         }
@@ -28153,7 +28154,9 @@ Object.assign(Macro.prototype, {
     const r = this.rng, hf = this.hexes[from], ht = this.hexes[to];
     const feud = (A.feuds && A.feuds.has(B.id)) || (B.feuds && B.feuds.has(A.id));
     const top = this.topRealm(A), fly = top >= 2 && A.kind !== 'kingdom';
-    const path = this.hexPath(from, to), hopT = fly ? FEUD.hop.fly : FEUD.hop.walk;
+    const path = this.hexPath(from, to);
+    const stepD = path.length > 1 ? Math.hypot(this.hexes[path[1]].x - hf.x, this.hexes[path[1]].z - hf.z) : 0;
+    const hopT = Math.max(fly ? FEUD.hop.fly : FEUD.hop.walk, Math.ceil(stepD / (fly ? 0.55 : 0.12)));
     let k = this.feudRatio(A, B, from, to);
     if (kMax !== undefined) k = Math.min(k, kMax);                                  // 分兵：好几路各领一份
     if (k < 0.05) return null;                                                     // 出征的人已经够多，余下的留守
@@ -38767,7 +38770,7 @@ const GAME_CTRL = {
         const dx = o.x - u.x, dy = (o.y + 0.9) - eyeY, dz = o.z - u.z, d = Math.hypot(dx, dy, dz);
         if (d > lim || d < 0.3) continue;
         const dot = (dx * fx + dy * fy + dz * fz) / d;
-        if (dot < 0.965) continue;
+        if (dot < 0.993) continue;
         const sc = d * (2 - dot);
         if (sc < bs) { bs = sc; best = o; }
       }
@@ -38953,6 +38956,12 @@ const GAME_CTRL = {
       if (C && C.k === 'enc') { C.E.ph = 'open'; C.E.seen = 0; this.ui.jhEncPoll && this.ui.jhEncPoll(); return; }
       if (C && C.k === 'lw') { sim.seaLwOpen(u); this.ui.jhEncPoll && this.ui.jhEncPoll(); return; }
     }
+    const cu = sim.ctrlUnit(), fc = this.renderer && this.renderer.cam && this.renderer.cam.fpU === cu;
+    if (fc && (k === 'skill' || k === 'ult' || k === 'trea')) {
+      const A = this.fpAim(cu, 26), d = k === 'ult' ? 5.5 : 4.5;
+      if (A.t && A.t !== cu) { this.ui.ctrlTgt = A.t; a = A.t.id; }
+      b = { x: cu.x + A.fx * d, z: cu.z + A.fz * d };
+    }
     const res = sim.ctrlOrder(k, a, b);
     if (res) this.ui.note(res);
     if (k === 'atk' && !res && this.renderer) this.renderer.ctrlMark = null;
@@ -38969,7 +38978,8 @@ const GAME_CTRL = {
     if (!f && !s) { this._ckT = 0; return true; }
     this._ckT = (this._ckT || 0) - dt; if (this._ckT > 0) return true; this._ckT = 0.2;
     const yaw = this.renderer.cam.c.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    const l = Math.hypot(f, s) || 1, step = u.fly > 0.5 ? 7 : 4;
+    const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const l = Math.hypot(f, s) || 1, step = (u.fly > 0.5 ? 7 : 4) * (run ? 1.75 : 1);
     this.ctrlCmd('move', u.x + (fx * f + rx * s) / l * step, u.z + (fz * f + rz * s) / l * step);
     return true;
   },
