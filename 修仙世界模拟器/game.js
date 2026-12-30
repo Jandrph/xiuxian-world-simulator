@@ -9883,7 +9883,8 @@ class Renderer {
   resize() {
     const c = this.canvas;
     const {w,h}=measureStage(this,c);
-    const dpr=this.budget?Math.max(.33,Math.min(this.dpr,Math.sqrt(this.budget/w/h))*(this.pixelStep||1)):this.dpr;
+    let dpr=this.budget?Math.max(.33,Math.min(this.dpr,Math.sqrt(this.budget/w/h))*(this.pixelStep||1)):this.dpr;
+    if (this.cam && this.cam.fpU) dpr *= 0.82;   // 第一人称：贴地视野拉宽，按 82% 分辨率渲染，少三成填充量
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
     if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
     this.cam.w = w; this.cam.h = h;
