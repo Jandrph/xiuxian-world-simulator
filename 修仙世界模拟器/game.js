@@ -26034,7 +26034,7 @@ class Cosmos {
             const OU = this.realms[F0.vasOf.rk], OUF = OU && OU.macro ? OU.macro.fById.get(F0.vasOf.fid) : null;
             if (!OUF || !OUF.alive) { F0.vasOf = null; continue; }
             if (mightOf(M, F) > mightOf(OU.macro, OUF) * 1.5 && r.chance(0.2)) {
-              const oldNm = F0.vasOf.nm;
+              const oldNm = F0.vasOf.nm || (OUF && OUF.name) || '旧主';
               F0.vasOf = { rk: key, fid: F.id, nm: F.name, att: 50 };
               L.macro.log(`${F.name}势大，夺${oldNm}之附庸：下界${F0.name}改换门庭，改奉${F.name}为上宗`, 3, F0.cap);
               OU.macro.log(`下界附庸${F0.name}被${F.name}策反，改投新主，${OUF.name}颜面无光`, 2, OUF.cap, null, OUF.id);
@@ -26064,10 +26064,10 @@ class Cosmos {
             if (!F._gDecay) { F._gDecay = 1; M.log(`祖师久无音讯，${F.name}祖荫渐薄`, 1, F.cap); }
           }
         }
-        if (!F.vasOf) continue;
+        if (!F.vasOf || !F.vasOf.rk) continue;   // 同界附庸由本界 yearVassal 打理
         const U = this.realms[F.vasOf.rk], UM = U && U.macro, UF = UM ? UM.fById.get(F.vasOf.fid) : null;
         if (!UF || !UF.alive) {
-          const nm = F.vasOf.nm; F.vasOf = null;
+          const nm = F.vasOf.nm || (UF && UF.name) || '上宗'; F.vasOf = null;
           M.log(`${nm}已灭，${F.name}失去上宗荫庇，附庸之名不复存在`, 2, F.cap);
           continue;
         }
@@ -28361,7 +28361,7 @@ Object.assign(Macro.prototype, {
   yearVassal() {
     const r = this.rng;
     for (const F of this.factions) {
-      if (!F.alive || !F.vasOf) continue;
+      if (!F.alive || !F.vasOf || F.vasOf.rk) continue;   // 跨界附庸归 cosmos.vassalStep 管
       const S = this.fById.get(F.vasOf.fid);
       if (!S || !S.alive) { F.vasOf = null; continue; }
       const pay = Math.max(4, Math.round(F.stones * 0.12));
