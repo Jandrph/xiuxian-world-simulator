@@ -32783,7 +32783,7 @@ function macroToJSON(M) {
     key: M.key, shape: M.shapeK || '', barren: M.barren ? 1 : 0, fauna: (() => { const o = {}; for (const h of M.hexes) if (h.fauna && h.fauna.length) o[h.i] = h.fauna; return o; })(), cols: M.G.cols, rows: M.G.rows, tick: M.tick, rng: M.rng.s, globalQi: M.globalQi, platform: M.platform,
     hx: { t: b64of(t), owner: b64of(owner), pop: b64of(pop), settle: b64of(settle), qi: b64of(qi), vein: b64of(vein), el: b64of(el), danger: b64of(danger) }, feat, diff, v2, pscar, xiong, jiang, xiang, bless, cens: (M.cens || []).slice(-20), incense: M.incense || 0,
     scars: (M.scars || []).map(sc => { const o = Object.assign({}, sc); delete o.pend; for (const k of ['x0', 'z0', 'x1', 'z1', 'R', 'wd', 'dep']) if (o[k] !== undefined) o[k] = Math.round(o[k] * 100) / 100; return o; }),
-    factions: M.factions.filter(F => F.alive || M.tick - F.ended < TPY * 400).map(F => { const o = {id:F.id,name:F.name,kind:F.kind,align:F.align,color:F.color,robe:F.robe,wall:F.wall,roof:F.roof,cap:F.cap,leader:F.leader,rel:F.rel,warT:F.warT,stones:F.stones,fame:F.fame,level:F.level,founded:F.founded,alive:F.alive,ended:F.ended,cause:F.cause,tech:F.tech,kills:F.kills,ascended:F.ascended,peak:F.peak,ruler:F.ruler,rulerT:F.rulerT,bless:F.bless,riftEnd:F.riftEnd,style:F.style,mh:F.mh,gd:F.gd}; for(let j=30;j<F_FIELDS.length;j++){const f=F_FIELDS[j];o[f]=F[f]} o.wars = [...F.wars]; o.mem = F.mem.map((m, r) => rnd3(m + (F.away ? F.away[r] || 0 : 0))); return o; }),
+    factions: M.factions.filter(F => F.alive || M.tick - F.ended < TPY * 400).map(F => { const o = {id:F.id,name:F.name,kind:F.kind,align:F.align,color:F.color,robe:F.robe,wall:F.wall,roof:F.roof,cap:F.cap,leader:F.leader,rel:F.rel,warT:F.warT,stones:F.stones,fame:F.fame,level:F.level,founded:F.founded,alive:F.alive,ended:F.ended,cause:F.cause,tech:F.tech,kills:F.kills,ascended:F.ascended,peak:F.peak,ruler:F.ruler,rulerT:F.rulerT,bless:F.bless,riftEnd:F.riftEnd,style:F.style,mh:F.mh,gd:F.gd}; for(let j=30;j<F_FIELDS.length;j++){const f=F_FIELDS[j];o[f]=F[f]} o.wars = [...F.wars]; o.feuds = [...(F.feuds || [])]; o.mem = F.mem.map((m, r) => rnd3(m + (F.away ? F.away[r] || 0 : 0))); return o; }),
     chars: M.chars.filter(c => c.alive || c.soul).map(c => { const o = copyChar(c,true); o.cult = rnd3(o.cult); o.trib = undefined; o.inLocal = undefined; return o; }),
     tours: M.tours || [], tourN: M.tourN || 0, nextTour: M.nextTour || 0, tourPlan: M.tourPlan || null, nextAuc: M.nextAuc || 0, zmPlan: M.zmPlan || null, zmNext: M.zmNext, zmN: M.zmN || 0, zmHist: M.zmHist || [], bangs: M.bangs || null, seaF: M.seaF || null, fams: M.fams || [], famSeq: M.famSeq || 0,
     grands: (M.grands || []).slice(-20), grandN: M.grandN || 0, nextGrand: M.nextGrand || 0, grandPlan: M.grandPlan || null, nextMeet: M.nextMeet || 0,
@@ -32811,7 +32811,7 @@ function* readRealmSteps(C,d) {
   if(Array.isArray(d.cleared))for(const i of d.cleared)if(M.hexes[i])M.hexes[i].cleared=true;
   M.platform = d.platform; M.tick = d.tick; Edict.ed(M,d.edict); M.rng.s = d.rng >>> 0; M.globalQi = d.globalQi || 1;
   for (const o of d.factions) {
-    const F = Object.assign({}, o, { wars: new Set(o.wars), mem: o.mem.slice(), away: null, hexN: 0 });
+    const F = Object.assign({}, o, { wars: new Set(o.wars), feuds: new Set(o.feuds || []), mem: o.mem.slice(), away: null, hexN: 0 });
     while (F.mem.length < RMAX + 1) F.mem.push(0);
     M.factions.push(F); M.fById.set(F.id, F);
   }
@@ -34683,6 +34683,7 @@ class UI {
     }
     if (mc) bond += this.bondsHtml(mc, LL.M);
     bond += '</dl>';
+    if (mc && u.alive) bond += `<div class="acts in"><button type="button" data-a="mx:rel:${mc.id}" title="定缘：亲手定下此人与他人的关系">定缘</button></div>`;
     if (bond === '<dl></dl>') bond = '';
     const life = this.deedsHtml(u.deeds, t => sim.year(t)) + (u.cid ? `<div class="acts in"><button type="button" data-a="mx:bio:${u.cid}" title="列传：翻阅此人一生">${svgI('chron')}读其列传</button></div>` : '');
     let acts = '';
@@ -35363,6 +35364,7 @@ Object.assign(UI.prototype, {
     if (F) bond += `<dt>宗门</dt><dd><span class="link" data-a="mx:f:${F.id}">${escHtml(F.name)}</span>${c.title ? ' · ' + escHtml(c.title) : ''}</dd>`;
     if (h && c.alive) bond += `<dt>所在</dt><dd><span class="link" data-a="mx:h:${h.i}">${escHtml(h.name)}</span></dd>`;
     bond += this.bondsHtml(c, M) + '</dl>';
+    if (c.alive) bond += `<div class="acts in"><button type="button" data-a="mx:rel:${c.id}" title="定缘：亲手定下此人与他人的关系">定缘</button></div>`;
     const life = this.deedsHtml(c.deeds, x => M.year(x)) + `<div class="acts in"><button type="button" data-a="mx:bio:${c.id}" title="列传：翻阅此人一生">${svgI('chron')}读其列传</button></div>`;
     let acts = '';
     if (!c.alive) acts = `<button type="button" data-a="mx:bio:${c.id}" title="列传：翻阅此人一生">${svgI('chron')}列传</button>`;
