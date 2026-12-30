@@ -47886,7 +47886,7 @@ Object.assign(Macro.prototype, {
     const p = r.weighted(cnt.map(v => v ? v + 0.6 : 0));
     if (p) this.pathFest(p, this.pathMem(p));
   },
-  yearHeir() {
+  yearBequest() {
     const r = this.rng;
     for (const c of this.chars) {
       if (!c.alive || c.inLocal || c.realm < 3 || (c.heirT || 0) > this.tick) continue;
@@ -47915,7 +47915,7 @@ Object.assign(Macro.prototype, {
   },
 });
 const _yrPathWorld = Macro.prototype.yearly;
-Macro.prototype.yearly = function () { _yrPathWorld.call(this); this.yearPathWorld(); this.yearHeir(); this.yearConvert(); };
+Macro.prototype.yearly = function () { _yrPathWorld.call(this); this.yearPathWorld(); this.yearBequest(); this.yearConvert(); };
 
 ACHS.push(
   { id: 'pathfest', g: '天地', n: '百家争鸣', d: '一界之中有宗门法会开坛（剑试、法坛、百蛊宴……）', ic: 'sect', ck: C => C.keys().some(k => (C.realms[k].macro.pathFestN || 0) > 0) },
@@ -50771,7 +50771,7 @@ ACHS.push(
 // ---- 47p_macro_yaoking.js ----
 // ===== 妖庭新王：群妖大会，推一妖为王 =====
 Object.assign(Macro.prototype, {
-  yearYaoKing() {
+  yearYaoCourt() {
     const r = this.rng;
     for (const F of this.factions) {
       if (!F.alive || F.kind !== 'yao' || !r.chance(0.06)) continue;
@@ -50787,7 +50787,7 @@ Object.assign(Macro.prototype, {
   },
 });
 const _yrYK = Macro.prototype.yearly;
-Macro.prototype.yearly = function () { _yrYK.call(this); this.yearYaoKing(); };
+Macro.prototype.yearly = function () { _yrYK.call(this); this.yearYaoCourt(); };
 
 ACHS.push(
   { id: 'yaoking', g: '宗门', n: '妖庭新王', d: '妖庭群妖大会，推一妖为王', ic: 'crown', ck: C => C.keys().some(k => (C.realms[k].macro.yaoKingN || 0) > 0) }
