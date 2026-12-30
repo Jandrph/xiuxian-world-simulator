@@ -16133,9 +16133,25 @@ class Sim {
     u._sv = (!u.moving && u.fly === 0 && Math.abs(u.y - ty) < 0.004) ? w.terrainVer : -1;
   }
 
+  // 打扫战场：战事已了的攻方、裂隙已合的魔物，自行退去，不留在此间发呆
+  sweepInvaders() {
+    const L = this.cosmos && this.cosmos.local; if (!L || L.sim !== this) return;
+    const fac = L.fac || {}, M = L.M;
+    for (const u of this.units) {
+      if (!u.alive || u.hidden || !u.invader || u.state === ST.FIGHT || u.cid) continue;
+      let gone;
+      if (u.invader < 0) { const e = fac[-u.invader]; gone = !e || !e.raid; }
+      else gone = !this.rifts.some(rf => rf.id === u.invader);
+      if (!gone) continue;
+      const F = M && u.fid ? M.fById.get(u.fid) : null;
+      u.alive = false; u.hidden = true;
+      if (F && F.alive && u.race !== 1) F.mem[Math.max(1, u.realm)] += 1;
+    }
+  }
   // ---------- 主循环 ----------
   step() {
     this.tick++; const w = this.world; w.time = this.tick;
+    if (this.tick % 60 === 0) this.sweepInvaders();
     if (this.boats && this.boats.length) this.stepBoats();
     this.grid.build(this.units);
     this.tianStep();
