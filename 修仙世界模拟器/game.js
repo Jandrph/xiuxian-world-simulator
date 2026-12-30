@@ -7611,7 +7611,7 @@ class Camera {
   }
   basePitch(d) { return lerp(0.6, 1.1, smooth(14, 240, d)) - 0.2 * (1 - smooth(4.6, 11, d)); }   // 凑到跟前时放平些，近乎平视
   setMap(W, D) { this.mapW = W; this.mapD = D; this.maxDist = Math.max(220, W * 1.15 + 40); }
-  update(dt, world) {
+  update(dt, world, alpha) {
     const f = this.follow;
     if (f) {
       if (!f.alive || f.hidden) { if (!f.alive) this.follow = null; }
@@ -7685,7 +7685,8 @@ class Camera {
     }
     if (this.fpU && this.fpU.alive) {          // 第一人称：眼在化身头顶，鼠标带着 yaw / fpPitch 看出去
       const u = this.fpU, pp = clamp(this.fpPitch || 0, -1.25, 1.25), cc = Math.cos(pp);
-      ex = u.x; ey = u.y + 1.42 * (u.scale || 1) + (u.fly > 0.3 ? 0.5 : 0); ez = u.z;
+      const ta = alpha === undefined ? 1 : alpha, ux = u.px + (u.x - u.px) * ta, uy = u.py + (u.y - u.py) * ta, uz = u.pz + (u.z - u.pz) * ta;
+      ex = ux; ey = uy + 1.42 * (u.scale || 1) + (u.fly > 0.3 ? 0.5 : 0); ez = uz;
       lx = ex - Math.sin(this.yaw) * cc; ly = ey - Math.sin(pp); lz = ez - Math.cos(this.yaw) * cc;
       this.liftY = 0;
     }
@@ -9967,7 +9968,7 @@ class Renderer {
     const gl = this.gl, w = this.world, cam = this.cam;
     this.time += dt;
     this.resize();
-    cam.update(dt, w);
+    cam.update(dt, w, alpha);
     this.consumeEvents();
     this.fx.update(dt * (undefined || 1) * this.timeScale() * Math.max(.35,this.moveRate||1));
     this.tickEpic(dt);
